@@ -1,14 +1,15 @@
 #!/usr/bin/env bash
 watchdog_load_config() {
-  if [[ ! -f "$DOCKER_WATCHDOG_ENV" ]]; then
-    printf 'ERROR: Configuration file not found: %s\n' "$DOCKER_WATCHDOG_ENV" >&2
-    printf 'Create it using: cp "%s/.env.example" "%s"\n' "$WATCHDOG_ROOT" "$DOCKER_WATCHDOG_ENV" >&2
+  local config_file="$WATCHDOG_ROOT/.env"
+  if [[ ! -f "$config_file" ]]; then
+    printf 'ERROR: Configuration file not found: %s\n' "$config_file" >&2
+    printf 'Create it using: cp "%s/.env.example" "%s"\n' "$WATCHDOG_ROOT" "$config_file" >&2
     return 1
   fi
-  [[ -r "$DOCKER_WATCHDOG_ENV" ]] || { printf 'ERROR: Configuration is not readable.\n' >&2; return 1; }
+  [[ -r "$config_file" ]] || { printf 'ERROR: Configuration is not readable.\n' >&2; return 1; }
   set -a
   # shellcheck disable=SC1090
-  source "$DOCKER_WATCHDOG_ENV"
+  source "$config_file"
   set +a
 }
 watchdog_validate_config() {
