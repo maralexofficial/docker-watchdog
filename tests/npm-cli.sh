@@ -16,7 +16,7 @@ help_output="$(node "$ROOT/bin/docker-watchdog.js" help 2>"$TEMP_DIR/first-run.l
   exit 1
 }
 [[ "$(stat -c '%a' "$DOCKER_WATCHDOG_HOME")" == "700" ]] || {
-  printf 'FAIL: generated data directory permissions are not 0700\\n' >&2
+  printf 'FAIL: generated data directory permissions are not 0700\n' >&2
   exit 1
 }
 [[ "$(stat -c '%a' "$DOCKER_WATCHDOG_HOME/.env")" == "600" ]] || {
@@ -35,7 +35,7 @@ help_output="$(node "$ROOT/bin/docker-watchdog.js" help 2>"$TEMP_DIR/first-run.l
   [[ "$WATCHDOG_LOCK_FILE" == "$DOCKER_WATCHDOG_HOME/./var/watchdog.lock" ]]
   [[ "$WATCHDOG_MAINTENANCE_DIR" == "$DOCKER_WATCHDOG_HOME/./var/maintenance" ]]
 ) || {
-  printf 'FAIL: npm runtime paths escaped the user data directory\\n' >&2
+  printf 'FAIL: npm runtime paths escaped the user data directory\n' >&2
   exit 1
 }
 grep -q 'Created configuration:' "$TEMP_DIR/first-run.log" || {
