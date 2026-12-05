@@ -7,6 +7,7 @@ watchdog_load_config() {
   fi
   [[ -r "$DOCKER_WATCHDOG_ENV" ]] || { printf 'ERROR: Configuration is not readable.\n' >&2; return 1; }
   set -a
+  # shellcheck disable=SC1090
   source "$DOCKER_WATCHDOG_ENV"
   set +a
 }

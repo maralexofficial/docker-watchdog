@@ -5,26 +5,14 @@ umask 077
 
 PATH="/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
 
-ENV_FILE="${DOCKER_WATCHDOG_ENV:-${WATCHDOG_ROOT}/.env}"
 LOG_FILE="${WATCHDOG_LOG_FILE:-${WATCHDOG_ROOT}/var/watchdog.log}"
 LOCK_FILE="${WATCHDOG_LOCK_FILE:-${WATCHDOG_ROOT}/var/watchdog.lock}"
 TIMEZONE="Europe/Berlin"
-
-if [[ ! -f "$ENV_FILE" ]]; then
-  echo "Error: Configuration file not found: $ENV_FILE" >&2
-  exit 1
-fi
-
-set -a
-source "$ENV_FILE"
-set +a
 
 WATCHDOG_LABEL="${WATCHDOG_LABEL:-watchdog.enable}"
 WATCHDOG_RESTART_LABEL="${WATCHDOG_RESTART_LABEL:-watchdog.restart}"
 WATCHDOG_STATE_DIR="${WATCHDOG_STATE_DIR:-${WATCHDOG_ROOT}/var/states}"
 
-NTFY_SEND=""
-NTFY_ENV_FILE="${NTFY_ENV_FILE:-/etc/ntfy-send/.env}"
 NTFY_TOPIC="${NTFY_TOPIC:-docker-monitoring}"
 NTFY_PRIORITY="${NTFY_PRIORITY:-4}"
 NTFY_TAGS="${NTFY_TAGS:-warning}"
