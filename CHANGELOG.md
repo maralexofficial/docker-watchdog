@@ -20,4 +20,5 @@ All notable changes to Docker Watchdog are documented here.
 ### Security
 - npm first-run configuration is created with mode `0600`.
 - npm user data directory is restricted to mode `0700`.
+- A first-run monitoring check is blocked until the generated configuration has been reviewed.
 - npm installation does not start services, create schedules, or modify Docker configuration.
