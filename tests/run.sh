@@ -133,3 +133,5 @@ DOCKER
   pass "Watchtower maintenance marker lifecycle and timeout"
 )
 printf '\nAll CI smoke tests passed.\n'
+
+bash "$ROOT/tests/recovery.sh"

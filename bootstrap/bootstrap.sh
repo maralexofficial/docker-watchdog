@@ -7,6 +7,7 @@ watchdog_bootstrap() {
   source "$WATCHDOG_ROOT/src/core/errors.sh"
   source "$WATCHDOG_ROOT/src/core/lock.sh"
   source "$WATCHDOG_ROOT/src/core/state.sh"
+  source "$WATCHDOG_ROOT/src/core/recovery.sh"
   source "$WATCHDOG_ROOT/src/integrations/ntfy/ntfy.sh"
   source "$WATCHDOG_ROOT/src/integrations/docker/docker.sh"
   source "$WATCHDOG_ROOT/src/integrations/watchtower/watchtower.sh"

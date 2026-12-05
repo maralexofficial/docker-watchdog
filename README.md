@@ -35,6 +35,19 @@ Set `DOCKER_WATCHDOG_ENV=/path/to/.env` to override the project-local configurat
 
 ntfy uses a generic HTTP client and does not depend on a personal `ntfy-send` executable.
 
+## Monitoring and recovery
+
+Containers with `watchdog.enable=true` are monitored. A container with `watchdog.restart=true` is eligible for automatic recovery when it is down or unhealthy.
+
+Recovery is bounded and rate-limited:
+- `WATCHDOG_RESTART_MAX_ATTEMPTS` controls the maximum consecutive automatic restart attempts (default: `3`).
+- `WATCHDOG_RESTART_COOLDOWN` controls the minimum interval between attempts in seconds (default: `300`).
+- Attempt count and last-attempt timestamp are persisted in the watchdog state directory, so restarting the watchdog process does not reset the recovery limit.
+- A successful recovery or an independently observed running state resets the counter.
+- Once the limit is reached, automatic restarts are paused for that container until it is observed running again. The down alert is sent only on the transition into the down state.
+
+The restart policy is independent per container. Set `watchdog.restart=false` or omit the label to disable automatic restarts while retaining monitoring and alerts.
+
 ## Docker integration
 
 All Docker CLI communication is isolated in `src/integrations/docker/docker.sh`. The adapter provides daemon checks, monitored-container listing, container inspection, label lookup and restart operations. Set `WATCHDOG_DOCKER_BIN` to an alternate Docker-compatible executable for controlled environments and tests; the default is `docker`.
@@ -95,7 +108,7 @@ The architecture remains Bash-first. A later packaging milestone will provide a 
 
 ## Development
 
-P1 introduced project-local configuration, bootstrap and CLI. P1.1 added GitHub Actions CI. P2 extracts shared core services. P3 isolates Docker communication behind a tested integration adapter. P4 adds explicit Watchtower lifecycle coordination. npm packaging and publication are planned as a separate release milestone after integration behavior is validated.
+P1 introduced project-local configuration, bootstrap and CLI. P1.1 added GitHub Actions CI. P2 extracts shared core services. P3 isolates Docker communication behind a tested integration adapter. P4 adds explicit Watchtower lifecycle coordination. P5 adds bounded monitoring and recovery. npm packaging and publication are planned as a separate release milestone after integration behavior is validated.
 
 ## License
 

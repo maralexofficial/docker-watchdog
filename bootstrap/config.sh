@@ -19,6 +19,8 @@ watchdog_validate_config() {
   : "${WATCHDOG_TIMEZONE:=Europe/Berlin}"
   : "${WATCHDOG_MAINTENANCE_DIR:=$WATCHDOG_ROOT/var/maintenance}"
   : "${WATCHDOG_MAINTENANCE_TIMEOUT:=900}"
+  : "${WATCHDOG_RESTART_MAX_ATTEMPTS:=3}"
+  : "${WATCHDOG_RESTART_COOLDOWN:=300}"
   : "${NTFY_ENABLED:=false}"
   : "${NTFY_SERVER:=https://ntfy.sh}"
   : "${NTFY_TOPIC:=docker-monitoring}"
@@ -32,9 +34,12 @@ watchdog_validate_config() {
   case "$WATCHDOG_LOCK_FILE" in /*) ;; *) WATCHDOG_LOCK_FILE="$WATCHDOG_ROOT/$WATCHDOG_LOCK_FILE" ;; esac
   export WATCHDOG_LABEL WATCHDOG_RESTART_LABEL WATCHDOG_STATE_DIR WATCHDOG_LOG_FILE WATCHDOG_LOCK_FILE WATCHDOG_TIMEZONE
   export WATCHDOG_MAINTENANCE_DIR WATCHDOG_MAINTENANCE_TIMEOUT
+  export WATCHDOG_RESTART_MAX_ATTEMPTS WATCHDOG_RESTART_COOLDOWN
   export NTFY_ENABLED NTFY_SERVER NTFY_TOPIC NTFY_PRIORITY NTFY_TAGS NTFY_TIMEOUT
   [[ "$NTFY_ENABLED" =~ ^(true|false)$ ]] || { printf 'ERROR: NTFY_ENABLED must be true or false.\n' >&2; return 1; }
   [[ "$NTFY_PRIORITY" =~ ^[1-5]$ ]] || { printf 'ERROR: NTFY_PRIORITY must be 1..5.\n' >&2; return 1; }
   [[ "$NTFY_TIMEOUT" =~ ^[1-9][0-9]*$ ]] || { printf 'ERROR: NTFY_TIMEOUT must be a positive integer.\n' >&2; return 1; }
   [[ "$WATCHDOG_MAINTENANCE_TIMEOUT" =~ ^[1-9][0-9]*$ ]] || { printf 'ERROR: WATCHDOG_MAINTENANCE_TIMEOUT must be a positive integer.\n' >&2; return 1; }
+  [[ "$WATCHDOG_RESTART_MAX_ATTEMPTS" =~ ^[1-9][0-9]*$ ]] || { printf 'ERROR: WATCHDOG_RESTART_MAX_ATTEMPTS must be a positive integer.\n' >&2; return 1; }
+  [[ "$WATCHDOG_RESTART_COOLDOWN" =~ ^[1-9][0-9]*$ ]] || { printf 'ERROR: WATCHDOG_RESTART_COOLDOWN must be a positive integer.\n' >&2; return 1; }
 }
