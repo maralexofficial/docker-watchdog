@@ -146,7 +146,7 @@ npm install --global @maralexofficial/docker-watchdog
 docker-watchdog help
 ```
 
-On first launch, the CLI creates a private npm project root at `~/.local/share/docker-watchdog` (directory mode `0700`). The Bash runtime components are linked into this directory, and `.env.example` is placed there as a link to the packaged template. The configuration is always `~/.local/share/docker-watchdog/.env` (mode `0600`) — directly in this npm project root. A first-run `docker-watchdog check` is deliberately stopped with exit code `2` so you can review the generated configuration before any container recovery can run. Edit that file before enabling ntfy or automatic recovery:
+On first launch, the CLI creates a private npm project root at `~/.local/share/docker-watchdog` (directory mode `0700`). The Bash runtime components, `.env.example` and `VERSION` are linked into this directory from the npm package. The configuration is always `~/.local/share/docker-watchdog/.env` (mode `0600`) — directly in this npm project root. A first-run `docker-watchdog check` is deliberately stopped with exit code `2` so you can review the generated configuration before any container recovery can run. Edit that file before enabling ntfy or automatic recovery:
 
 ```bash
 nano ~/.local/share/docker-watchdog/.env
