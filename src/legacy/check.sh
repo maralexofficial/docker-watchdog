@@ -79,7 +79,7 @@ UNKNOWN_COUNT=0
 if [[ -z "$container_ids" ]]; then
   log "No containers with ${WATCHDOG_LABEL}=true found."
 else
-  container_count="$(printf '%s\\n' "$container_ids" | wc -l | tr -d ' ')"
+  container_count="$(printf '%s\n' "$container_ids" | wc -l | tr -d ' ')"
   log "Checking $container_count monitored container(s)."
 
   while IFS= read -r id; do
