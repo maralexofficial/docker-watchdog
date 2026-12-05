@@ -135,4 +135,5 @@ DOCKER
 printf '\nAll CI smoke tests passed.\n'
 
 bash "$ROOT/tests/recovery.sh"
-\nbash "$ROOT/tests/reports.sh"\n
+
+bash "$ROOT/tests/reports.sh"
