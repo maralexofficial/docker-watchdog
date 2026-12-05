@@ -181,7 +181,7 @@ npm requires two-factor authentication for publishing, or an appropriately confi
 
 ## Development
 
-Run the complete test suite with `npm test` (Node.js launcher tests plus the Bash smoke, recovery and report tests). `npm pack --dry-run` validates the distributable package contents before release.
+Run the complete test suite with `bash tests/run.sh && bash tests/npm-cli.sh` (Bash smoke, recovery, report and Node.js launcher tests). `npm pack --dry-run` validates the distributable package contents before release.
 
 P1 introduced project-local configuration, bootstrap and CLI. P1.1 added GitHub Actions CI. P2 extracts shared core services. P3 isolates Docker communication behind a tested integration adapter. P4 adds explicit Watchtower lifecycle coordination. P5 adds bounded monitoring and recovery. P6 hardens ntfy delivery, adds reliable daily reports and standardizes the global `docker-watchdog` command. P7 adds npm distribution and release QA.
 
