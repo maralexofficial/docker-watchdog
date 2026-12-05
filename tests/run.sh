@@ -3,8 +3,8 @@ set -Eeuo pipefail
 ROOT="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd -P)"
 TEMP_DIR="$(mktemp -d)"
 trap 'rm -rf "$TEMP_DIR"' EXIT
-fail() { printf 'FAIL: %s\n' "$1" >&2; exit 1; }
-pass() { printf 'PASS: %s\n' "$1"; }
+fail() { printf 'FAIL: %s\\n' "$1" >&2; exit 1; }
+pass() { printf 'PASS: %s\\n' "$1"; }
 cat > "$TEMP_DIR/valid.env" <<'ENV'
 NTFY_ENABLED=false
 NTFY_PRIORITY=4
@@ -60,9 +60,9 @@ pass "ntfy HTTP transport with mocked curl"
   export WATCHDOG_STATE_DIR="$TEMP_DIR/core/states"
   export WATCHDOG_LOCK_FILE="$TEMP_DIR/core/watchdog.lock"
   watchdog_log_info "core logger test" >/dev/null
-  grep -q '\[INFO\] core logger test' "$WATCHDOG_LOG_FILE" || fail "logger did not persist INFO message"
+  grep -q '\\[INFO\\] core logger test' "$WATCHDOG_LOG_FILE" || fail "logger did not persist INFO message"
   watchdog_error "core error test" >/dev/null
-  grep -q '\[ERROR\] core error test' "$WATCHDOG_LOG_FILE" || fail "error helper did not persist ERROR message"
+  grep -q '\\[ERROR\\] core error test' "$WATCHDOG_LOG_FILE" || fail "error helper did not persist ERROR message"
   pass "central logger and error helper"
   watchdog_state_set "api/container" "up" || fail "state write"
   [[ "$(watchdog_state_get "api/container")" == "up" ]] || fail "state read"
@@ -80,4 +80,40 @@ pass "ntfy HTTP transport with mocked curl"
   flock -n "$WATCHDOG_LOCK_FILE" -c true || fail "lock remained held after release"
   pass "process lock contention and release"
 )
-printf '\nAll CI smoke tests passed.\n'
+(
+  source "$ROOT/src/core/logger.sh"
+  source "$ROOT/src/core/errors.sh"
+  source "$ROOT/src/integrations/docker/docker.sh"
+  export WATCHDOG_LOG_FILE="$TEMP_DIR/docker/watchdog.log"
+  mkdir -p "$TEMP_DIR/docker"
+  cat > "$TEMP_DIR/docker/mock-docker" <<'DOCKER'
+#!/usr/bin/env bash
+case "$1" in
+  info) [[ "${MOCK_DOCKER_FAIL_INFO:-false}" != true ]] ;;
+  ps) [[ "$*" == *"label=watchdog.enable=true"* ]] && printf 'container-123\\n' ;;
+  inspect)
+    format="$3"
+    case "$format" in
+      '{{.Name}}') printf '/web\\n' ;;
+      '{{.State.Status}}') printf 'running\\n' ;;
+      '{{if .State.Health}}{{.State.Health.Status}}{{else}}none{{end}}') printf 'healthy\\n' ;;
+      *) printf 'true\\n' ;;
+    esac
+    ;;
+  restart) [[ "$2" == container-123 ]] ;;
+  *) exit 64 ;;
+esac
+DOCKER
+  chmod +x "$TEMP_DIR/docker/mock-docker"
+  WATCHDOG_DOCKER_BIN="$TEMP_DIR/docker/mock-docker"
+  [[ "$(watchdog_docker_list_monitored watchdog.enable)" == "container-123" ]] || fail "Docker monitored-container query"
+  [[ "$(watchdog_docker_container_name container-123)" == "web" ]] || fail "Docker container name inspection"
+  [[ "$(watchdog_docker_container_state container-123)" == "up" ]] || fail "Docker container state inspection"
+  [[ "$(watchdog_docker_container_label container-123 watchdog.restart)" == "true" ]] || fail "Docker label inspection"
+  watchdog_docker_daemon_available || fail "Docker daemon availability"
+  watchdog_docker_restart container-123 || fail "Docker restart command"
+  export MOCK_DOCKER_FAIL_INFO=true
+  if watchdog_docker_daemon_available; then fail "Docker daemon failure was not propagated"; fi
+  pass "Docker integration adapter with mocked CLI"
+)
+printf '\\nAll CI smoke tests passed.\\n'

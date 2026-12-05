@@ -21,8 +21,8 @@ notify() {
   watchdog_notify "$1" "$2" "${3:-$NTFY_PRIORITY}" "${4:-$NTFY_TAGS}"
 }
 
-if ! command -v docker >/dev/null 2>&1; then
-  watchdog_error "Docker command not found."
+if ! watchdog_docker_require; then
+  watchdog_error "Docker command is unavailable."
   exit 1
 fi
 
@@ -55,54 +55,19 @@ else
   exit 1
 fi
 
-if ! docker info >/dev/null 2>&1; then
+if ! watchdog_docker_daemon_available; then
   watchdog_error "Docker daemon is unavailable."
   exit 1
 fi
 
-get_state() {
-  local id="$1"
-  local status health
-
-  status="$(docker inspect --format '{{.State.Status}}' "$id" 2>/dev/null)" || {
-    echo "unknown"
-    return
-  }
-
-  health="$(docker inspect \
-    --format '{{if .State.Health}}{{.State.Health.Status}}{{else}}none{{end}}' \
-    "$id" 2>/dev/null)" || {
-    echo "unknown"
-    return
-  }
-
-  if [[ "$status" != "running" ]]; then
-    echo "down"
-  elif [[ "$health" == "unhealthy" ]]; then
-    echo "down"
-  elif [[ "$health" == "starting" ]]; then
-    echo "starting"
-  else
-    echo "up"
-  fi
-}
-
-get_name() {
-  docker inspect --format '{{.Name}}' "$1" 2>/dev/null |
-    sed 's#^/##'
-}
-
-get_label() {
-  docker inspect \
-    --format "{{index .Config.Labels \"$2\"}}" "$1" 2>/dev/null
-}
-
+get_state() { watchdog_docker_container_state "$1"; }
+get_name() { watchdog_docker_container_name "$1"; }
+get_label() { watchdog_docker_container_label "$1" "$2"; }
 set_state() { watchdog_state_set "$1" "$2"; }
 
 log "Watchdog check started."
 
-container_ids="$(docker ps -aq \
-  --filter "label=${WATCHDOG_LABEL}=true")" || {
+container_ids="$(watchdog_docker_list_monitored "$WATCHDOG_LABEL")" || {
   log "ERROR: Could not list Docker containers."
   exit 1
 }
@@ -114,7 +79,7 @@ UNKNOWN_COUNT=0
 if [[ -z "$container_ids" ]]; then
   log "No containers with ${WATCHDOG_LABEL}=true found."
 else
-  container_count="$(printf '%s\n' "$container_ids" | wc -l | tr -d ' ')"
+  container_count="$(printf '%s\\n' "$container_ids" | wc -l | tr -d ' ')"
   log "Checking $container_count monitored container(s)."
 
   while IFS= read -r id; do
@@ -158,7 +123,7 @@ else
         if [[ "$restart_label" == "true" ]]; then
           log "Attempting restart of $name."
 
-          if docker restart "$id" >/dev/null 2>&1; then
+          if watchdog_docker_restart "$id" >/dev/null 2>&1; then
             sleep 2
             current="$(get_state "$id")"
 

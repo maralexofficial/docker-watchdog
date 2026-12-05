@@ -43,9 +43,13 @@ ntfy uses a generic HTTP client and does not depend on a personal `ntfy-send` ex
 - Unexpected command failures are logged through a shared Bash ERR trap. Expected operational failures remain handled at their call sites.
 - Existing container state filenames and the previous daily-report date file remain readable during the core transition.
 
+## Docker integration
+
+All Docker CLI communication is isolated in `src/integrations/docker/docker.sh`. The adapter provides daemon checks, monitored-container listing, container inspection, label lookup and restart operations. Set `WATCHDOG_DOCKER_BIN` to an alternate Docker-compatible executable for controlled environments and tests; the default is `docker`.
+
 ## Development
 
-P1 introduced project-local configuration, bootstrap and CLI. P1.1 added GitHub Actions CI. P2 extracts shared core services while retaining the existing monitoring behavior under `src/legacy/` until the later Docker and Watchtower phases.
+P1 introduced project-local configuration, bootstrap and CLI. P1.1 added GitHub Actions CI. P2 extracts shared core services. P3 isolates Docker communication behind a tested integration adapter while retaining the existing monitoring workflow. Watchtower lifecycle detection is planned for P4.
 
 ## License
 
