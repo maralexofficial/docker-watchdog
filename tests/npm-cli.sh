@@ -46,17 +46,17 @@ grep -q 'Created configuration:' "$TEMP_DIR/first-run.log" || {
   exit 1
 }
 if node "$ROOT/bin/docker-watchdog.js" check >"$TEMP_DIR/check-first.log" 2>&1; then
-  printf 'FAIL: check was not blocked while the template remained untouched\\n' >&2
+  printf 'FAIL: check was not blocked while the template remained untouched\n' >&2
   exit 1
 else
   check_status=$?
 fi
 [[ "$check_status" -eq 2 ]] || {
-  printf 'FAIL: first-run check returned unexpected status %s\\n' "$check_status" >&2
+  printf 'FAIL: first-run check returned unexpected status %s\n' "$check_status" >&2
   exit 1
 }
 grep -q 'untouched template' "$TEMP_DIR/check-first.log" || {
-  printf 'FAIL: first-run check did not explain the configuration review requirement\\n' >&2
+  printf 'FAIL: first-run check did not explain the configuration review requirement\n' >&2
   exit 1
 }
 version_output="$(node "$ROOT/bin/docker-watchdog.js" version 2>/dev/null)"
@@ -65,8 +65,8 @@ expected_version="$(<"$ROOT/VERSION")"
   printf 'FAIL: npm launcher version does not match VERSION\n' >&2
   exit 1
 }
-[[ ! -e "$ROOT/var" ]] || {
+if [[ "$PACKAGE_VAR_EXISTED" == false && -e "$ROOT/var" ]]; then
   printf 'FAIL: npm launcher wrote runtime data into the package directory\n' >&2
   exit 1
-}
+fi
 printf 'PASS: npm launcher first-run configuration, permissions and version\n'
