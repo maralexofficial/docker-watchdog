@@ -23,6 +23,7 @@ function fatal(message, error) {
 let createdConfig = false;
 try {
   fs.mkdirSync(dataHome, { recursive: true, mode: 0o700 });
+  fs.chmodSync(dataHome, 0o700);
 
   if (!customConfig && !fs.existsSync(configPath)) {
     const template = fs.readFileSync(path.join(packageRoot, '.env.example'));
