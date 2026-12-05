@@ -3,8 +3,8 @@ set -Eeuo pipefail
 ROOT="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd -P)"
 TEMP_DIR="$(mktemp -d)"
 trap 'rm -rf "$TEMP_DIR"' EXIT
-fail() { printf 'FAIL: %s\\n' "$1" >&2; exit 1; }
-pass() { printf 'PASS: %s\\n' "$1"; }
+fail() { printf 'FAIL: %s\n' "$1" >&2; exit 1; }
+pass() { printf 'PASS: %s\n' "$1"; }
 cat > "$TEMP_DIR/valid.env" <<'ENV'
 NTFY_ENABLED=false
 NTFY_PRIORITY=4
@@ -60,9 +60,9 @@ pass "ntfy HTTP transport with mocked curl"
   export WATCHDOG_STATE_DIR="$TEMP_DIR/core/states"
   export WATCHDOG_LOCK_FILE="$TEMP_DIR/core/watchdog.lock"
   watchdog_log_info "core logger test" >/dev/null
-  grep -q '\\[INFO\\] core logger test' "$WATCHDOG_LOG_FILE" || fail "logger did not persist INFO message"
+  grep -q '\[INFO\] core logger test' "$WATCHDOG_LOG_FILE" || fail "logger did not persist INFO message"
   watchdog_error "core error test" >/dev/null
-  grep -q '\\[ERROR\\] core error test' "$WATCHDOG_LOG_FILE" || fail "error helper did not persist ERROR message"
+  grep -q '\[ERROR\] core error test' "$WATCHDOG_LOG_FILE" || fail "error helper did not persist ERROR message"
   pass "central logger and error helper"
   watchdog_state_set "api/container" "up" || fail "state write"
   [[ "$(watchdog_state_get "api/container")" == "up" ]] || fail "state read"
@@ -90,14 +90,14 @@ pass "ntfy HTTP transport with mocked curl"
 #!/usr/bin/env bash
 case "$1" in
   info) [[ "${MOCK_DOCKER_FAIL_INFO:-false}" != true ]] ;;
-  ps) [[ "$*" == *"label=watchdog.enable=true"* ]] && printf 'container-123\\n' ;;
+  ps) [[ "$*" == *"label=watchdog.enable=true"* ]] && printf 'container-123\n' ;;
   inspect)
     format="$3"
     case "$format" in
-      '{{.Name}}') printf '/web\\n' ;;
-      '{{.State.Status}}') printf 'running\\n' ;;
-      '{{if .State.Health}}{{.State.Health.Status}}{{else}}none{{end}}') printf 'healthy\\n' ;;
-      *) printf 'true\\n' ;;
+      '{{.Name}}') printf '/web\n' ;;
+      '{{.State.Status}}') printf 'running\n' ;;
+      '{{if .State.Health}}{{.State.Health.Status}}{{else}}none{{end}}') printf 'healthy\n' ;;
+      *) printf 'true\n' ;;
     esac
     ;;
   restart) [[ "$2" == container-123 ]] ;;
@@ -116,4 +116,4 @@ DOCKER
   if watchdog_docker_daemon_available; then fail "Docker daemon failure was not propagated"; fi
   pass "Docker integration adapter with mocked CLI"
 )
-printf '\\nAll CI smoke tests passed.\\n'
+printf '\nAll CI smoke tests passed.\n'
