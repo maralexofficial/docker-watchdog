@@ -3,7 +3,7 @@
 watchdog_watchtower_marker_path() {
   local key="$1" safe_key
   safe_key="$(printf '%s' "$key" | tr -c 'A-Za-z0-9_.-' '_')"
-  printf '%s/%s.pre-update\\n' "$WATCHDOG_MAINTENANCE_DIR" "$safe_key"
+  printf '%s/%s.pre-update\n' "$WATCHDOG_MAINTENANCE_DIR" "$safe_key"
 }
 
 watchdog_watchtower_maintenance_active() {

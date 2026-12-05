@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 watchdog_require_command() {
-  command -v "$1" >/dev/null 2>&1 || { printf 'ERROR: Required command not found: %s\\n' "$1" >&2; return 1; }
+  command -v "$1" >/dev/null 2>&1 || { printf 'ERROR: Required command not found: %s\n' "$1" >&2; return 1; }
 }
 watchdog_check_dependencies() {
   local item
