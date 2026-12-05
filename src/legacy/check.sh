@@ -41,72 +41,7 @@ log() {
 }
 
 notify() {
-  local title="$1"
-  local message="$2"
-  local priority="${3:-$NTFY_PRIORITY}"
-  local tags="${4:-$NTFY_TAGS}"
-  local topic="${NTFY_TOPIC:-}"
-
-  if [[ -n "$NTFY_SEND" && -x "$NTFY_SEND" ]]; then
-    if "$NTFY_SEND" \
-      "DEFAULT" \
-      "$title" \
-      "$message" \
-      "--topic=$topic" \
-      "--prio=$priority" \
-      "--tags=$tags" >/dev/null 2>&1; then
-      return 0
-    else
-      local result=$?
-      log "ERROR: ntfy-send failed with exit code $result."
-      return "$result"
-    fi
-  fi
-
-  if ! command -v curl >/dev/null 2>&1; then
-    log "ERROR: ntfy-send is unavailable and curl is not installed."
-    return 1
-  fi
-
-  if [[ ! -f "$NTFY_ENV_FILE" ]]; then
-    log "ERROR: ntfy configuration file not found: $NTFY_ENV_FILE"
-    return 1
-  fi
-
-  local SERVER TOKEN DEFAULT_TOPIC
-  SERVER=""
-  TOKEN=""
-  DEFAULT_TOPIC=""
-
-  set -a
-  source "$NTFY_ENV_FILE"
-  set +a
-
-  topic="${topic:-$DEFAULT_TOPIC}"
-
-  if [[ -z "$SERVER" || -z "$TOKEN" || -z "$topic" ]]; then
-    log "ERROR: ntfy SERVER, TOKEN or topic is missing."
-    return 1
-  fi
-
-  local -a curl_headers=(
-    -H "Authorization: Bearer $TOKEN"
-    -H "Title: $title"
-    -H "X-Priority: $priority"
-    -H "X-Tags: $tags"
-  )
-
-  if curl --fail --silent --show-error \
-    --output /dev/null \
-    "${curl_headers[@]}" \
-    --data-binary "$message" \
-    "${SERVER%/}/$topic"; then
-    return 0
-  else
-    local result=$?
-    log "ERROR: curl notification failed with exit code $result."
-    return "$result"
-  fi
+  watchdog_notify "$1" "$2" "${3:-$NTFY_PRIORITY}" "${4:-$NTFY_TAGS}"
 }
 
 if ! command -v docker >/dev/null 2>&1; then
