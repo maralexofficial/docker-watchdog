@@ -27,7 +27,7 @@ docker-watchdog status
 docker-watchdog check
 ```
 
-Set `DOCKER_WATCHDOG_ENV=/path/to/.env` to override the project-local configuration path. The default `.env` file remains in the repository directory. Runtime state, lock, maintenance markers and logs are stored under `var/` by default.
+The configuration file is always `.env` directly in the project root. Its location is fixed and cannot be overridden. Runtime state, lock, maintenance markers and logs are stored under `var/` by default.
 
 ## Configuration and security
 
@@ -146,7 +146,7 @@ npm install --global @maralexofficial/docker-watchdog
 docker-watchdog help
 ```
 
-On first launch, the CLI creates a private configuration and data directory at `~/.local/share/docker-watchdog` (configuration mode `0600`). It copies the bundled `.env.example` to `~/.local/share/docker-watchdog/.env`. A first-run `docker-watchdog check` is deliberately stopped with exit code `2` so you can review the generated configuration before any container recovery can run. Edit that file before enabling ntfy or automatic recovery:
+On first launch, the CLI creates a private npm project root at `~/.local/share/docker-watchdog` (directory mode `0700`). The Bash runtime components are linked into this directory, and `.env.example` is placed there as a link to the packaged template. The configuration is always `~/.local/share/docker-watchdog/.env` (mode `0600`) — directly in this npm project root. A first-run `docker-watchdog check` is deliberately stopped with exit code `2` so you can review the generated configuration before any container recovery can run. Edit that file before enabling ntfy or automatic recovery:
 
 ```bash
 nano ~/.local/share/docker-watchdog/.env
@@ -155,9 +155,7 @@ docker-watchdog status
 docker-watchdog check
 ```
 
-Runtime state, lock files, maintenance markers and logs are stored below the same data directory. The npm installation itself remains in the global npm directory and is not used for mutable state.
-
-Override the data directory with `DOCKER_WATCHDOG_HOME=/path/to/docker-watchdog`. If `XDG_DATA_HOME` is set, the default becomes `$XDG_DATA_HOME/docker-watchdog`. Override the configuration file independently with `DOCKER_WATCHDOG_ENV=/path/to/.env`.
+Runtime state, lock files, maintenance markers and logs are stored below the same npm project root. The npm package itself remains in the global npm directory and is not used for mutable state. If `XDG_DATA_HOME` is set, the npm project root becomes `$XDG_DATA_HOME/docker-watchdog`. For isolated tests or a deliberate alternative project location, `DOCKER_WATCHDOG_HOME` selects the project root; `.env` still always lives directly inside that root.
 
 The npm installer does not create a systemd service, cron job, or monitoring schedule. It does not start the watchdog or change Docker configuration. Uninstalling the npm package does not delete your configuration or runtime data.
 
