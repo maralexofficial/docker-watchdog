@@ -8,11 +8,11 @@ const { spawn } = require('node:child_process');
 
 const packageRoot = path.resolve(__dirname, '..');
 const packagedEntrypoint = path.join(packageRoot, 'docker-watchdog');
-const projectEntrypoint = path.join(projectRoot, 'docker-watchdog');
 const projectRoot = path.resolve(
   process.env.DOCKER_WATCHDOG_HOME
     || path.join(process.env.XDG_DATA_HOME || path.join(os.homedir(), '.local', 'share'), 'docker-watchdog')
 );
+const projectEntrypoint = path.join(projectRoot, 'docker-watchdog');
 const templatePath = path.join(projectRoot, '.env.example');
 const configPath = path.join(projectRoot, '.env');
 
