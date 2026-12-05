@@ -4,7 +4,7 @@ set -Eeuo pipefail
 ROOT="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd -P)"
 TEMP_DIR="$(mktemp -d)"
 trap 'rm -rf "$TEMP_DIR"' EXIT
-unset DOCKER_WATCHDOG_ENV WATCHDOG_DATA_DIR || true
+unset WATCHDOG_ROOT WATCHDOG_DATA_DIR || true
 PACKAGE_VAR_EXISTED=false
 [[ -e "$ROOT/var" ]] && PACKAGE_VAR_EXISTED=true
 
@@ -14,7 +14,7 @@ help_output="$(node "$ROOT/bin/docker-watchdog.js" help 2>"$TEMP_DIR/first-run.l
   printf 'FAIL: npm launcher help output\n' >&2
   exit 1
 }
-[[ -f "$DOCKER_WATCHDOG_HOME/.env" ]] || {
+[[ -f "$DOCKER_WATCHDOG_HOME/.env" && -L "$DOCKER_WATCHDOG_HOME/bootstrap" && -L "$DOCKER_WATCHDOG_HOME/src" && -L "$DOCKER_WATCHDOG_HOME/.env.example" ]] || {
   printf 'FAIL: npm launcher did not create first-run configuration\n' >&2
   exit 1
 }
@@ -27,9 +27,8 @@ help_output="$(node "$ROOT/bin/docker-watchdog.js" help 2>"$TEMP_DIR/first-run.l
   exit 1
 }
 (
-  export WATCHDOG_ROOT="$ROOT"
+  export WATCHDOG_ROOT="$DOCKER_WATCHDOG_HOME"
   export WATCHDOG_DATA_DIR="$DOCKER_WATCHDOG_HOME"
-  export DOCKER_WATCHDOG_ENV="$DOCKER_WATCHDOG_HOME/.env"
   source "$ROOT/bootstrap/config.sh"
   watchdog_load_config
   watchdog_validate_config
