@@ -42,6 +42,22 @@ grep -q 'Created configuration:' "$TEMP_DIR/first-run.log" || {
   printf 'FAIL: first-run configuration notice is missing\n' >&2
   exit 1
 }
+export DOCKER_WATCHDOG_HOME="$TEMP_DIR/check-first"
+if node "$ROOT/bin/docker-watchdog.js" check >"$TEMP_DIR/check-first.log" 2>&1; then
+  printf 'FAIL: first-run check was not blocked for configuration review\\n' >&2
+  exit 1
+else
+  check_status=$?
+fi
+[[ "$check_status" -eq 2 ]] || {
+  printf 'FAIL: first-run check returned unexpected status %s\\n' "$check_status" >&2
+  exit 1
+}
+grep -q 'edit it and run docker-watchdog check again' "$TEMP_DIR/check-first.log" || {
+  printf 'FAIL: first-run check did not explain the configuration review requirement\\n' >&2
+  exit 1
+}
+export DOCKER_WATCHDOG_HOME="$TEMP_DIR/user-data"
 version_output="$(node "$ROOT/bin/docker-watchdog.js" version 2>/dev/null)"
 expected_version="$(<"$ROOT/VERSION")"
 [[ "$version_output" == "$expected_version" ]] || {
