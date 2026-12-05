@@ -172,7 +172,7 @@ Maintainers should validate the package before publishing:
 ```bash
 npm login
 npm whoami
-npm test
+bash tests/run.sh && bash tests/npm-cli.sh
 npm pack --dry-run
 npm publish --access public
 ```
