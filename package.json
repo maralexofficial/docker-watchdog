@@ -1,0 +1,40 @@
+{
+  "name": "@maralexofficial/docker-watchdog",
+  "version": "0.4.0",
+  "description": "A modular Bash-based Docker container watchdog with Docker, Watchtower and ntfy integrations.",
+  "license": "MIT",
+  "author": "Docker Watchdog contributors",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/maralexofficial/docker-watchdog.git"
+  },
+  "homepage": "https://github.com/maralexofficial/docker-watchdog#readme",
+  "bugs": {
+    "url": "https://github.com/maralexofficial/docker-watchdog/issues"
+  },
+  "type": "commonjs",
+  "bin": {
+    "docker-watchdog": "bin/docker-watchdog.js"
+  },
+  "files": [
+    "bin/",
+    "bootstrap/",
+    "src/",
+    "docker-watchdog",
+    ".env.example",
+    "README.md",
+    "LICENSE",
+    "VERSION"
+  ],
+  "os": ["linux"],
+  "engines": {
+    "node": ">=20"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "scripts": {
+    "test": "bash tests/run.sh && bash tests/recovery.sh && bash tests/reports.sh && bash tests/npm-cli.sh",
+    "prepack": "npm test"
+  }
+}
