@@ -4,6 +4,9 @@ set -Eeuo pipefail
 ROOT="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd -P)"
 TEMP_DIR="$(mktemp -d)"
 trap 'rm -rf "$TEMP_DIR"' EXIT
+unset DOCKER_WATCHDOG_ENV WATCHDOG_DATA_DIR || true
+PACKAGE_VAR_EXISTED=false
+[[ -e "$ROOT/var" ]] && PACKAGE_VAR_EXISTED=true
 
 export DOCKER_WATCHDOG_HOME="$TEMP_DIR/user-data"
 help_output="$(node "$ROOT/bin/docker-watchdog.js" help 2>"$TEMP_DIR/first-run.log")"
@@ -42,22 +45,20 @@ grep -q 'Created configuration:' "$TEMP_DIR/first-run.log" || {
   printf 'FAIL: first-run configuration notice is missing\n' >&2
   exit 1
 }
-export DOCKER_WATCHDOG_HOME="$TEMP_DIR/check-first"
 if node "$ROOT/bin/docker-watchdog.js" check >"$TEMP_DIR/check-first.log" 2>&1; then
-  printf 'FAIL: first-run check was not blocked for configuration review\n' >&2
+  printf 'FAIL: check was not blocked while the template remained untouched\\n' >&2
   exit 1
 else
   check_status=$?
 fi
 [[ "$check_status" -eq 2 ]] || {
-  printf 'FAIL: first-run check returned unexpected status %s\n' "$check_status" >&2
+  printf 'FAIL: first-run check returned unexpected status %s\\n' "$check_status" >&2
   exit 1
 }
-grep -q 'edit it and run docker-watchdog check again' "$TEMP_DIR/check-first.log" || {
-  printf 'FAIL: first-run check did not explain the configuration review requirement\n' >&2
+grep -q 'untouched template' "$TEMP_DIR/check-first.log" || {
+  printf 'FAIL: first-run check did not explain the configuration review requirement\\n' >&2
   exit 1
 }
-export DOCKER_WATCHDOG_HOME="$TEMP_DIR/user-data"
 version_output="$(node "$ROOT/bin/docker-watchdog.js" version 2>/dev/null)"
 expected_version="$(<"$ROOT/VERSION")"
 [[ "$version_output" == "$expected_version" ]] || {
