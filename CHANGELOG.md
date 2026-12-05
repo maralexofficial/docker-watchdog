@@ -1,0 +1,23 @@
+# Changelog
+
+All notable changes to Docker Watchdog are documented here.
+
+## [0.5.0] - 2026-12-05
+
+### Added
+- Public npm package metadata for `@maralexofficial/docker-watchdog`.
+- Node.js launcher that exposes the existing Bash runtime as the global `docker-watchdog` command.
+- First-run configuration bootstrap in the user's private data directory.
+- Isolated configuration, state, lock, log and Watchtower maintenance paths for npm installations.
+- npm package manifest validation and launcher smoke tests in GitHub Actions.
+
+### Changed
+- `VERSION` and `package.json` are synchronized at `0.5.0`.
+- Relative runtime paths now resolve against `WATCHDOG_DATA_DIR`, while Git checkout installations continue to use the project directory by default.
+- npm package contents are explicitly allow-listed; local configuration, tests, installer and CI files are excluded from the published archive.
+- Node.js 22 or newer is required for npm installations.
+
+### Security
+- npm first-run configuration is created with mode `0600`.
+- npm user data directory is restricted to mode `0700`.
+- npm installation does not start services, create schedules, or modify Docker configuration.
