@@ -14,6 +14,7 @@ const dataHome = path.resolve(
 );
 const customConfig = Boolean(process.env.DOCKER_WATCHDOG_ENV);
 const configPath = path.resolve(process.env.DOCKER_WATCHDOG_ENV || path.join(dataHome, '.env'));
+const templatePath = path.join(packageRoot, '.env.example');
 
 function fatal(message, error) {
   process.stderr.write('docker-watchdog: ' + message + (error ? ': ' + error.message : '') + '\n');
@@ -26,7 +27,7 @@ try {
   fs.chmodSync(dataHome, 0o700);
 
   if (!customConfig && !fs.existsSync(configPath)) {
-    const template = fs.readFileSync(path.join(packageRoot, '.env.example'));
+    const template = fs.readFileSync(templatePath);
     let descriptor;
     try {
       descriptor = fs.openSync(configPath, 'wx', 0o600);
@@ -56,10 +57,18 @@ const env = {
 if (createdConfig) {
   process.stderr.write('Created configuration: ' + configPath + '\n');
   process.stderr.write('Review this file before running container checks.\n');
-  if ((process.argv[2] || 'help') === 'check') {
-    process.stderr.write('Configuration was just created; edit it and run docker-watchdog check again.\n');
-    process.exit(2);
-  }
+}
+
+let configurationNeedsReview = false;
+try {
+  configurationNeedsReview = fs.readFileSync(configPath).equals(fs.readFileSync(templatePath));
+} catch (error) {
+  if (error.code !== 'ENOENT') fatal('cannot read configuration for first-run safety check', error);
+}
+
+if (configurationNeedsReview && (process.argv[2] || 'help') === 'check') {
+  process.stderr.write('The configuration is still the untouched template; edit it and run docker-watchdog check again.\n');
+  process.exit(2);
 }
 
 const child = spawn('bash', [entrypoint, ...process.argv.slice(2)], {
