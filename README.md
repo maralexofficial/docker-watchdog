@@ -134,7 +134,7 @@ The npm package uses a small Node.js launcher to invoke the existing Bash implem
 
 Requirements:
 - Linux
-- Node.js 20 or newer
+- Node.js 22 or newer
 - Bash
 - Docker CLI and access to the Docker daemon for monitoring
 - `curl` when ntfy notifications are enabled
