@@ -74,11 +74,11 @@ jobs:
           set -Eeuo pipefail
           while IFS= read -r -d '' file; do
             bash -n "$file"
-          done < <(find bin bootstrap src tests -type f \\( -name '*.sh' -o -path 'bin/watchdog' \\) -print0)
+          done < <(find bin bootstrap src tests -type f \( -name '*.sh' -o -path 'bin/watchdog' \) -print0)
 
       - name: Run ShellCheck
         run: |
-          mapfile -d '' shell_files < <(find bin bootstrap src tests -type f \\( -name '*.sh' -o -path 'bin/watchdog' \\) -print0)
+          mapfile -d '' shell_files < <(find bin bootstrap src tests -type f \( -name '*.sh' -o -path 'bin/watchdog' \) -print0)
           shellcheck --severity=warning "${shell_files[@]}"
 
       - name: Run smoke and integration tests
