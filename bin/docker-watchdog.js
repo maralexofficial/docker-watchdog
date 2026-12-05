@@ -55,7 +55,11 @@ const env = {
 
 if (createdConfig) {
   process.stderr.write('Created configuration: ' + configPath + '\n');
-  process.stderr.write('Edit this file before enabling notifications or automatic recovery.\n');
+  process.stderr.write('Review this file before running container checks.\n');
+  if ((process.argv[2] || 'help') === 'check') {
+    process.stderr.write('Configuration was just created; edit it and run docker-watchdog check again.\n');
+    process.exit(2);
+  }
 }
 
 const child = spawn('bash', [entrypoint, ...process.argv.slice(2)], {
