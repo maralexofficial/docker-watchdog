@@ -5,35 +5,42 @@ TEMP_DIR="$(mktemp -d)"
 trap 'rm -rf "$TEMP_DIR"' EXIT
 fail() { printf 'FAIL: %s\n' "$1" >&2; exit 1; }
 pass() { printf 'PASS: %s\n' "$1"; }
-cat > "$TEMP_DIR/valid.env" <<'ENV'
+TEST_PROJECT_ROOT="$TEMP_DIR/project-root"
+mkdir -p "$TEST_PROJECT_ROOT"
+ln -s "$ROOT/bootstrap" "$TEST_PROJECT_ROOT/bootstrap"
+ln -s "$ROOT/src" "$TEST_PROJECT_ROOT/src"
+cat > "$TEST_PROJECT_ROOT/.env" <<'ENV'
 NTFY_ENABLED=false
 NTFY_PRIORITY=4
 NTFY_TIMEOUT=5
 ENV
-help_output="$(DOCKER_WATCHDOG_ENV="$TEMP_DIR/valid.env" "$ROOT/docker-watchdog" help)"
+run_cli() {
+  WATCHDOG_ROOT="$TEST_PROJECT_ROOT" "$ROOT/docker-watchdog" "$@"
+}
+help_output="$(run_cli help)"
 [[ "$help_output" == *"Usage: docker-watchdog <command>"* ]] || fail "CLI help output"
 pass "CLI help"
-version_output="$(DOCKER_WATCHDOG_ENV="$TEMP_DIR/valid.env" "$ROOT/docker-watchdog" version)"
+version_output="$(run_cli version)"
 expected_version="$(<"$ROOT/VERSION")"
 [[ "$version_output" == "$expected_version" ]] || fail "CLI version output"
 pass "CLI version"
-status_output="$(DOCKER_WATCHDOG_ENV="$TEMP_DIR/valid.env" "$ROOT/docker-watchdog" status)"
+status_output="$(run_cli status)"
 [[ "$status_output" == *"Config status: present"* ]] || fail "CLI status output"
-[[ "$status_output" == *"Root: $ROOT"* ]] || fail "CLI project root resolution"
+[[ "$status_output" == *"Root: $TEST_PROJECT_ROOT"* ]] || fail "CLI project root resolution"
 pass "CLI status and project root resolution"
 set +e
-unknown_output="$(DOCKER_WATCHDOG_ENV="$TEMP_DIR/valid.env" "$ROOT/docker-watchdog" not-a-command 2>&1)"
+unknown_output="$(run_cli not-a-command 2>&1)"
 unknown_status=$?
 set -e
 [[ "$unknown_status" -eq 2 ]] || fail "Unknown command exit status"
 [[ "$unknown_output" == *"Unknown command: not-a-command"* ]] || fail "Unknown command error"
 pass "Unknown command handling"
-cat > "$TEMP_DIR/invalid.env" <<'ENV'
+cat > "$TEST_PROJECT_ROOT/.env" <<'ENV'
 NTFY_ENABLED=maybe
 NTFY_PRIORITY=4
 NTFY_TIMEOUT=5
 ENV
-if DOCKER_WATCHDOG_ENV="$TEMP_DIR/invalid.env" "$ROOT/docker-watchdog" status >/dev/null 2>&1; then fail "Invalid configuration was accepted"; fi
+if run_cli status >/dev/null 2>&1; then fail "Invalid configuration was accepted"; fi
 pass "Invalid configuration rejection"
 (
   source "$ROOT/src/integrations/ntfy/transport.sh"
