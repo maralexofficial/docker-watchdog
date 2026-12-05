@@ -26,6 +26,11 @@ jobs:
       - name: Check out repository
         uses: actions/checkout@v5
 
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
       - name: Install ShellCheck
         run: |
           sudo apt-get update
@@ -38,6 +43,9 @@ jobs:
           required_files=(
             "docker-watchdog"
             "install.sh"
+            "package.json"
+            "bin/docker-watchdog.js"
+            "tests/npm-cli.sh"
             "bootstrap/bootstrap.sh"
             "bootstrap/config.sh"
             "bootstrap/dependencies.sh"
@@ -74,6 +82,9 @@ jobs:
             exit 1
           fi
 
+      - name: Validate Node.js launcher
+        run: node --check bin/docker-watchdog.js
+
       - name: Validate Bash syntax
         shell: bash
         run: |
@@ -92,3 +103,25 @@ jobs:
 
       - name: Run smoke and integration tests
         run: ./tests/run.sh
+
+      - name: Run npm package tests
+        run: npm test
+
+      - name: Validate npm package metadata and contents
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          node -e 'const fs=require("node:fs"); const p=require("./package.json"); const v=fs.readFileSync("VERSION","utf8").trim(); if (p.version !== v) { throw new Error("package.json version does not match VERSION"); }'
+          npm pack --dry-run --json > "$RUNNER_TEMP/npm-pack.json"
+          node - "$RUNNER_TEMP/npm-pack.json" <<'NODE'
+          const fs = require("node:fs");
+          const pack = JSON.parse(fs.readFileSync(process.argv[2], "utf8"))[0];
+          const files = new Set(pack.files.map(file => file.path));
+          for (const required of ["package.json", "bin/docker-watchdog.js", "docker-watchdog", "VERSION", ".env.example", "bootstrap/config.sh", "src/cli/main.sh"]) {
+            if (!files.has(required)) throw new Error("npm package is missing " + required);
+          }
+          for (const forbidden of [".env", "install.sh", "tests/run.sh", ".github/workflows/ci.yml"]) {
+            if (files.has(forbidden)) throw new Error("npm package unexpectedly contains " + forbidden);
+          }
+          process.stdout.write("npm package file manifest validated (" + files.size + " files).\\n");
+          NODE
