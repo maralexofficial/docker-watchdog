@@ -128,13 +128,62 @@ Important limitations:
 - If the shared volume or hook labels are missing, Watchdog cannot confirm that an update is in progress and will use its normal monitoring behavior.
 - Watchtower's own enable label (`com.centurylinklabs.watchtower.enable`) is separate from the Watchdog label (`watchdog.enable`).
 
-## npm distribution
+## npm installation
 
-The architecture remains Bash-first. A later packaging milestone will provide a Node.js CLI launcher and publish the Bash runtime as an npm package. npm will distribute and invoke the existing implementation; it will not replace Docker communication with a second implementation. The npm package will be designed to install without silently changing system configuration or starting services.
+The npm package uses a small Node.js launcher to invoke the existing Bash implementation. It does not reimplement Docker operations in Node.js.
+
+Requirements:
+- Linux
+- Node.js 20 or newer
+- Bash
+- Docker CLI and access to the Docker daemon for monitoring
+- `curl` when ntfy notifications are enabled
+
+Install globally:
+
+```bash
+npm install --global @maralexofficial/docker-watchdog
+docker-watchdog help
+```
+
+On first launch, the CLI creates a private configuration and data directory at `~/.local/share/docker-watchdog` (configuration mode `0600`). It copies the bundled `.env.example` to `~/.local/share/docker-watchdog/.env`. Edit that file before enabling ntfy or automatic recovery:
+
+```bash
+nano ~/.local/share/docker-watchdog/.env
+chmod 600 ~/.local/share/docker-watchdog/.env
+docker-watchdog status
+docker-watchdog check
+```
+
+Runtime state, lock files, maintenance markers and logs are stored below the same data directory. The npm installation itself remains in the global npm directory and is not used for mutable state.
+
+Override the data directory with `DOCKER_WATCHDOG_HOME=/path/to/docker-watchdog`. If `XDG_DATA_HOME` is set, the default becomes `$XDG_DATA_HOME/docker-watchdog`. Override the configuration file independently with `DOCKER_WATCHDOG_ENV=/path/to/.env`.
+
+The npm installer does not create a systemd service, cron job, or monitoring schedule. It does not start the watchdog or change Docker configuration. Uninstalling the npm package does not delete your configuration or runtime data.
+
+After installation, the operational command is always `docker-watchdog`, regardless of whether it was installed from the Git checkout or npm.
+
+## npm package publication
+
+The package is scoped as `@maralexofficial/docker-watchdog` and is configured for public publication. The npm account must own the `@maralexofficial` scope (or be authorized to publish to it).
+
+Maintainers should validate the package before publishing:
+
+```bash
+npm login
+npm whoami
+npm test
+npm pack --dry-run
+npm publish --access public
+```
+
+npm requires two-factor authentication for publishing, or an appropriately configured granular access token. Do not commit npm tokens or credentials. See the [npm scoped-package publishing guide](https://docs.npmjs.com/creating-and-publishing-scoped-public-packages/).
 
 ## Development
 
-P1 introduced project-local configuration, bootstrap and CLI. P1.1 added GitHub Actions CI. P2 extracts shared core services. P3 isolates Docker communication behind a tested integration adapter. P4 adds explicit Watchtower lifecycle coordination. P5 adds bounded monitoring and recovery. P6 hardens ntfy delivery, adds reliable daily reports and standardizes the global `docker-watchdog` command. npm packaging and publication remain a separate release milestone.
+Run the complete test suite with `npm test` (Node.js launcher tests plus the Bash smoke, recovery and report tests). `npm pack --dry-run` validates the distributable package contents before release.
+
+P1 introduced project-local configuration, bootstrap and CLI. P1.1 added GitHub Actions CI. P2 extracts shared core services. P3 isolates Docker communication behind a tested integration adapter. P4 adds explicit Watchtower lifecycle coordination. P5 adds bounded monitoring and recovery. P6 hardens ntfy delivery, adds reliable daily reports and standardizes the global `docker-watchdog` command. P7 adds npm distribution and release QA.
 
 ## License
 
