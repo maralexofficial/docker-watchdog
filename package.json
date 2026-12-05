@@ -24,7 +24,8 @@
     ".env.example",
     "README.md",
     "LICENSE",
-    "VERSION"
+    "VERSION",
+    "CHANGELOG.md"
   ],
   "os": [
     "linux"
