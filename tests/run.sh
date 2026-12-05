@@ -10,13 +10,15 @@ mkdir -p "$TEST_PROJECT_ROOT"
 ln -s "$ROOT/bootstrap" "$TEST_PROJECT_ROOT/bootstrap"
 ln -s "$ROOT/src" "$TEST_PROJECT_ROOT/src"
 ln -s "$ROOT/VERSION" "$TEST_PROJECT_ROOT/VERSION"
+cp "$ROOT/docker-watchdog" "$TEST_PROJECT_ROOT/docker-watchdog"
+chmod 755 "$TEST_PROJECT_ROOT/docker-watchdog"
 cat > "$TEST_PROJECT_ROOT/.env" <<'ENV'
 NTFY_ENABLED=false
 NTFY_PRIORITY=4
 NTFY_TIMEOUT=5
 ENV
 run_cli() {
-  WATCHDOG_ROOT="$TEST_PROJECT_ROOT" "$ROOT/docker-watchdog" "$@"
+  "$TEST_PROJECT_ROOT/docker-watchdog" "$@"
 }
 help_output="$(run_cli help)"
 [[ "$help_output" == *"Usage: docker-watchdog <command>"* ]] || fail "CLI help output"
