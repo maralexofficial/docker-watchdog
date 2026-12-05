@@ -26,32 +26,32 @@ watchdog_docker_inspect_format() {
 watchdog_docker_container_name() {
   local name
   name="$(watchdog_docker_inspect_format '{{.Name}}' "$1")" || return 1
-  printf '%s\\n' "${name#/}"
+  printf '%s\n' "${name#/}"
 }
 
 watchdog_docker_container_state() {
   local container_id="$1" status health
   status="$(watchdog_docker_inspect_format '{{.State.Status}}' "$container_id")" || {
-    printf 'unknown\\n'
+    printf 'unknown\n'
     return 0
   }
   health="$(watchdog_docker_inspect_format '{{if .State.Health}}{{.State.Health.Status}}{{else}}none{{end}}' "$container_id")" || {
-    printf 'unknown\\n'
+    printf 'unknown\n'
     return 0
   }
 
   if [[ "$status" != "running" || "$health" == "unhealthy" ]]; then
-    printf 'down\\n'
+    printf 'down\n'
   elif [[ "$health" == "starting" ]]; then
-    printf 'starting\\n'
+    printf 'starting\n'
   else
-    printf 'up\\n'
+    printf 'up\n'
   fi
 }
 
 watchdog_docker_container_label() {
   local label="$2"
-  watchdog_docker_inspect_format "{{index .Config.Labels \\"$label\\"}}" "$1"
+  watchdog_docker_inspect_format "{{index .Config.Labels \"$label\"}}" "$1"
 }
 
 watchdog_docker_restart() {
