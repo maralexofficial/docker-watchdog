@@ -5,9 +5,9 @@ umask 077
 
 PATH="/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
 
-ENV_FILE="${DOCKER_WATCHDOG_ENV:-/etc/watchdog/.env}"
-LOG_FILE="/var/log/watchdog.log"
-LOCK_FILE="/run/watchdog.lock"
+ENV_FILE="${DOCKER_WATCHDOG_ENV:-${WATCHDOG_ROOT}/.env}"
+LOG_FILE="${WATCHDOG_LOG_FILE:-${WATCHDOG_ROOT}/var/watchdog.log}"
+LOCK_FILE="${WATCHDOG_LOCK_FILE:-${WATCHDOG_ROOT}/var/watchdog.lock}"
 TIMEZONE="Europe/Berlin"
 
 if [[ ! -f "$ENV_FILE" ]]; then
@@ -21,9 +21,9 @@ set +a
 
 WATCHDOG_LABEL="${WATCHDOG_LABEL:-watchdog.enable}"
 WATCHDOG_RESTART_LABEL="${WATCHDOG_RESTART_LABEL:-watchdog.restart}"
-WATCHDOG_STATE_DIR="${WATCHDOG_STATE_DIR:-/etc/watchdog/states}"
+WATCHDOG_STATE_DIR="${WATCHDOG_STATE_DIR:-${WATCHDOG_ROOT}/var/states}"
 
-NTFY_SEND="${NTFY_SEND:-/usr/bin/ntfy-send}"
+NTFY_SEND=""
 NTFY_ENV_FILE="${NTFY_ENV_FILE:-/etc/ntfy-send/.env}"
 NTFY_TOPIC="${NTFY_TOPIC:-docker-monitoring}"
 NTFY_PRIORITY="${NTFY_PRIORITY:-4}"

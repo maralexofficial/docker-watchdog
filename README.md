@@ -1,45 +1,44 @@
-# Table of contents
+# Docker Watchdog
 
-* [Preface](#preface)
-* [About this repo](#about-this-repo)
-* [Quick Overview](#quick-overview)
-* [Installation](#installation)
-* [Usage](#usage)
-* [Authors](#authors)
-* [License](#license)
+A modular Bash-based Docker container watchdog.
 
-# Preface
---
+## Installation
 
-# About this repo
---
+Clone the repository into its permanent directory. The configuration is stored directly in that directory as `.env`.
 
-# Quick overview
---
+```bash
+sudo mkdir -p /opt/docker-watchdog
+sudo chown "$USER":"$USER" /opt/docker-watchdog
+git clone https://github.com/maralexofficial/docker-watchdog.git /opt/docker-watchdog
+cd /opt/docker-watchdog
+cp .env.example .env
+chmod 600 .env
+sudo ln -s /opt/docker-watchdog/bin/watchdog /usr/local/bin/watchdog
+```
 
-# Installation
+Runtime state, lock and log files are stored under `var/` by default.
 
-Clone this repo: LINK
-cd docker-watchdog
+## CLI
 
-cp watchdog.sh /usr/bin/watchdog
+```bash
+watchdog help
+watchdog version
+watchdog status
+watchdog check
+```
 
-mkdir /etc/watchdog
-chmod 700 /etc/watchdog
+Set `DOCKER_WATCHDOG_ENV=/path/to/.env` to override the project-local configuration path.
 
-cp .env.example /etc/watchdog/.env
-chmod 600 /etc/watchdog/.env
+## Configuration and security
 
-mkdir -p /etc/watchdog/states
-chmod 700 /etc/watchdog/states
+`.env` uses shell-compatible `KEY=value` assignments and is sourced by Bash. Only trusted administrators should be able to modify it. Keep credentials out of Git and use `chmod 600 .env`.
 
-# Usage
---
+ntfy will use a generic HTTP client in a later phase. It will not depend on a personal `ntfy-send` executable.
 
-# Authors
+## Development
 
-* [maralexofficial](https://github.com/maralexofficial)
+P1 introduces the project-local configuration, bootstrap and CLI. The previous monitoring implementation is temporarily retained under `src/legacy/` to preserve behavior while later phases extract its responsibilities.
 
-# License
+## License
 
-This project is licensed under the MIT License - see the [LICENSE](LICENSE) file for details.
+MIT. See [LICENSE](LICENSE).

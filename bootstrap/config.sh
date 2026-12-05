@@ -1,0 +1,30 @@
+#!/usr/bin/env bash
+watchdog_load_config() {
+  if [[ ! -f "$DOCKER_WATCHDOG_ENV" ]]; then
+    printf 'ERROR: Configuration file not found: %s\n' "$DOCKER_WATCHDOG_ENV" >&2
+    printf 'Create it using: cp "%s/.env.example" "%s"\n' "$WATCHDOG_ROOT" "$DOCKER_WATCHDOG_ENV" >&2
+    return 1
+  fi
+  [[ -r "$DOCKER_WATCHDOG_ENV" ]] || { printf 'ERROR: Configuration is not readable.\n' >&2; return 1; }
+  set -a
+  source "$DOCKER_WATCHDOG_ENV"
+  set +a
+}
+watchdog_validate_config() {
+  : "${WATCHDOG_LABEL:=watchdog.enable}"
+  : "${WATCHDOG_RESTART_LABEL:=watchdog.restart}"
+  : "${WATCHDOG_STATE_DIR:=$WATCHDOG_ROOT/var/states}"
+  : "${WATCHDOG_LOG_FILE:=$WATCHDOG_ROOT/var/watchdog.log}"
+  : "${WATCHDOG_TIMEZONE:=Europe/Berlin}"
+  : "${NTFY_ENABLED:=false}"
+  : "${NTFY_SERVER:=https://ntfy.sh}"
+  : "${NTFY_TOPIC:=docker-monitoring}"
+  : "${NTFY_PRIORITY:=4}"
+  : "${NTFY_TAGS:=warning}"
+  : "${NTFY_TIMEOUT:=10}"
+  export WATCHDOG_LABEL WATCHDOG_RESTART_LABEL WATCHDOG_STATE_DIR WATCHDOG_LOG_FILE WATCHDOG_TIMEZONE
+  export NTFY_ENABLED NTFY_SERVER NTFY_TOPIC NTFY_PRIORITY NTFY_TAGS NTFY_TIMEOUT
+  [[ "$NTFY_ENABLED" =~ ^(true|false)$ ]] || { printf 'ERROR: NTFY_ENABLED must be true or false.\n' >&2; return 1; }
+  [[ "$NTFY_PRIORITY" =~ ^[1-5]$ ]] || { printf 'ERROR: NTFY_PRIORITY must be 1..5.\n' >&2; return 1; }
+  [[ "$NTFY_TIMEOUT" =~ ^[1-9][0-9]*$ ]] || { printf 'ERROR: NTFY_TIMEOUT must be a positive integer.\n' >&2; return 1; }
+}
