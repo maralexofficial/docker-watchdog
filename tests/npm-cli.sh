@@ -14,7 +14,7 @@ help_output="$(node "$ROOT/bin/docker-watchdog.js" help 2>"$TEMP_DIR/first-run.l
   printf 'FAIL: npm launcher help output\n' >&2
   exit 1
 }
-[[ -f "$DOCKER_WATCHDOG_HOME/.env" && -L "$DOCKER_WATCHDOG_HOME/bootstrap" && -L "$DOCKER_WATCHDOG_HOME/src" && -L "$DOCKER_WATCHDOG_HOME/.env.example" ]] || {
+[[ -f "$DOCKER_WATCHDOG_HOME/.env" && -L "$DOCKER_WATCHDOG_HOME/bootstrap" && -L "$DOCKER_WATCHDOG_HOME/src" && -L "$DOCKER_WATCHDOG_HOME/.env.example" && -L "$DOCKER_WATCHDOG_HOME/VERSION" ]] || {
   printf 'FAIL: npm launcher did not create first-run configuration\n' >&2
   exit 1
 }
@@ -40,7 +40,7 @@ help_output="$(node "$ROOT/bin/docker-watchdog.js" help 2>"$TEMP_DIR/first-run.l
   printf 'FAIL: npm runtime paths escaped the user data directory\n' >&2
   exit 1
 }
-grep -q 'Created configuration:' "$TEMP_DIR/first-run.log" || {
+grep -q 'Created project configuration:' "$TEMP_DIR/first-run.log" || {
   printf 'FAIL: first-run configuration notice is missing\n' >&2
   exit 1
 }
