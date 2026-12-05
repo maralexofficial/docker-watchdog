@@ -2,9 +2,8 @@
 set -Eeuo pipefail
 
 SCRIPT_PATH="$(readlink -f -- "${BASH_SOURCE[0]}")"
-WATCHDOG_ROOT="$(cd -- "$(dirname -- "$SCRIPT_PATH")" && pwd -P)"
+WATCHDOG_ROOT="${WATCHDOG_ROOT:-$(cd -- "$(dirname -- "$SCRIPT_PATH")" && pwd -P)}"
 export WATCHDOG_ROOT
-export DOCKER_WATCHDOG_ENV="${DOCKER_WATCHDOG_ENV:-$WATCHDOG_ROOT/.env}"
 
 source "$WATCHDOG_ROOT/bootstrap/bootstrap.sh"
 watchdog_bootstrap
