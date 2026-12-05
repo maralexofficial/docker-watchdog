@@ -125,3 +125,18 @@ jobs:
           }
           process.stdout.write("npm package file manifest validated (" + files.size + " files).\n");
           NODE
+
+      - name: Test installation from packed npm archive
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          npm pack --ignore-scripts --pack-destination "$RUNNER_TEMP"
+          archive="$(find "$RUNNER_TEMP" -maxdepth 1 -type f -name '*.tgz' -print -quit)"
+          [[ -n "$archive" ]] || { echo "::error::npm archive was not created"; exit 1; }
+          install_root="$RUNNER_TEMP/npm-install"
+          npm install --prefix "$install_root" --no-audit --no-fund "$archive"
+          export DOCKER_WATCHDOG_HOME="$RUNNER_TEMP/npm-user-data"
+          PATH="$install_root/node_modules/.bin:$PATH" docker-watchdog help
+          [[ -f "$DOCKER_WATCHDOG_HOME/.env" ]] || { echo "::error::npm-installed CLI did not create its configuration"; exit 1; }
+          [[ "$(stat -c '%a' "$DOCKER_WATCHDOG_HOME")" == "700" ]] || { echo "::error::npm data directory permissions are not 0700"; exit 1; }
+          [[ "$(stat -c '%a' "$DOCKER_WATCHDOG_HOME/.env")" == "600" ]] || { echo "::error::npm config permissions are not 0600"; exit 1; }
