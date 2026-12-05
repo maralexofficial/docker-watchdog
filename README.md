@@ -146,7 +146,7 @@ npm install --global @maralexofficial/docker-watchdog
 docker-watchdog help
 ```
 
-On first launch, the CLI creates a private configuration and data directory at `~/.local/share/docker-watchdog` (configuration mode `0600`). It copies the bundled `.env.example` to `~/.local/share/docker-watchdog/.env`. Edit that file before enabling ntfy or automatic recovery:
+On first launch, the CLI creates a private configuration and data directory at `~/.local/share/docker-watchdog` (configuration mode `0600`). It copies the bundled `.env.example` to `~/.local/share/docker-watchdog/.env`. A first-run `docker-watchdog check` is deliberately stopped with exit code `2` so you can review the generated configuration before any container recovery can run. Edit that file before enabling ntfy or automatic recovery:
 
 ```bash
 nano ~/.local/share/docker-watchdog/.env
