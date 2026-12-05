@@ -9,6 +9,7 @@ TEST_PROJECT_ROOT="$TEMP_DIR/project-root"
 mkdir -p "$TEST_PROJECT_ROOT"
 ln -s "$ROOT/bootstrap" "$TEST_PROJECT_ROOT/bootstrap"
 ln -s "$ROOT/src" "$TEST_PROJECT_ROOT/src"
+ln -s "$ROOT/VERSION" "$TEST_PROJECT_ROOT/VERSION"
 cat > "$TEST_PROJECT_ROOT/.env" <<'ENV'
 NTFY_ENABLED=false
 NTFY_PRIORITY=4
