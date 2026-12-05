@@ -41,6 +41,11 @@ if ! mkdir -p "$WATCHDOG_STATE_DIR"; then
   exit 1
 fi
 
+if ! mkdir -p "$WATCHDOG_MAINTENANCE_DIR"; then
+  watchdog_error "Cannot create Watchtower maintenance directory: $WATCHDOG_MAINTENANCE_DIR"
+  exit 1
+fi
+
 chmod 700 "$WATCHDOG_STATE_DIR"
 
 if watchdog_lock_acquire; then
@@ -75,11 +80,12 @@ container_ids="$(watchdog_docker_list_monitored "$WATCHDOG_LABEL")" || {
 UP_COUNT=0
 DOWN_COUNT=0
 UNKNOWN_COUNT=0
+MAINTENANCE_COUNT=0
 
 if [[ -z "$container_ids" ]]; then
   log "No containers with ${WATCHDOG_LABEL}=true found."
 else
-  container_count="$(printf '%s\n' "$container_ids" | wc -l | tr -d ' ')"
+  container_count="$(printf '%s\\n' "$container_ids" | wc -l | tr -d ' ')"
   log "Checking $container_count monitored container(s)."
 
   while IFS= read -r id; do
@@ -90,6 +96,12 @@ else
     if [[ -z "$name" ]]; then
       log "ERROR: Could not inspect container $id"
       ((UNKNOWN_COUNT += 1))
+      continue
+    fi
+
+    if watchdog_watchtower_maintenance_active "$name"; then
+      log "MAINTENANCE: $name is being updated by Watchtower; alert and restart checks are suppressed."
+      ((MAINTENANCE_COUNT += 1))
       continue
     fi
 
@@ -186,7 +198,7 @@ else
   done <<< "$container_ids"
 fi
 
-log "Watchdog check completed: $UP_COUNT up, $DOWN_COUNT down, $UNKNOWN_COUNT unknown or starting."
+log "Watchdog check completed: $UP_COUNT up, $DOWN_COUNT down, $UNKNOWN_COUNT unknown or starting, $MAINTENANCE_COUNT in Watchtower maintenance."
 
 REPORT_DATE="$(TZ="$TIMEZONE" date '+%Y-%m-%d')"
 REPORT_HOUR="$(TZ="$TIMEZONE" date '+%H%M')"
@@ -204,10 +216,11 @@ if [[ "$REPORT_HOUR" -ge 2000 && "$LAST_REPORT_DATE" != "$REPORT_DATE" ]]; then
 
   REPORT_MESSAGE="Server: $(hostname)
 Date: $REPORT_DATE
-Monitored: $((UP_COUNT + DOWN_COUNT + UNKNOWN_COUNT))
+Monitored: $((UP_COUNT + DOWN_COUNT + UNKNOWN_COUNT + MAINTENANCE_COUNT))
 Running: $UP_COUNT
 Down: $DOWN_COUNT
-Unknown or starting: $UNKNOWN_COUNT"
+Unknown or starting: $UNKNOWN_COUNT
+Watchtower maintenance: $MAINTENANCE_COUNT"
 
   if notify \
     "[Watchdog] Daily docker report" \

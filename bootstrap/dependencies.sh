@@ -4,6 +4,6 @@ watchdog_require_command() {
 }
 watchdog_check_dependencies() {
   local item
-  for item in bash readlink date flock; do watchdog_require_command "$item" || return 1; done
+  for item in bash readlink date flock stat tr rm; do watchdog_require_command "$item" || return 1; done
   if [[ "${1:-}" == check ]]; then watchdog_require_command "${WATCHDOG_DOCKER_BIN:-docker}" || return 1; fi
 }

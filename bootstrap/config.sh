@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
 watchdog_load_config() {
   if [[ ! -f "$DOCKER_WATCHDOG_ENV" ]]; then
-    printf 'ERROR: Configuration file not found: %s\n' "$DOCKER_WATCHDOG_ENV" >&2
-    printf 'Create it using: cp "%s/.env.example" "%s"\n' "$WATCHDOG_ROOT" "$DOCKER_WATCHDOG_ENV" >&2
+    printf 'ERROR: Configuration file not found: %s\\n' "$DOCKER_WATCHDOG_ENV" >&2
+    printf 'Create it using: cp "%s/.env.example" "%s"\\n' "$WATCHDOG_ROOT" "$DOCKER_WATCHDOG_ENV" >&2
     return 1
   fi
-  [[ -r "$DOCKER_WATCHDOG_ENV" ]] || { printf 'ERROR: Configuration is not readable.\n' >&2; return 1; }
+  [[ -r "$DOCKER_WATCHDOG_ENV" ]] || { printf 'ERROR: Configuration is not readable.\\n' >&2; return 1; }
   set -a
   # shellcheck disable=SC1090
   source "$DOCKER_WATCHDOG_ENV"
@@ -17,6 +17,8 @@ watchdog_validate_config() {
   : "${WATCHDOG_STATE_DIR:=$WATCHDOG_ROOT/var/states}"
   : "${WATCHDOG_LOG_FILE:=$WATCHDOG_ROOT/var/watchdog.log}"
   : "${WATCHDOG_TIMEZONE:=Europe/Berlin}"
+  : "${WATCHDOG_MAINTENANCE_DIR:=$WATCHDOG_ROOT/var/maintenance}"
+  : "${WATCHDOG_MAINTENANCE_TIMEOUT:=900}"
   : "${NTFY_ENABLED:=false}"
   : "${NTFY_SERVER:=https://ntfy.sh}"
   : "${NTFY_TOPIC:=docker-monitoring}"
@@ -25,11 +27,14 @@ watchdog_validate_config() {
   : "${NTFY_TIMEOUT:=10}"
   case "$WATCHDOG_STATE_DIR" in /*) ;; *) WATCHDOG_STATE_DIR="$WATCHDOG_ROOT/$WATCHDOG_STATE_DIR" ;; esac
   case "$WATCHDOG_LOG_FILE" in /*) ;; *) WATCHDOG_LOG_FILE="$WATCHDOG_ROOT/$WATCHDOG_LOG_FILE" ;; esac
+  case "$WATCHDOG_MAINTENANCE_DIR" in /*) ;; *) WATCHDOG_MAINTENANCE_DIR="$WATCHDOG_ROOT/$WATCHDOG_MAINTENANCE_DIR" ;; esac
   : "${WATCHDOG_LOCK_FILE:=$WATCHDOG_ROOT/var/watchdog.lock}"
   case "$WATCHDOG_LOCK_FILE" in /*) ;; *) WATCHDOG_LOCK_FILE="$WATCHDOG_ROOT/$WATCHDOG_LOCK_FILE" ;; esac
   export WATCHDOG_LABEL WATCHDOG_RESTART_LABEL WATCHDOG_STATE_DIR WATCHDOG_LOG_FILE WATCHDOG_LOCK_FILE WATCHDOG_TIMEZONE
+  export WATCHDOG_MAINTENANCE_DIR WATCHDOG_MAINTENANCE_TIMEOUT
   export NTFY_ENABLED NTFY_SERVER NTFY_TOPIC NTFY_PRIORITY NTFY_TAGS NTFY_TIMEOUT
-  [[ "$NTFY_ENABLED" =~ ^(true|false)$ ]] || { printf 'ERROR: NTFY_ENABLED must be true or false.\n' >&2; return 1; }
-  [[ "$NTFY_PRIORITY" =~ ^[1-5]$ ]] || { printf 'ERROR: NTFY_PRIORITY must be 1..5.\n' >&2; return 1; }
-  [[ "$NTFY_TIMEOUT" =~ ^[1-9][0-9]*$ ]] || { printf 'ERROR: NTFY_TIMEOUT must be a positive integer.\n' >&2; return 1; }
+  [[ "$NTFY_ENABLED" =~ ^(true|false)$ ]] || { printf 'ERROR: NTFY_ENABLED must be true or false.\\n' >&2; return 1; }
+  [[ "$NTFY_PRIORITY" =~ ^[1-5]$ ]] || { printf 'ERROR: NTFY_PRIORITY must be 1..5.\\n' >&2; return 1; }
+  [[ "$NTFY_TIMEOUT" =~ ^[1-9][0-9]*$ ]] || { printf 'ERROR: NTFY_TIMEOUT must be a positive integer.\\n' >&2; return 1; }
+  [[ "$WATCHDOG_MAINTENANCE_TIMEOUT" =~ ^[1-9][0-9]*$ ]] || { printf 'ERROR: WATCHDOG_MAINTENANCE_TIMEOUT must be a positive integer.\\n' >&2; return 1; }
 }

@@ -16,7 +16,7 @@ chmod 600 .env
 sudo ln -s /opt/docker-watchdog/bin/watchdog /usr/local/bin/watchdog
 ```
 
-Runtime state, lock and log files are stored under `var/` by default.
+Runtime state, lock, maintenance markers and log files are stored under `var/` by default.
 
 ## CLI
 
@@ -35,21 +35,67 @@ Set `DOCKER_WATCHDOG_ENV=/path/to/.env` to override the project-local configurat
 
 ntfy uses a generic HTTP client and does not depend on a personal `ntfy-send` executable.
 
-## Core behavior
-
-- The central logger writes timestamped INFO, WARN and ERROR entries to stdout and the configured project-local log file.
-- A non-blocking `flock` prevents overlapping watchdog checks. The lock is released on normal exit and process termination.
-- State files are keyed by a sanitized identifier and written atomically using a temporary file followed by rename. Files are created with mode `0600`.
-- Unexpected command failures are logged through a shared Bash ERR trap. Expected operational failures remain handled at their call sites.
-- Existing container state filenames and the previous daily-report date file remain readable during the core transition.
-
 ## Docker integration
 
 All Docker CLI communication is isolated in `src/integrations/docker/docker.sh`. The adapter provides daemon checks, monitored-container listing, container inspection, label lookup and restart operations. Set `WATCHDOG_DOCKER_BIN` to an alternate Docker-compatible executable for controlled environments and tests; the default is `docker`.
 
+## Watchtower integration
+
+Docker Watchdog uses Watchtower lifecycle hooks to identify an update that is actually about to happen. It does not interpret every Docker `stop` or `die` event as a Watchtower update.
+
+Enable hooks on the Watchtower service:
+
+```yaml
+environment:
+  WATCHTOWER_LIFECYCLE_HOOKS: "true"
+```
+
+The Watchdog and each target container must mount the same writable maintenance volume. The Watchdog sees it at `WATCHDOG_MAINTENANCE_DIR`; the target container may mount that same volume at another path. Example:
+
+```yaml
+services:
+  watchdog:
+    environment:
+      WATCHDOG_MAINTENANCE_DIR: /var/lib/docker-watchdog/maintenance
+      WATCHDOG_MAINTENANCE_TIMEOUT: "900"
+    volumes:
+      - watchdog-maintenance:/var/lib/docker-watchdog/maintenance
+
+  app:
+    volumes:
+      - watchdog-maintenance:/run/docker-watchdog-maintenance
+    labels:
+      watchdog.enable: "true"
+      watchdog.restart: "true"
+      com.centurylinklabs.watchtower.lifecycle.pre-update: ": > /run/docker-watchdog-maintenance/app.pre-update"
+      com.centurylinklabs.watchtower.lifecycle.post-update: "rm -f /run/docker-watchdog-maintenance/app.pre-update"
+
+  watchtower:
+    environment:
+      WATCHTOWER_LIFECYCLE_HOOKS: "true"
+
+volumes:
+  watchdog-maintenance:
+```
+
+Replace `app` in the marker filename with a unique, filesystem-safe key. It must match the Docker container name after Docker Watchdog normalizes it (slashes and unsupported characters become underscores). The pre-update hook creates the marker immediately before Watchtower stops the old container. The post-update hook removes it after the replacement starts.
+
+While a valid marker exists, Docker Watchdog suppresses alerts and automatic restarts for that container. If the post-update hook does not run, the marker expires after `WATCHDOG_MAINTENANCE_TIMEOUT` seconds (default: 900). Expired markers are removed and logged. The shared directory must be writable by the user running the lifecycle hooks and readable by the Watchdog process.
+
+Important limitations:
+- Watchtower lifecycle hooks must be enabled explicitly.
+- Hooks execute inside the monitored container and require a working `/bin/sh`.
+- Watchtower cannot run lifecycle hooks for a container that is not running. Stopped containers therefore cannot be protected by this hook-based mechanism.
+- If the shared volume or hook labels are missing, Watchdog cannot confirm that an update is in progress and will use its normal monitoring behavior.
+- Watchtower's own enable label (`com.centurylinklabs.watchtower.enable`) is separate from the Watchdog label (`watchdog.enable`).
+
+## npm distribution
+
+The architecture remains Bash-first. A later packaging milestone will provide a Node.js CLI launcher and publish the Bash runtime as an npm package. npm will distribute and invoke the existing implementation; it will not replace Docker communication with a second implementation. The npm package will be designed to install without silently changing system configuration or starting services.
+
 ## Development
 
-P1 introduced project-local configuration, bootstrap and CLI. P1.1 added GitHub Actions CI. P2 extracts shared core services. P3 isolates Docker communication behind a tested integration adapter while retaining the existing monitoring workflow. Watchtower lifecycle detection is planned for P4.
+P1 introduced project-local configuration, bootstrap and CLI. P1.1 added GitHub Actions CI. P2 extracts shared core services. P3 isolates Docker communication behind a tested integration adapter. P4 adds explicit Watchtower lifecycle coordination. npm packaging and publication are planned as a separate release milestone after integration behavior is validated.
 
 ## License
 
