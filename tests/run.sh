@@ -1,39 +1,26 @@
 #!/usr/bin/env bash
 set -Eeuo pipefail
-
 ROOT="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd -P)"
 TEMP_DIR="$(mktemp -d)"
 trap 'rm -rf "$TEMP_DIR"' EXIT
-
-fail() {
-  printf 'FAIL: %s\n' "$1" >&2
-  exit 1
-}
-
-pass() {
-  printf 'PASS: %s\n' "$1"
-}
-
+fail() { printf 'FAIL: %s\n' "$1" >&2; exit 1; }
+pass() { printf 'PASS: %s\n' "$1"; }
 cat > "$TEMP_DIR/valid.env" <<'ENV'
 NTFY_ENABLED=false
 NTFY_PRIORITY=4
 NTFY_TIMEOUT=5
 ENV
-
 help_output="$(DOCKER_WATCHDOG_ENV="$TEMP_DIR/valid.env" "$ROOT/bin/watchdog" help)"
 [[ "$help_output" == *"Usage: watchdog <command>"* ]] || fail "CLI help output"
 pass "CLI help"
-
 version_output="$(DOCKER_WATCHDOG_ENV="$TEMP_DIR/valid.env" "$ROOT/bin/watchdog" version)"
 expected_version="$(<"$ROOT/VERSION")"
 [[ "$version_output" == "$expected_version" ]] || fail "CLI version output"
 pass "CLI version"
-
 status_output="$(DOCKER_WATCHDOG_ENV="$TEMP_DIR/valid.env" "$ROOT/bin/watchdog" status)"
 [[ "$status_output" == *"Config status: present"* ]] || fail "CLI status output"
 [[ "$status_output" == *"Root: $ROOT"* ]] || fail "CLI project root resolution"
 pass "CLI status and project root resolution"
-
 set +e
 unknown_output="$(DOCKER_WATCHDOG_ENV="$TEMP_DIR/valid.env" "$ROOT/bin/watchdog" not-a-command 2>&1)"
 unknown_status=$?
@@ -41,19 +28,13 @@ set -e
 [[ "$unknown_status" -eq 2 ]] || fail "Unknown command exit status"
 [[ "$unknown_output" == *"Unknown command: not-a-command"* ]] || fail "Unknown command error"
 pass "Unknown command handling"
-
 cat > "$TEMP_DIR/invalid.env" <<'ENV'
 NTFY_ENABLED=maybe
 NTFY_PRIORITY=4
 NTFY_TIMEOUT=5
 ENV
-
-if DOCKER_WATCHDOG_ENV="$TEMP_DIR/invalid.env" "$ROOT/bin/watchdog" status >/dev/null 2>&1; then
-  fail "Invalid configuration was accepted"
-fi
+if DOCKER_WATCHDOG_ENV="$TEMP_DIR/invalid.env" "$ROOT/bin/watchdog" status >/dev/null 2>&1; then fail "Invalid configuration was accepted"; fi
 pass "Invalid configuration rejection"
-
-# Exercise the HTTP transport without network access or real notifications.
 (
   source "$ROOT/src/integrations/ntfy/transport.sh"
   NTFY_SERVER="https://ntfy.example.test/"
@@ -62,19 +43,41 @@ pass "Invalid configuration rejection"
   NTFY_TOKEN="ci-test-token"
   CURL_CALLED=false
   CURL_ARGS=()
-
-  curl() {
-    CURL_CALLED=true
-    CURL_ARGS=("$@")
-    return 0
-  }
-
+  curl() { CURL_CALLED=true; CURL_ARGS=("$@"); return 0; }
   watchdog_ntfy_publish "CI title" "CI message" "3" "white_check_mark"
-
   [[ "$CURL_CALLED" == true ]] || fail "ntfy transport did not invoke curl"
   [[ "${CURL_ARGS[*]}" == *"Authorization: Bearer ci-test-token"* ]] || fail "ntfy bearer token header"
   [[ "${CURL_ARGS[*]}" == *"https://ntfy.example.test/ci-topic"* ]] || fail "ntfy endpoint construction"
 )
 pass "ntfy HTTP transport with mocked curl"
-
+(
+  source "$ROOT/src/core/logger.sh"
+  source "$ROOT/src/core/errors.sh"
+  source "$ROOT/src/core/lock.sh"
+  source "$ROOT/src/core/state.sh"
+  export WATCHDOG_TIMEZONE=UTC
+  export WATCHDOG_LOG_FILE="$TEMP_DIR/core/watchdog.log"
+  export WATCHDOG_STATE_DIR="$TEMP_DIR/core/states"
+  export WATCHDOG_LOCK_FILE="$TEMP_DIR/core/watchdog.lock"
+  watchdog_log_info "core logger test" >/dev/null
+  grep -q '\[INFO\] core logger test' "$WATCHDOG_LOG_FILE" || fail "logger did not persist INFO message"
+  watchdog_error "core error test" >/dev/null
+  grep -q '\[ERROR\] core error test' "$WATCHDOG_LOG_FILE" || fail "error helper did not persist ERROR message"
+  pass "central logger and error helper"
+  watchdog_state_set "api/container" "up" || fail "state write"
+  [[ "$(watchdog_state_get "api/container")" == "up" ]] || fail "state read"
+  [[ -f "$WATCHDOG_STATE_DIR/api_container.state" ]] || fail "state key sanitization"
+  [[ "$(stat -c '%a' "$WATCHDOG_STATE_DIR/api_container.state")" == "600" ]] || fail "state file permissions"
+  if find "$WATCHDOG_STATE_DIR" -maxdepth 1 -name '.state.*' -print -quit | grep -q .; then fail "temporary state file was left behind"; fi
+  watchdog_state_set "api/container" "down" || fail "atomic state update"
+  [[ "$(watchdog_state_get "api/container")" == "down" ]] || fail "updated state read"
+  watchdog_state_remove "api/container" || fail "state remove"
+  if watchdog_state_get "api/container" >/dev/null 2>&1; then fail "removed state still exists"; fi
+  pass "atomic state read/write/remove"
+  watchdog_lock_acquire || fail "lock acquire"
+  if flock -n "$WATCHDOG_LOCK_FILE" -c true >/dev/null 2>&1; then fail "second process acquired an already-held lock"; fi
+  watchdog_lock_release || fail "lock release"
+  flock -n "$WATCHDOG_LOCK_FILE" -c true || fail "lock remained held after release"
+  pass "process lock contention and release"
+)
 printf '\nAll CI smoke tests passed.\n'

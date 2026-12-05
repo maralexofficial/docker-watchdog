@@ -33,11 +33,19 @@ Set `DOCKER_WATCHDOG_ENV=/path/to/.env` to override the project-local configurat
 
 `.env` uses shell-compatible `KEY=value` assignments and is sourced by Bash. Only trusted administrators should be able to modify it. Keep credentials out of Git and use `chmod 600 .env`.
 
-ntfy will use a generic HTTP client in a later phase. It will not depend on a personal `ntfy-send` executable.
+ntfy uses a generic HTTP client and does not depend on a personal `ntfy-send` executable.
+
+## Core behavior
+
+- The central logger writes timestamped INFO, WARN and ERROR entries to stdout and the configured project-local log file.
+- A non-blocking `flock` prevents overlapping watchdog checks. The lock is released on normal exit and process termination.
+- State files are keyed by a sanitized identifier and written atomically using a temporary file followed by rename. Files are created with mode `0600`.
+- Unexpected command failures are logged through a shared Bash ERR trap. Expected operational failures remain handled at their call sites.
+- Existing container state filenames and the previous daily-report date file remain readable during the core transition.
 
 ## Development
 
-P1 introduces the project-local configuration, bootstrap and CLI. The previous monitoring implementation is temporarily retained under `src/legacy/` to preserve behavior while later phases extract its responsibilities.
+P1 introduced project-local configuration, bootstrap and CLI. P1.1 added GitHub Actions CI. P2 extracts shared core services while retaining the existing monitoring behavior under `src/legacy/` until the later Docker and Watchtower phases.
 
 ## License
 

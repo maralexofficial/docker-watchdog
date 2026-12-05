@@ -6,4 +6,5 @@ export WATCHDOG_ROOT
 export DOCKER_WATCHDOG_ENV="${DOCKER_WATCHDOG_ENV:-$WATCHDOG_ROOT/.env}"
 source "$WATCHDOG_ROOT/bootstrap/bootstrap.sh"
 watchdog_bootstrap
+watchdog_install_error_trap
 watchdog_cli "$@"

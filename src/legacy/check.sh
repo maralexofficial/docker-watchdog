@@ -5,9 +5,7 @@ umask 077
 
 PATH="/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
 
-LOG_FILE="${WATCHDOG_LOG_FILE:-${WATCHDOG_ROOT}/var/watchdog.log}"
-LOCK_FILE="${WATCHDOG_LOCK_FILE:-${WATCHDOG_ROOT}/var/watchdog.lock}"
-TIMEZONE="Europe/Berlin"
+TIMEZONE="${WATCHDOG_TIMEZONE:-Europe/Berlin}"
 
 WATCHDOG_LABEL="${WATCHDOG_LABEL:-watchdog.enable}"
 WATCHDOG_RESTART_LABEL="${WATCHDOG_RESTART_LABEL:-watchdog.restart}"
@@ -17,38 +15,24 @@ NTFY_TOPIC="${NTFY_TOPIC:-docker-monitoring}"
 NTFY_PRIORITY="${NTFY_PRIORITY:-4}"
 NTFY_TAGS="${NTFY_TAGS:-warning}"
 
-log() {
-  local message
-  message="[$(TZ="$TIMEZONE" date '+%Y-%m-%d %H:%M:%S')] $*"
-
-  printf '%s\n' "$message"
-
-  if ! printf '%s\n' "$message" >> "$LOG_FILE"; then
-    printf 'ERROR: Cannot write to %s\n' "$LOG_FILE" >&2
-  fi
-}
+log() { watchdog_log_info "$@"; }
 
 notify() {
   watchdog_notify "$1" "$2" "${3:-$NTFY_PRIORITY}" "${4:-$NTFY_TAGS}"
 }
 
 if ! command -v docker >/dev/null 2>&1; then
-  echo "ERROR: Docker command not found." >&2
+  watchdog_error "Docker command not found."
   exit 1
 fi
 
 if ! command -v flock >/dev/null 2>&1; then
-  echo "ERROR: flock command not found." >&2
+  watchdog_error "flock command not found."
   exit 1
 fi
 
 if ! command -v date >/dev/null 2>&1; then
-  echo "ERROR: date command not found." >&2
-  exit 1
-fi
-
-if ! touch "$LOG_FILE"; then
-  echo "ERROR: Cannot create log file: $LOG_FILE" >&2
+  watchdog_error "date command not found."
   exit 1
 fi
 
@@ -59,15 +43,20 @@ fi
 
 chmod 700 "$WATCHDOG_STATE_DIR"
 
-exec 9>"$LOCK_FILE"
-
-if ! flock -n 9; then
-  log "Another watchdog instance is already running."
-  exit 0
+if watchdog_lock_acquire; then
+  trap watchdog_lock_release EXIT
+else
+  lock_status=$?
+  if [[ "$lock_status" -eq 75 ]]; then
+    log "Another watchdog instance is already running."
+    exit 0
+  fi
+  watchdog_error "Could not acquire process lock."
+  exit 1
 fi
 
 if ! docker info >/dev/null 2>&1; then
-  log "ERROR: Docker daemon is unavailable."
+  watchdog_error "Docker daemon is unavailable."
   exit 1
 fi
 
@@ -108,21 +97,7 @@ get_label() {
     --format "{{index .Config.Labels \"$2\"}}" "$1" 2>/dev/null
 }
 
-set_state() {
-  local file="$1"
-  local state="$2"
-  local temp="${file}.tmp.$$"
-
-  if ! printf '%s\n' "$state" > "$temp"; then
-    rm -f "$temp"
-    return 1
-  fi
-
-  if ! mv -f "$temp" "$file"; then
-    rm -f "$temp"
-    return 1
-  fi
-}
+set_state() { watchdog_state_set "$1" "$2"; }
 
 log "Watchdog check started."
 
@@ -153,15 +128,8 @@ else
       continue
     fi
 
-    safe_name="$(printf '%s' "$name" | tr -c 'A-Za-z0-9_.-' '_')"
-    state_file="$WATCHDOG_STATE_DIR/${safe_name}.state"
-
     current="$(get_state "$id")"
-    previous=""
-
-    if [[ -f "$state_file" ]]; then
-      IFS= read -r previous < "$state_file" || true
-    fi
+    previous="$(watchdog_state_get "$name" 2>/dev/null || true)"
 
     if [[ "$current" == "unknown" || "$current" == "starting" ]]; then
       log "$name: state is $current; skipping."
@@ -179,7 +147,7 @@ else
           "$NTFY_PRIORITY" \
           "$NTFY_TAGS" || true
 
-        if ! set_state "$state_file" "down"; then
+        if ! set_state "$name" "down"; then
           log "ERROR: Could not save state for $name"
           ((UNKNOWN_COUNT += 1))
           continue
@@ -203,7 +171,7 @@ else
                 "3" \
                 "white_check_mark" || true
 
-              if set_state "$state_file" "up"; then
+              if set_state "$name" "up"; then
                 ((UP_COUNT += 1))
               else
                 log "ERROR: Could not save state for $name"
@@ -245,7 +213,7 @@ else
         log "INITIALIZED: $name is running."
       fi
 
-      if ! set_state "$state_file" "up"; then
+      if ! set_state "$name" "up"; then
         log "ERROR: Could not save state for $name"
       fi
     fi
@@ -257,11 +225,13 @@ log "Watchdog check completed: $UP_COUNT up, $DOWN_COUNT down, $UNKNOWN_COUNT un
 
 REPORT_DATE="$(TZ="$TIMEZONE" date '+%Y-%m-%d')"
 REPORT_HOUR="$(TZ="$TIMEZONE" date '+%H%M')"
-REPORT_STATE_FILE="$WATCHDOG_STATE_DIR/daily-report.date"
+REPORT_STATE_FILE="$(watchdog_state_path "daily-report")"
 LAST_REPORT_DATE=""
 
 if [[ -f "$REPORT_STATE_FILE" ]]; then
   IFS= read -r LAST_REPORT_DATE < "$REPORT_STATE_FILE" || true
+elif [[ -f "$WATCHDOG_STATE_DIR/daily-report.date" ]]; then
+  IFS= read -r LAST_REPORT_DATE < "$WATCHDOG_STATE_DIR/daily-report.date" || true
 fi
 
 if [[ "$REPORT_HOUR" -ge 2000 && "$LAST_REPORT_DATE" != "$REPORT_DATE" ]]; then
@@ -280,13 +250,9 @@ Unknown or starting: $UNKNOWN_COUNT"
     "3" \
     "white_check_mark,calendar"; then
 
-    REPORT_TEMP="${REPORT_STATE_FILE}.tmp.$$"
-
-    if printf '%s\n' "$REPORT_DATE" > "$REPORT_TEMP" &&
-      mv -f "$REPORT_TEMP" "$REPORT_STATE_FILE"; then
+    if watchdog_state_set "daily-report" "$REPORT_DATE"; then
       log "Daily status report sent successfully."
     else
-      rm -f "$REPORT_TEMP"
       log "ERROR: Could not save daily report date."
     fi
   else
