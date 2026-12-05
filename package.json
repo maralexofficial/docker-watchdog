@@ -36,7 +36,6 @@
     "access": "public"
   },
   "scripts": {
-    "test": "bash tests/run.sh && bash tests/npm-cli.sh",
-    "prepack": "npm test"
+    "prepack": "bash tests/run.sh && bash tests/npm-cli.sh"
   }
 }
