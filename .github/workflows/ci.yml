@@ -36,7 +36,8 @@ jobs:
         run: |
           set -Eeuo pipefail
           required_files=(
-            "bin/watchdog"
+            "docker-watchdog"
+            "install.sh"
             "bootstrap/bootstrap.sh"
             "bootstrap/config.sh"
             "bootstrap/dependencies.sh"
@@ -47,6 +48,7 @@ jobs:
             "src/core/lock.sh"
             "src/core/state.sh"
             "src/core/recovery.sh"
+            "src/core/reports.sh"
             "src/core/logger.sh"
             "src/integrations/ntfy/ntfy.sh"
             "src/integrations/ntfy/transport.sh"
@@ -57,6 +59,7 @@ jobs:
             "VERSION"
             "tests/run.sh"
             "tests/recovery.sh"
+            "tests/reports.sh"
           )
 
           for file in "${required_files[@]}"; do
@@ -66,8 +69,8 @@ jobs:
             fi
           done
 
-          if [[ ! -x bin/watchdog || ! -x tests/run.sh ]]; then
-            echo "::error::CLI and test runner must be executable"
+          if [[ ! -x docker-watchdog || ! -x install.sh || ! -x tests/run.sh || ! -x tests/reports.sh ]]; then
+            echo "::error::CLI, installer and test runners must be executable"
             exit 1
           fi
 
@@ -77,11 +80,14 @@ jobs:
           set -Eeuo pipefail
           while IFS= read -r -d '' file; do
             bash -n "$file"
-          done < <(find bin bootstrap src tests -type f \( -name '*.sh' -o -path 'bin/watchdog' \) -print0)
+          done < <(find bootstrap src tests -type f -name '*.sh' -print0)
+          bash -n docker-watchdog
+          bash -n install.sh
 
       - name: Run ShellCheck
         run: |
-          mapfile -d '' shell_files < <(find bin bootstrap src tests -type f \( -name '*.sh' -o -path 'bin/watchdog' \) -print0)
+          mapfile -d '' shell_files < <(find bootstrap src tests -type f -name '*.sh' -print0)
+          shell_files+=(docker-watchdog install.sh)
           shellcheck --severity=warning "${shell_files[@]}"
 
       - name: Run smoke and integration tests

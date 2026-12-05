@@ -174,14 +174,7 @@ fi
 log "Watchdog check completed: $UP_COUNT up, $DOWN_COUNT down, $UNKNOWN_COUNT unknown or starting, $MAINTENANCE_COUNT in Watchtower maintenance, $RESTART_ATTEMPT_COUNT restart attempt(s), $RESTART_EXHAUSTED_COUNT recovery limit(s) reached."
 REPORT_DATE="$(TZ="$TIMEZONE" date '+%Y-%m-%d')"
 REPORT_HOUR="$(TZ="$TIMEZONE" date '+%H%M')"
-REPORT_STATE_FILE="$(watchdog_state_path "daily-report")"
-LAST_REPORT_DATE=""
-if [[ -f "$REPORT_STATE_FILE" ]]; then
-  IFS= read -r LAST_REPORT_DATE < "$REPORT_STATE_FILE" || true
-elif [[ -f "$WATCHDOG_STATE_DIR/daily-report.date" ]]; then
-  IFS= read -r LAST_REPORT_DATE < "$WATCHDOG_STATE_DIR/daily-report.date" || true
-fi
-if [[ "$REPORT_HOUR" -ge 2000 && "$LAST_REPORT_DATE" != "$REPORT_DATE" ]]; then
+if watchdog_report_is_due "$REPORT_DATE" "$REPORT_HOUR"; then
   log "Sending daily status report."
   REPORT_MESSAGE="Server: $(hostname)
 Date: $REPORT_DATE
@@ -193,7 +186,7 @@ Watchtower maintenance: $MAINTENANCE_COUNT
 Restart attempts: $RESTART_ATTEMPT_COUNT
 Recovery limits reached: $RESTART_EXHAUSTED_COUNT"
   if notify "[Watchdog] Daily docker report" "$REPORT_MESSAGE" "3" "white_check_mark,calendar"; then
-    if watchdog_state_set "daily-report" "$REPORT_DATE"; then
+    if watchdog_report_mark_sent "$REPORT_DATE"; then
       log "Daily status report sent successfully."
     else
       log "ERROR: Could not save daily report date."

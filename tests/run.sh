@@ -10,19 +10,19 @@ NTFY_ENABLED=false
 NTFY_PRIORITY=4
 NTFY_TIMEOUT=5
 ENV
-help_output="$(DOCKER_WATCHDOG_ENV="$TEMP_DIR/valid.env" "$ROOT/bin/watchdog" help)"
-[[ "$help_output" == *"Usage: watchdog <command>"* ]] || fail "CLI help output"
+help_output="$(DOCKER_WATCHDOG_ENV="$TEMP_DIR/valid.env" "$ROOT/docker-watchdog" help)"
+[[ "$help_output" == *"Usage: docker-watchdog <command>"* ]] || fail "CLI help output"
 pass "CLI help"
-version_output="$(DOCKER_WATCHDOG_ENV="$TEMP_DIR/valid.env" "$ROOT/bin/watchdog" version)"
+version_output="$(DOCKER_WATCHDOG_ENV="$TEMP_DIR/valid.env" "$ROOT/docker-watchdog" version)"
 expected_version="$(<"$ROOT/VERSION")"
 [[ "$version_output" == "$expected_version" ]] || fail "CLI version output"
 pass "CLI version"
-status_output="$(DOCKER_WATCHDOG_ENV="$TEMP_DIR/valid.env" "$ROOT/bin/watchdog" status)"
+status_output="$(DOCKER_WATCHDOG_ENV="$TEMP_DIR/valid.env" "$ROOT/docker-watchdog" status)"
 [[ "$status_output" == *"Config status: present"* ]] || fail "CLI status output"
 [[ "$status_output" == *"Root: $ROOT"* ]] || fail "CLI project root resolution"
 pass "CLI status and project root resolution"
 set +e
-unknown_output="$(DOCKER_WATCHDOG_ENV="$TEMP_DIR/valid.env" "$ROOT/bin/watchdog" not-a-command 2>&1)"
+unknown_output="$(DOCKER_WATCHDOG_ENV="$TEMP_DIR/valid.env" "$ROOT/docker-watchdog" not-a-command 2>&1)"
 unknown_status=$?
 set -e
 [[ "$unknown_status" -eq 2 ]] || fail "Unknown command exit status"
@@ -33,7 +33,7 @@ NTFY_ENABLED=maybe
 NTFY_PRIORITY=4
 NTFY_TIMEOUT=5
 ENV
-if DOCKER_WATCHDOG_ENV="$TEMP_DIR/invalid.env" "$ROOT/bin/watchdog" status >/dev/null 2>&1; then fail "Invalid configuration was accepted"; fi
+if DOCKER_WATCHDOG_ENV="$TEMP_DIR/invalid.env" "$ROOT/docker-watchdog" status >/dev/null 2>&1; then fail "Invalid configuration was accepted"; fi
 pass "Invalid configuration rejection"
 (
   source "$ROOT/src/integrations/ntfy/transport.sh"
@@ -135,3 +135,4 @@ DOCKER
 printf '\nAll CI smoke tests passed.\n'
 
 bash "$ROOT/tests/recovery.sh"
+\nbash "$ROOT/tests/reports.sh"\n

@@ -9,7 +9,7 @@ watchdog_command() {
     help|-h|--help)
       cat <<'HELP'
 Docker Watchdog
-Usage: watchdog <command>
+Usage: docker-watchdog <command>
 Commands:
   check     Run container monitoring
   status    Show runtime and configuration status
