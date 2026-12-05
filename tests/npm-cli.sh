@@ -15,8 +15,27 @@ help_output="$(node "$ROOT/bin/docker-watchdog.js" help 2>"$TEMP_DIR/first-run.l
   printf 'FAIL: npm launcher did not create first-run configuration\n' >&2
   exit 1
 }
+[[ "$(stat -c '%a' "$DOCKER_WATCHDOG_HOME")" == "700" ]] || {
+  printf 'FAIL: generated data directory permissions are not 0700\\n' >&2
+  exit 1
+}
 [[ "$(stat -c '%a' "$DOCKER_WATCHDOG_HOME/.env")" == "600" ]] || {
   printf 'FAIL: generated configuration permissions are not 0600\n' >&2
+  exit 1
+}
+(
+  export WATCHDOG_ROOT="$ROOT"
+  export WATCHDOG_DATA_DIR="$DOCKER_WATCHDOG_HOME"
+  export DOCKER_WATCHDOG_ENV="$DOCKER_WATCHDOG_HOME/.env"
+  source "$ROOT/bootstrap/config.sh"
+  watchdog_load_config
+  watchdog_validate_config
+  [[ "$WATCHDOG_STATE_DIR" == "$DOCKER_WATCHDOG_HOME/./var/states" ]]
+  [[ "$WATCHDOG_LOG_FILE" == "$DOCKER_WATCHDOG_HOME/./var/watchdog.log" ]]
+  [[ "$WATCHDOG_LOCK_FILE" == "$DOCKER_WATCHDOG_HOME/./var/watchdog.lock" ]]
+  [[ "$WATCHDOG_MAINTENANCE_DIR" == "$DOCKER_WATCHDOG_HOME/./var/maintenance" ]]
+) || {
+  printf 'FAIL: npm runtime paths escaped the user data directory\\n' >&2
   exit 1
 }
 grep -q 'Created configuration:' "$TEMP_DIR/first-run.log" || {
