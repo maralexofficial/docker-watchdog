@@ -7,7 +7,8 @@ const path = require('node:path');
 const { spawn } = require('node:child_process');
 
 const packageRoot = path.resolve(__dirname, '..');
-const entrypoint = path.join(packageRoot, 'docker-watchdog');
+const packagedEntrypoint = path.join(packageRoot, 'docker-watchdog');
+const projectEntrypoint = path.join(projectRoot, 'docker-watchdog');
 const projectRoot = path.resolve(
   process.env.DOCKER_WATCHDOG_HOME
     || path.join(process.env.XDG_DATA_HOME || path.join(os.homedir(), '.local', 'share'), 'docker-watchdog')
@@ -66,8 +67,19 @@ try {
   fatal('cannot prepare project root "' + projectRoot + '"', error);
 }
 
-if (!fs.existsSync(entrypoint)) {
-  fatal('Bash runtime is missing at "' + entrypoint + '"');
+try {
+  if (fs.existsSync(projectEntrypoint)) {
+    const stat = fs.lstatSync(projectEntrypoint);
+    if (!stat.isFile() || stat.isSymbolicLink()) {
+      throw new Error('Refusing to replace non-regular project entrypoint: ' + projectEntrypoint);
+    }
+  }
+  const stagedEntrypoint = path.join(projectRoot, '.docker-watchdog.tmp-' + process.pid);
+  fs.copyFileSync(packagedEntrypoint, stagedEntrypoint);
+  fs.chmodSync(stagedEntrypoint, 0o755);
+  fs.renameSync(stagedEntrypoint, projectEntrypoint);
+} catch (error) {
+  fatal('cannot prepare project-root CLI entrypoint', error);
 }
 
 if (createdConfig) {
@@ -89,11 +101,10 @@ if (configurationNeedsReview && (process.argv[2] || 'help') === 'check') {
 
 const env = {
   ...process.env,
-  WATCHDOG_ROOT: projectRoot,
   WATCHDOG_DATA_DIR: projectRoot
 };
 
-const child = spawn('bash', [entrypoint, ...process.argv.slice(2)], {
+const child = spawn('bash', [projectEntrypoint, ...process.argv.slice(2)], {
   cwd: process.cwd(),
   env,
   stdio: 'inherit'
