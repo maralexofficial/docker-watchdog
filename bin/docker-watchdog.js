@@ -44,7 +44,7 @@ try {
   fs.mkdirSync(projectRoot, { recursive: true, mode: 0o700 });
   fs.chmodSync(projectRoot, 0o700);
 
-  for (const [name, type] of [['bootstrap', 'dir'], ['src', 'dir'], ['.env.example', 'file']]) {
+  for (const [name, type] of [['bootstrap', 'dir'], ['src', 'dir'], ['.env.example', 'file'], ['VERSION', 'file']]) {
     ensureProjectLink(name, type);
   }
 
