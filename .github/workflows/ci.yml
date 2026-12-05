@@ -105,7 +105,7 @@ jobs:
         run: ./tests/run.sh
 
       - name: Run npm package tests
-        run: npm test
+        run: bash tests/run.sh && bash tests/npm-cli.sh
 
       - name: Validate npm package metadata and contents
         shell: bash
