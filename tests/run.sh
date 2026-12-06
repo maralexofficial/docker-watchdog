@@ -142,7 +142,37 @@ DOCKER
   [[ ! -e "$marker" ]] || fail "expired Watchtower marker was not removed"
   pass "Watchtower maintenance marker lifecycle and timeout"
 )
-printf '\nAll CI smoke tests passed.\n'
+printf '\n(
+  source "$ROOT/src/core/logger.sh"
+  source "$ROOT/src/core/errors.sh"
+  export WATCHDOG_TIMEZONE=UTC
+  export WATCHDOG_LOG_FILE="$TEMP_DIR/error-handling/watchdog.log"
+  mkdir -p "$TEMP_DIR/error-handling"
+  error_output="$TEMP_DIR/error-handling/stderr"
+  watchdog_error "visible test error" 2>"$error_output"
+  grep -q '\\[ERROR\\].*visible test error' "$error_output" || fail "errors must be visible on stderr"
+  grep -q '\\[ERROR\\].*visible test error' "$WATCHDOG_LOG_FILE" || fail "errors must be persisted in the log"
+  pass "errors are visible on stderr and persisted"
+)
+set +e
+(
+  source "$ROOT/src/core/logger.sh"
+  source "$ROOT/src/core/errors.sh"
+  export WATCHDOG_TIMEZONE=UTC
+  export WATCHDOG_LOG_FILE="$TEMP_DIR/error-handling/trap.log"
+  mkdir -p "$TEMP_DIR/error-handling"
+  set -Ee
+  watchdog_install_error_trap
+  false
+) >"$TEMP_DIR/error-handling/trap.stdout" 2>"$TEMP_DIR/error-handling/trap.stderr"
+trap_status=$?
+set -e
+[[ "$trap_status" -eq 1 ]] || fail "unexpected command failure exit status"
+grep -q 'Unexpected command failure' "$TEMP_DIR/error-handling/trap.stderr" || fail "unexpected command failure diagnostic"
+if grep -q 'false' "$TEMP_DIR/error-handling/trap.stderr"; then fail "error trap must not expose raw command text"; fi
+pass "unexpected command failures are reported without exposing command text"
+
+All CI smoke tests passed.\n'
 
 bash "$ROOT/tests/recovery.sh"
 
