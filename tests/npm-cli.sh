@@ -2,6 +2,7 @@
 set -Eeuo pipefail
 
 ROOT="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd -P)"
+export ROOT
 TEMP_DIR="$(mktemp -d)"
 trap 'rm -rf "$TEMP_DIR"' EXIT
 unset WATCHDOG_ROOT WATCHDOG_DATA_DIR || true
@@ -79,7 +80,7 @@ printf '%s\n' "$*" > "$MOCK_NPM_LOG"
 NPM
 chmod 0755 "$TEMP_DIR/mock-npm"
 export MOCK_NPM_LOG="$TEMP_DIR/npm-uninstall.log"
-printf 'NO\n' | script -q -e -c 'node "$ROOT/bin/docker-watchdog-uninstall.js"' /dev/null >"$TEMP_DIR/npm-uninstall-cancel.log"
+printf 'NO\n' | DOCKER_WATCHDOG_HOME="$UNINSTALL_HOME" script -q -e -c 'node "$ROOT/bin/docker-watchdog-uninstall.js"' /dev/null >"$TEMP_DIR/npm-uninstall-cancel.log"
 [[ -f "$UNINSTALL_HOME/.env" ]] || {
   printf 'FAIL: npm uninstaller deleted data without confirmation\n' >&2
   exit 1
