@@ -14,6 +14,21 @@ success() { printf '[ OK ] %s\n' "$*"; }
 warn() { printf '[WARN] %s\n' "$*" >&2; }
 fail() { printf '[FAIL] %s\n' "$*" >&2; exit 1; }
 
+uninstaller_error_trap() {
+  local exit_code=$?
+  trap - ERR
+  fail "Uninstallation stopped after an unexpected command failure (exit code $exit_code). Review the preceding output."
+}
+uninstaller_signal_trap() {
+  local signal="$1" exit_code="$2"
+  trap - "$signal"
+  warn "Uninstallation aborted by $signal. Remaining files were not intentionally removed beyond completed steps."
+  exit "$exit_code"
+}
+trap uninstaller_error_trap ERR
+trap 'uninstaller_signal_trap INT 130' INT
+trap 'uninstaller_signal_trap TERM 143' TERM
+
 if [[ "$(uname -s)" != "Linux" ]]; then fail "Docker Watchdog currently supports Linux only."; fi
 if [[ "$(id -u)" -ne 0 && ( "$INSTALL_DIR" == "/opt/docker-watchdog" || "$BIN_DIR" == "/usr/local/bin" || "$SYSTEMD_DIR" == "/etc/systemd/system" || "$CRON_FILE" == "/etc/cron.d/docker-watchdog" ) ]]; then
   fail "Run the uninstaller as root: sudo docker-watchdog-uninstall"
