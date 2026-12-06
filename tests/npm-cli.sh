@@ -53,6 +53,12 @@ printf 'PASS: npm configuration migration preserves values, backs up securely an
   [[ "$WATCHDOG_LOCK_FILE" == "$DOCKER_WATCHDOG_HOME/./var/watchdog.lock" ]] || { printf 'FAIL: migrated npm lock path: %s\n' "$WATCHDOG_LOCK_FILE" >&2; exit 1; }
   [[ "$WATCHDOG_MAINTENANCE_DIR" == "$DOCKER_WATCHDOG_HOME/./var/maintenance" ]] || { printf 'FAIL: migrated npm maintenance path: %s\n' "$WATCHDOG_MAINTENANCE_DIR" >&2; exit 1; }
   [[ "$NTFY_ENABLED" == true && "$SMTP_ENABLED" == false ]] || { printf 'FAIL: migrated npm notification values: NTFY=%s SMTP=%s\n' "$NTFY_ENABLED" "$SMTP_ENABLED" >&2; exit 1; }
+  source "$ROOT/src/core/logger.sh"
+  watchdog_log INFO "npm project-local application log test"
+  watchdog_monitoring_log INFO "npm project-local monitoring log test"
+  [[ -f "$WATCHDOG_DATA_DIR/log/watchdog.log" ]] || { printf 'FAIL: application log was not created in project-local log directory\n' >&2; exit 1; }
+  [[ -f "$WATCHDOG_DATA_DIR/log/monitoring.log" ]] || { printf 'FAIL: monitoring log was not created in project-local log directory\n' >&2; exit 1; }
+  [[ ! -e "$WATCHDOG_DATA_DIR/var/watchdog.log" && ! -e "$WATCHDOG_DATA_DIR/var/monitoring.log" ]] || { printf 'FAIL: log files were created in the runtime var directory\n' >&2; exit 1; }
 )
 if grep -q 'untouched template' "$ROOT/bin/docker-watchdog.js"; then
   printf 'FAIL: npm launcher still blocks untouched default configuration\\n' >&2
