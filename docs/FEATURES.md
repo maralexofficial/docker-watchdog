@@ -188,6 +188,11 @@ The CLI command is `docker-watchdog` for both installation methods.
 | `docker-watchdog notify-test smtp` | Test SMTP only. |
 | `docker-watchdog notify-test log` | Write the shared test message to the monitoring event log only. |
 | `docker-watchdog notify-test all` | Test every enabled output. |
+| `docker-watchdog report-test` | Send a placeholder daily report to all enabled outputs. |
+| `docker-watchdog report-test ntfy` | Send the placeholder report through ntfy only. |
+| `docker-watchdog report-test smtp` | Send the placeholder report through SMTP only. |
+| `docker-watchdog report-test log` | Write the placeholder report to the monitoring event log only. |
+| `docker-watchdog report-test all` | Send the placeholder report through every enabled output. |
 
 System installation commands generally require root because the system scheduler runs the watchdog as root and needs Docker daemon access:
 
