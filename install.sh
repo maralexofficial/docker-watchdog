@@ -152,18 +152,18 @@ UNIT
     ;;
   cron)
     [[ "$cron_available" == true ]] || fail "Cron is not available. Choose systemd or none."
-    "$SYSTEMCTL_BIN" disable --now docker-watchdog.timer >/dev/null 2>&1 || true
+    if [[ "$systemctl_available" == true ]]; then "$SYSTEMCTL_BIN" disable --now docker-watchdog.timer >/dev/null 2>&1 || true; fi
     rm -f -- "$SYSTEMD_DIR/docker-watchdog.timer" "$SYSTEMD_DIR/docker-watchdog.service"
-    "$SYSTEMCTL_BIN" daemon-reload >/dev/null 2>&1 || true
+    if [[ "$systemctl_available" == true ]]; then "$SYSTEMCTL_BIN" daemon-reload >/dev/null 2>&1 || true; fi
     install -d -m 0755 "$(dirname "$CRON_FILE")"
     printf 'SHELL=/bin/bash\nPATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin\n* * * * * root %s check\n' "$TARGET" > "$CRON_FILE"
     chmod 0644 "$CRON_FILE"
     success "Cron schedule installed (one check per minute)."
     ;;
   none)
-    "$SYSTEMCTL_BIN" disable --now docker-watchdog.timer >/dev/null 2>&1 || true
+    if [[ "$systemctl_available" == true ]]; then "$SYSTEMCTL_BIN" disable --now docker-watchdog.timer >/dev/null 2>&1 || true; fi
     rm -f -- "$SYSTEMD_DIR/docker-watchdog.timer" "$SYSTEMD_DIR/docker-watchdog.service" "$CRON_FILE"
-    "$SYSTEMCTL_BIN" daemon-reload >/dev/null 2>&1 || true
+    if [[ "$systemctl_available" == true ]]; then "$SYSTEMCTL_BIN" daemon-reload >/dev/null 2>&1 || true; fi
     success "No automatic schedule configured."
     ;;
   *)
