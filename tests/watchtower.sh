@@ -46,6 +46,27 @@ printf 'PASS: Watchtower pre-update hook creates a valid marker\n'
 }
 printf 'PASS: marker names are collision-safe for valid Docker names\n'
 
+# Existing marker paths that are directories or FIFOs must fail closed.
+mkdir "$marker"
+if ! watchdog_watchtower_maintenance_active web_app; then
+  printf 'FAIL: directory at marker path was treated as inactive\n' >&2
+  exit 1
+fi
+rmdir "$marker"
+mkfifo "$marker"
+if ! watchdog_watchtower_maintenance_active web_app; then
+  printf 'FAIL: FIFO at marker path was treated as inactive\n' >&2
+  exit 1
+fi
+rm "$marker"
+ln -s "$TEMP_DIR/nonexistent-target" "$marker"
+if ! watchdog_watchtower_maintenance_active web_app; then
+  printf 'FAIL: symlink at marker path was treated as inactive\n' >&2
+  exit 1
+fi
+rm "$marker"
+printf 'PASS: non-regular and symlinked markers fail closed\n'
+
 if "$hook" pre-update ../escape >/dev/null 2>&1; then
   printf 'FAIL: hook accepted an invalid container name\n' >&2
   exit 1

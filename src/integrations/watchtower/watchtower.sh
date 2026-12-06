@@ -19,7 +19,7 @@ watchdog_watchtower_maintenance_active() {
     watchdog_log_error "Watchtower maintenance directory is not a real directory; suppressing recovery for $container_name."
     return 0
   fi
-  [[ -f "$marker" || -L "$marker" ]] || return 1
+  if [[ ! -e "$marker" && ! -L "$marker" ]]; then return 1; fi
   if [[ -L "$marker" || ! -f "$marker" ]]; then
     watchdog_log_error "Watchtower maintenance marker for $container_name is not a regular file; suppressing recovery."
     return 0
