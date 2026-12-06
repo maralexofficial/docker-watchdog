@@ -25,6 +25,6 @@ grep -Fq 'STAGED' "$workflow" || { echo "FAIL: GitHub release does not disclose 
 if grep -Eq 'NPM_TOKEN|secrets\.[A-Z_]*NPM' "$workflow"; then echo "FAIL: release workflow references a long-lived npm token" >&2; exit 1; fi
 if grep -Eq 'uses: actions/(checkout|setup-node)@v[0-9]+' "$workflow"; then echo "FAIL: release workflow contains a mutable action version tag" >&2; exit 1; fi
 grep -Fq 'DOCKER_WATCHDOG_REF' "$docs" || { echo "FAIL: immutable installer ref guidance is missing" >&2; exit 1; }
-grep -Fq 'npm stage approve' "$docs" || { echo "FAIL: staged npm approval instructions are missing" >&2; exit 1; }
+grep -Fq 'Staged Packages tab' "$docs" && grep -Fq 'Approve the stage with' "$docs" || { echo "FAIL: staged npm approval instructions are missing" >&2; exit 1; }
 grep -Fq 'archive/$REF.tar.gz' "$ROOT/install.sh" || { echo "FAIL: installer does not support immutable archive refs" >&2; exit 1; }
 printf 'PASS: release tag, metadata, OIDC staged publishing, checksum and immutable-source checks\n'
