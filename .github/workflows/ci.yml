@@ -48,7 +48,6 @@ jobs:
             "bin/docker-watchdog.js"
             "tests/npm-cli.sh"
             "tests/ntfy-cli.sh"
-            "tests/ntfy-cli.sh"
             "bootstrap/bootstrap.sh"
             "bootstrap/config.sh"
             "bootstrap/dependencies.sh"

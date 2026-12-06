@@ -1,5 +1,0 @@
-.env
-/var/
-*.log
-*.state
-.npmrc

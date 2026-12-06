@@ -2,11 +2,11 @@
 watchdog_load_config() {
   local config_file="$WATCHDOG_ROOT/.env"
   if [[ ! -f "$config_file" ]]; then
-    WATCHDOG_ERROR_REPORTED=1; printf '[ERROR] Configuration file not found: %s\n' "$config_file" >&2
+    watchdog_error "Configuration file not found: $config_file."
     printf 'Create it using: cp "%s/.env.example" "%s"\n' "$WATCHDOG_ROOT" "$config_file" >&2
     return 1
   fi
-  [[ -r "$config_file" ]] || { WATCHDOG_ERROR_REPORTED=1; printf '[ERROR] Configuration is not readable.\n' >&2; return 1; }
+  [[ -r "$config_file" ]] || { watchdog_error "Configuration file is not readable: $config_file"; return 1; }
   set -a
   # shellcheck disable=SC1090
   source "$config_file"
@@ -52,33 +52,33 @@ watchdog_validate_config() {
   export WATCHDOG_RESTART_MAX_ATTEMPTS WATCHDOG_RESTART_COOLDOWN
   export NTFY_ENABLED NTFY_SERVER NTFY_TOPIC NTFY_TOKEN NTFY_USERNAME NTFY_PASSWORD NTFY_PRIORITY NTFY_TAGS NTFY_TIMEOUT
   export SMTP_ENABLED SMTP_HOST SMTP_PORT SMTP_SECURITY SMTP_USERNAME SMTP_PASSWORD SMTP_FROM SMTP_TO SMTP_TIMEOUT WATCHDOG_DAILY_REPORT_TIME
-  [[ "$NTFY_ENABLED" =~ ^(true|false)$ ]] || { WATCHDOG_ERROR_REPORTED=1; printf '[ERROR] NTFY_ENABLED must be true or false.\n' >&2; return 1; }
-  [[ "$SMTP_ENABLED" =~ ^(true|false)$ ]] || { WATCHDOG_ERROR_REPORTED=1; printf '[ERROR] SMTP_ENABLED must be true or false.\n' >&2; return 1; }
-  [[ "$NTFY_PRIORITY" =~ ^[1-5]$ ]] || { WATCHDOG_ERROR_REPORTED=1; printf '[ERROR] NTFY_PRIORITY must be 1..5.\n' >&2; return 1; }
-  [[ "$NTFY_TIMEOUT" =~ ^[1-9][0-9]*$ ]] || { WATCHDOG_ERROR_REPORTED=1; printf '[ERROR] NTFY_TIMEOUT must be a positive integer.\n' >&2; return 1; }
-  [[ "$NTFY_SERVER" =~ ^https?://[^/[:space:]]+/?$ ]] || { WATCHDOG_ERROR_REPORTED=1; printf '[ERROR] NTFY_SERVER must be an HTTP(S) origin without a path.\n' >&2; return 1; }
-  [[ "$NTFY_TOPIC" =~ ^[A-Za-z0-9_-]+$ ]] || { WATCHDOG_ERROR_REPORTED=1; printf '[ERROR] NTFY_TOPIC may contain only letters, numbers, underscores and hyphens.\n' >&2; return 1; }
-  if [[ -n "$NTFY_TOKEN" && ( -n "$NTFY_USERNAME" || -n "$NTFY_PASSWORD" ) ]]; then WATCHDOG_ERROR_REPORTED=1; printf '[ERROR] Configure either NTFY_TOKEN or Basic Auth, not both.\n' >&2; return 1; fi
-  if [[ -n "$NTFY_USERNAME" && -z "$NTFY_PASSWORD" ]] || [[ -z "$NTFY_USERNAME" && -n "$NTFY_PASSWORD" ]]; then WATCHDOG_ERROR_REPORTED=1; printf '[ERROR] NTFY_USERNAME and NTFY_PASSWORD must be configured together.\n' >&2; return 1; fi
-  [[ "$SMTP_PORT" =~ ^[1-9][0-9]*$ ]] && (( SMTP_PORT <= 65535 )) || { WATCHDOG_ERROR_REPORTED=1; printf '[ERROR] SMTP_PORT must be between 1 and 65535.\n' >&2; return 1; }
-  [[ "$SMTP_TIMEOUT" =~ ^[1-9][0-9]*$ ]] || { WATCHDOG_ERROR_REPORTED=1; printf '[ERROR] SMTP_TIMEOUT must be a positive integer.\n' >&2; return 1; }
-  case "$SMTP_SECURITY" in starttls|ssl|none) ;; *) WATCHDOG_ERROR_REPORTED=1; printf '[ERROR] SMTP_SECURITY must be starttls, ssl or none.\n' >&2; return 1 ;; esac
-  if [[ -n "$SMTP_USERNAME" && -z "$SMTP_PASSWORD" ]] || [[ -z "$SMTP_USERNAME" && -n "$SMTP_PASSWORD" ]]; then WATCHDOG_ERROR_REPORTED=1; printf '[ERROR] SMTP_USERNAME and SMTP_PASSWORD must be configured together.\n' >&2; return 1; fi
+  [[ "$NTFY_ENABLED" =~ ^(true|false)$ ]] || { watchdog_error "NTFY_ENABLED must be true or false."; return 1; }
+  [[ "$SMTP_ENABLED" =~ ^(true|false)$ ]] || { watchdog_error "SMTP_ENABLED must be true or false."; return 1; }
+  [[ "$NTFY_PRIORITY" =~ ^[1-5]$ ]] || { watchdog_error "NTFY_PRIORITY must be 1..5."; return 1; }
+  [[ "$NTFY_TIMEOUT" =~ ^[1-9][0-9]*$ ]] || { watchdog_error "NTFY_TIMEOUT must be a positive integer."; return 1; }
+  [[ "$NTFY_SERVER" =~ ^https?://[^/[:space:]]+/?$ ]] || { watchdog_error "NTFY_SERVER must be an HTTP(S) origin without a path."; return 1; }
+  [[ "$NTFY_TOPIC" =~ ^[A-Za-z0-9_-]+$ ]] || { watchdog_error "NTFY_TOPIC may contain only letters, numbers, underscores and hyphens."; return 1; }
+  if [[ -n "$NTFY_TOKEN" && ( -n "$NTFY_USERNAME" || -n "$NTFY_PASSWORD" ) ]]; then watchdog_error "Configure either NTFY_TOKEN or Basic Auth, not both."; return 1; fi
+  if [[ -n "$NTFY_USERNAME" && -z "$NTFY_PASSWORD" ]] || [[ -z "$NTFY_USERNAME" && -n "$NTFY_PASSWORD" ]]; then watchdog_error "NTFY_USERNAME and NTFY_PASSWORD must be configured together."; return 1; fi
+  [[ "$SMTP_PORT" =~ ^[1-9][0-9]*$ ]] && (( SMTP_PORT <= 65535 )) || { watchdog_error "SMTP_PORT must be between 1 and 65535."; return 1; }
+  [[ "$SMTP_TIMEOUT" =~ ^[1-9][0-9]*$ ]] || { watchdog_error "SMTP_TIMEOUT must be a positive integer."; return 1; }
+  case "$SMTP_SECURITY" in starttls|ssl|none) ;; *) watchdog_error "SMTP_SECURITY must be starttls, ssl or none."; return 1 ;; esac
+  if [[ -n "$SMTP_USERNAME" && -z "$SMTP_PASSWORD" ]] || [[ -z "$SMTP_USERNAME" && -n "$SMTP_PASSWORD" ]]; then watchdog_error "SMTP_USERNAME and SMTP_PASSWORD must be configured together."; return 1; fi
   if [[ "$SMTP_ENABLED" == true ]]; then
     local smtp_recipient smtp_trimmed
     local -a smtp_recipients=()
-    [[ "$SMTP_HOST" =~ ^[A-Za-z0-9.-]+$ ]] || { WATCHDOG_ERROR_REPORTED=1; printf '[ERROR] SMTP_HOST must be a hostname or IPv4 address without a scheme or port.\n' >&2; return 1; }
-    [[ "$SMTP_FROM" =~ ^[^[:space:]@,]+@[^[:space:]@,]+$ ]] || { WATCHDOG_ERROR_REPORTED=1; printf '[ERROR] SMTP_FROM must be a valid email address.\n' >&2; return 1; }
-    [[ -n "$SMTP_TO" && "$SMTP_TO" != *$'\r'* && "$SMTP_TO" != *$'\n'* ]] || { WATCHDOG_ERROR_REPORTED=1; printf '[ERROR] SMTP_TO must contain one or more email addresses without line breaks.\n' >&2; return 1; }
+    [[ "$SMTP_HOST" =~ ^[A-Za-z0-9.-]+$ ]] || { watchdog_error "SMTP_HOST must be a hostname or IPv4 address without a scheme or port."; return 1; }
+    [[ "$SMTP_FROM" =~ ^[^[:space:]@,]+@[^[:space:]@,]+$ ]] || { watchdog_error "SMTP_FROM must be a valid email address."; return 1; }
+    [[ -n "$SMTP_TO" && "$SMTP_TO" != *$'\r'* && "$SMTP_TO" != *$'\n'* ]] || { watchdog_error "SMTP_TO must contain one or more email addresses without line breaks."; return 1; }
     IFS=',' read -r -a smtp_recipients <<< "$SMTP_TO"
     for smtp_recipient in "${smtp_recipients[@]}"; do
       smtp_trimmed="${smtp_recipient#"${smtp_recipient%%[![:space:]]*}"}"
       smtp_trimmed="${smtp_trimmed%"${smtp_trimmed##*[![:space:]]}"}"
-      [[ "$smtp_trimmed" =~ ^[^[:space:]@,]+@[^[:space:]@,]+$ ]] || { WATCHDOG_ERROR_REPORTED=1; printf '[ERROR] SMTP_TO contains an invalid email address.\n' >&2; return 1; }
+      [[ "$smtp_trimmed" =~ ^[^[:space:]@,]+@[^[:space:]@,]+$ ]] || { watchdog_error "SMTP_TO contains an invalid email address."; return 1; }
     done
   fi
-  [[ "$WATCHDOG_DAILY_REPORT_TIME" =~ ^([01][0-9]|2[0-3]):[0-5][0-9]$ ]] || { WATCHDOG_ERROR_REPORTED=1; printf '[ERROR] WATCHDOG_DAILY_REPORT_TIME must use HH:MM (00:00..23:59).\n' >&2; return 1; }
-  [[ "$WATCHDOG_MAINTENANCE_TIMEOUT" =~ ^[1-9][0-9]*$ ]] || { WATCHDOG_ERROR_REPORTED=1; printf '[ERROR] WATCHDOG_MAINTENANCE_TIMEOUT must be a positive integer.\n' >&2; return 1; }
-  [[ "$WATCHDOG_RESTART_MAX_ATTEMPTS" =~ ^[1-9][0-9]*$ ]] || { WATCHDOG_ERROR_REPORTED=1; printf '[ERROR] WATCHDOG_RESTART_MAX_ATTEMPTS must be a positive integer.\n' >&2; return 1; }
-  [[ "$WATCHDOG_RESTART_COOLDOWN" =~ ^[1-9][0-9]*$ ]] || { WATCHDOG_ERROR_REPORTED=1; printf '[ERROR] WATCHDOG_RESTART_COOLDOWN must be a positive integer.\n' >&2; return 1; }
+  [[ "$WATCHDOG_DAILY_REPORT_TIME" =~ ^([01][0-9]|2[0-3]):[0-5][0-9]$ ]] || { watchdog_error "WATCHDOG_DAILY_REPORT_TIME must use HH:MM (00:00..23:59)."; return 1; }
+  [[ "$WATCHDOG_MAINTENANCE_TIMEOUT" =~ ^[1-9][0-9]*$ ]] || { watchdog_error "WATCHDOG_MAINTENANCE_TIMEOUT must be a positive integer."; return 1; }
+  [[ "$WATCHDOG_RESTART_MAX_ATTEMPTS" =~ ^[1-9][0-9]*$ ]] || { watchdog_error "WATCHDOG_RESTART_MAX_ATTEMPTS must be a positive integer."; return 1; }
+  [[ "$WATCHDOG_RESTART_COOLDOWN" =~ ^[1-9][0-9]*$ ]] || { watchdog_error "WATCHDOG_RESTART_COOLDOWN must be a positive integer."; return 1; }
 }

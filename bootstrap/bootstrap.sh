@@ -22,8 +22,9 @@ watchdog_bootstrap() {
   )
 
   for component in "${components[@]}"; do
+    # shellcheck disable=SC1090
     if ! source "$WATCHDOG_ROOT/$component"; then
-      WATCHDOG_ERROR_REPORTED=1
+      export WATCHDOG_ERROR_REPORTED=1
       printf '[ERROR] Failed to load runtime component: %s\n' "$component" >&2
       return 1
     fi
