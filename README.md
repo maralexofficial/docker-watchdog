@@ -4,6 +4,10 @@ A modular Bash-based Docker container watchdog with Docker, Watchtower and gener
 
 ## Installation
 
+The primary and recommended installation method is the official Bash installer (`install.sh`). The npm package is an alternative for users who prefer managing command-line tools through npm.
+
+### Primary installation: install.sh
+
 The recommended installer needs only one command. It downloads Docker Watchdog, creates the installation directory, prepares a secure configuration file and registers the `docker-watchdog` command.
 
 ```bash
@@ -35,7 +39,7 @@ The configuration file is always `.env` directly in the project root. Its locati
 
 The installer does not start monitoring, create a systemd service, cron job or schedule, or change Docker configuration. Run `sudo docker-watchdog check` only after reviewing the configuration and deciding how you want to schedule monitoring.
 
-### Install from an existing checkout
+### Run the installer from an existing checkout
 
 If you have already cloned the repository, you can run the same installer locally:
 
@@ -48,6 +52,41 @@ Optional environment variables for maintainers and advanced installations:
 - `DOCKER_WATCHDOG_INSTALL_DIR`: project installation directory (default: `/opt/docker-watchdog`).
 - `DOCKER_WATCHDOG_BIN_DIR`: command directory (default: `/usr/local/bin`).
 - `DOCKER_WATCHDOG_REF`: GitHub branch used by the online installer (default: `main`).
+
+## Alternative installation: npm
+
+## npm installation
+
+The npm package uses a small Node.js launcher to invoke the existing Bash implementation. It does not reimplement Docker operations in Node.js.
+
+Requirements:
+- Linux
+- Node.js 22 or newer
+- Bash
+- Docker CLI and access to the Docker daemon for monitoring
+- `curl` when ntfy notifications are enabled
+
+Install globally:
+
+```bash
+npm install --global @maralexofficial/docker-watchdog
+docker-watchdog help
+```
+
+On first launch, the CLI creates a private npm project root at `~/.local/share/docker-watchdog` (directory mode `0700`). The Bash runtime components, `.env.example` and `VERSION` are linked into this directory from the npm package. The configuration is always `~/.local/share/docker-watchdog/.env` (mode `0600`) — directly in this npm project root. A first-run `docker-watchdog check` is deliberately stopped with exit code `2` so you can review the generated configuration before any container recovery can run. Edit that file before enabling ntfy or automatic recovery:
+
+```bash
+nano ~/.local/share/docker-watchdog/.env
+chmod 600 ~/.local/share/docker-watchdog/.env
+docker-watchdog status
+docker-watchdog check
+```
+
+Runtime state, lock files, maintenance markers and logs are stored below the same npm project root. The npm package itself remains in the global npm directory and is not used for mutable state. If `XDG_DATA_HOME` is set, the npm project root becomes `$XDG_DATA_HOME/docker-watchdog`. For isolated tests or a deliberate alternative project location, `DOCKER_WATCHDOG_HOME` selects the project root; `.env` still always lives directly inside that root.
+
+The npm installer does not create a systemd service, cron job, or monitoring schedule. It does not start the watchdog or change Docker configuration. Uninstalling the npm package does not delete your configuration or runtime data.
+
+After installation, the operational command is always `docker-watchdog`, regardless of whether it was installed from the Git checkout or npm.
 
 ## Configuration and security
 
@@ -147,39 +186,6 @@ Important limitations:
 - Watchtower cannot run lifecycle hooks for a container that is not running. Stopped containers therefore cannot be protected by this hook-based mechanism.
 - If the shared volume or hook labels are missing, Watchdog cannot confirm that an update is in progress and will use its normal monitoring behavior.
 - Watchtower's own enable label (`com.centurylabs.watchtower.enable`) is separate from the Watchdog label (`watchdog.enable`).
-
-## npm installation
-
-The npm package uses a small Node.js launcher to invoke the existing Bash implementation. It does not reimplement Docker operations in Node.js.
-
-Requirements:
-- Linux
-- Node.js 22 or newer
-- Bash
-- Docker CLI and access to the Docker daemon for monitoring
-- `curl` when ntfy notifications are enabled
-
-Install globally:
-
-```bash
-npm install --global @maralexofficial/docker-watchdog
-docker-watchdog help
-```
-
-On first launch, the CLI creates a private npm project root at `~/.local/share/docker-watchdog` (directory mode `0700`). The Bash runtime components, `.env.example` and `VERSION` are linked into this directory from the npm package. The configuration is always `~/.local/share/docker-watchdog/.env` (mode `0600`) — directly in this npm project root. A first-run `docker-watchdog check` is deliberately stopped with exit code `2` so you can review the generated configuration before any container recovery can run. Edit that file before enabling ntfy or automatic recovery:
-
-```bash
-nano ~/.local/share/docker-watchdog/.env
-chmod 600 ~/.local/share/docker-watchdog/.env
-docker-watchdog status
-docker-watchdog check
-```
-
-Runtime state, lock files, maintenance markers and logs are stored below the same npm project root. The npm package itself remains in the global npm directory and is not used for mutable state. If `XDG_DATA_HOME` is set, the npm project root becomes `$XDG_DATA_HOME/docker-watchdog`. For isolated tests or a deliberate alternative project location, `DOCKER_WATCHDOG_HOME` selects the project root; `.env` still always lives directly inside that root.
-
-The npm installer does not create a systemd service, cron job, or monitoring schedule. It does not start the watchdog or change Docker configuration. Uninstalling the npm package does not delete your configuration or runtime data.
-
-After installation, the operational command is always `docker-watchdog`, regardless of whether it was installed from the Git checkout or npm.
 
 ## npm package publication
 
