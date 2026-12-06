@@ -82,7 +82,7 @@ printf 'PASS: ntfy bearer token transport\n'
   curl() {
     local -a args=("$@")
     : > "$CURL_CAPTURE_ARGS_FILE"
-    for arg in "${args[@]}"; do printf '%s\\n' "$arg" >> "$CURL_CAPTURE_ARGS_FILE"; done
+    for arg in "${args[@]}"; do printf '%s\n' "$arg" >> "$CURL_CAPTURE_ARGS_FILE"; done
     local i
     for ((i=0; i<${#args[@]}; i++)); do
       if [[ "${args[$i]}" == --upload-file ]]; then
@@ -100,11 +100,11 @@ printf 'PASS: ntfy bearer token transport\n'
   AUTH_CONFIG="$(<"$CURL_CAPTURE_CONFIG_FILE")"
   MAIL_MODE="$(<"$MAIL_CAPTURE_MODE_FILE")"
   MAIL_FILE="$(<"$MAIL_CAPTURE_PATH_FILE")"
-  grep -Fxq -- "--url" "$CURL_CAPTURE_ARGS_FILE" && grep -Fxq -- "smtp://smtp.example.test:587" "$CURL_CAPTURE_ARGS_FILE" && grep -Fxq -- "--ssl-reqd" "$CURL_CAPTURE_ARGS_FILE" || { printf 'FAIL: SMTP STARTTLS endpoint/options\\n' >&2; exit 1; }
-  grep -Fxq -- "ops@example.test" "$CURL_CAPTURE_ARGS_FILE" && grep -Fxq -- "admin@example.test" "$CURL_CAPTURE_ARGS_FILE" || { printf 'FAIL: SMTP recipient list\\n' >&2; exit 1; }
-  [[ "$MAIL_CONTENT" == *"Subject: SMTP test"* && "$MAIL_CONTENT" == *"message body"* ]] || { printf 'FAIL: SMTP message content\\n' >&2; exit 1; }
-  [[ "$AUTH_CONFIG" == *'user = "ci-user:ci-password"'* ]] || { printf 'FAIL: SMTP credentials were not passed through curl stdin config\\n' >&2; exit 1; }
-  [[ "$CURL_ARGS_TEXT" != *"ci-password"* && "$CURL_ARGS_TEXT" == *"--config"* && "$MAIL_MODE" == "600" && ! -e "$MAIL_FILE" ]] || { printf 'FAIL: SMTP secret leaked to argv or temporary mail file was not secured and removed\\n' >&2; exit 1; }
+  grep -Fxq -- "--url" "$CURL_CAPTURE_ARGS_FILE" && grep -Fxq -- "smtp://smtp.example.test:587" "$CURL_CAPTURE_ARGS_FILE" && grep -Fxq -- "--ssl-reqd" "$CURL_CAPTURE_ARGS_FILE" || { printf 'FAIL: SMTP STARTTLS endpoint/options\n' >&2; exit 1; }
+  grep -Fxq -- "ops@example.test" "$CURL_CAPTURE_ARGS_FILE" && grep -Fxq -- "admin@example.test" "$CURL_CAPTURE_ARGS_FILE" || { printf 'FAIL: SMTP recipient list\n' >&2; exit 1; }
+  [[ "$MAIL_CONTENT" == *"Subject: SMTP test"* && "$MAIL_CONTENT" == *"message body"* ]] || { printf 'FAIL: SMTP message content\n' >&2; exit 1; }
+  [[ "$AUTH_CONFIG" == *'user = "ci-user:ci-password"'* ]] || { printf 'FAIL: SMTP credentials were not passed through curl stdin config\n' >&2; exit 1; }
+  [[ "$CURL_ARGS_TEXT" != *"ci-password"* && "$CURL_ARGS_TEXT" == *"--config"* && "$MAIL_MODE" == "600" && ! -e "$MAIL_FILE" ]] || { printf 'FAIL: SMTP secret leaked to argv or temporary mail file was not secured and removed\n' >&2; exit 1; }
   curl() {
     local -a args=("$@")
     for ((i=0; i<${#args[@]}; i++)); do
@@ -114,9 +114,9 @@ printf 'PASS: ntfy bearer token transport\n'
     return 22
   }
   if watchdog_smtp_publish "SMTP failure test" "failure body"; then
-    printf 'FAIL: SMTP transport failure was swallowed\\n' >&2; exit 1
+    printf 'FAIL: SMTP transport failure was swallowed\n' >&2; exit 1
   fi
   MAIL_FILE="$(<"$MAIL_CAPTURE_PATH_FILE")"
-  [[ ! -e "$MAIL_FILE" ]] || { printf 'FAIL: SMTP temporary file remained after curl failure\\n' >&2; exit 1; }
+  [[ ! -e "$MAIL_FILE" ]] || { printf 'FAIL: SMTP temporary file remained after curl failure\n' >&2; exit 1; }
 )
 printf 'PASS: SMTP STARTTLS, authentication and multiple recipients\n'
