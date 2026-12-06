@@ -1,6 +1,6 @@
 {
   "name": "@maralexofficial/docker-watchdog",
-  "version": "0.7.0",
+  "version": "0.7.1",
   "description": "A modular Bash-based Docker container watchdog with Docker, Watchtower and ntfy integrations.",
   "license": "MIT",
   "author": "Docker Watchdog contributors",
@@ -14,7 +14,8 @@
   },
   "type": "commonjs",
   "bin": {
-    "docker-watchdog": "bin/docker-watchdog.js"
+    "docker-watchdog": "bin/docker-watchdog.js",
+    "docker-watchdog-uninstall": "bin/docker-watchdog-uninstall.js"
   },
   "files": [
     "bin/",
