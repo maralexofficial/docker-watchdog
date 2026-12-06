@@ -35,7 +35,17 @@ if ! watchdog_report_is_due 2026-12-06 2000; then
 fi
 NTFY_ENABLED=false
 if watchdog_report_is_due 2026-12-07 2200; then
-  printf 'FAIL: report was due while ntfy was disabled\n' >&2
+  printf 'FAIL: report was due while all notification channels were disabled\n' >&2
+  exit 1
+fi
+SMTP_ENABLED=true
+if ! watchdog_report_is_due 2026-12-07 2200; then
+  printf 'FAIL: report was not due with SMTP enabled and ntfy disabled\n' >&2
+  exit 1
+fi
+watchdog_report_mark_sent 2026-12-07
+if watchdog_report_is_due 2026-12-07 2215; then
+  printf 'FAIL: SMTP-only report was due more than once on the same day\n' >&2
   exit 1
 fi
 printf 'Daily report scheduling tests passed.\n'
