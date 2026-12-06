@@ -111,13 +111,47 @@ NTFY_PASSWORD=replace-with-your-password
 
 Do not paste real tokens or passwords into issue reports, screenshots, shell history, or public repositories.
 
-## ntfy setup and test
+### SMTP email notifications
 
-1. Create a topic on your ntfy server and make sure the device or app that should receive messages is subscribed to exactly that topic.
-2. Create an access token with publish permission for the topic (recommended), or configure Basic Auth.
-3. Set `NTFY_ENABLED=true`, the server origin, topic and authentication in the project-root `.env`.
-4. Check that `curl` is installed. Docker Watchdog requires it when ntfy is enabled.
-5. Run a check and inspect the log:
+SMTP is an independent delivery channel. It can be enabled alone or alongside ntfy.
+
+| Variable | Default | Description |
+|---|---|---|
+| `SMTP_ENABLED` | `false` | Enables SMTP email notifications when set to the literal value `true`. |
+| `SMTP_HOST` | empty | SMTP server hostname or IPv4 address, without protocol or port. Required when SMTP is enabled. |
+| `SMTP_PORT` | `587` | SMTP server port. Common values are 587 for STARTTLS and 465 for implicit TLS. |
+| `SMTP_SECURITY` | `starttls` | Transport security: `starttls`, `ssl` (implicit TLS) or `none`. Use `none` only on a trusted network. |
+| `SMTP_USERNAME` | empty | Optional SMTP authentication username. |
+| `SMTP_PASSWORD` | empty | SMTP password; must be configured together with the username. |
+| `SMTP_FROM` | empty | Sender email address. Required when SMTP is enabled. |
+| `SMTP_TO` | empty | One or more recipient email addresses, separated by commas. Required when SMTP is enabled. |
+| `SMTP_TIMEOUT` | `15` | Maximum SMTP connection and delivery duration in seconds. |
+
+The default configuration uses STARTTLS on port 587. For implicit TLS, use `SMTP_SECURITY=ssl` and normally port 465. The `none` mode sends without transport encryption and should be restricted to trusted private networks. Configure both username and password, or leave both empty if the server allows unauthenticated relay from the host.
+
+Example using authenticated submission:
+
+```dotenv
+SMTP_ENABLED=true
+SMTP_HOST=mail.example.net
+SMTP_PORT=587
+SMTP_SECURITY=starttls
+SMTP_USERNAME=watchdog@example.net
+SMTP_PASSWORD=replace-with-your-mailbox-password
+SMTP_FROM=watchdog@example.net
+SMTP_TO=admin@example.net
+SMTP_TIMEOUT=15
+```
+
+Multiple recipients may be entered as a comma-separated list. Docker Watchdog uses curl's SMTP support; no separate mail transfer agent or mail client is required. Keep credentials private and do not commit them.
+
+## Notification test
+
+For ntfy, create a topic on your server and make sure the receiving device or app is subscribed to exactly that topic.
+Create an access token with publish permission for the topic (recommended), or configure Basic Auth.
+Set `NTFY_ENABLED=true`, the server origin, topic and authentication in the project-root `.env`.
+For SMTP, set `SMTP_ENABLED=true` and configure the host, port, TLS mode, sender, recipient and optional authentication. Docker Watchdog requires `curl` when either notification channel is enabled.
+Run a check and inspect the log:
 
 ```bash
 sudo docker-watchdog status
@@ -125,7 +159,7 @@ sudo docker-watchdog check
 sudo tail -n 100 /opt/docker-watchdog/var/watchdog.log
 ```
 
-For npm, omit `sudo` and use the npm installation's project root. Send a real test notification through the configured transport:
+For npm, omit `sudo` and use the npm installation's project root. Test all enabled channels, or select one:
 
 ```bash
 sudo docker-watchdog notify-test
@@ -154,14 +188,14 @@ Relative paths for state, log, lock and maintenance data are resolved against th
 
 The watchdog rejects invalid values before running a command. Among other checks:
 
-- `NTFY_ENABLED` must be `true` or `false`.
+- `NTFY_ENABLED` and `SMTP_ENABLED` must be `true` or `false`.
 - `NTFY_PRIORITY` must be from `1` to `5`.
 - `NTFY_TIMEOUT`, restart limits, cooldown and maintenance timeout must be positive integers.
 - `NTFY_SERVER` must be an HTTP(S) origin without a path.
 - `NTFY_TOPIC` may contain only letters, numbers, underscores and hyphens.
 - Token authentication and Basic Auth cannot be enabled together.
 - Basic Auth username and password must either both be set or both be empty.
-- `WATCHDOG_DAILY_REPORT_TIME` must use 24-hour `HH:MM` notation.
+- `SMTP_PORT` must be between 1 and 65535; `SMTP_TIMEOUT` must be a positive integer.\n- `SMTP_SECURITY` must be `starttls`, `ssl` or `none`.\n- SMTP username and password must either both be set or both be empty.\n- When SMTP is enabled, host, sender and at least one valid recipient are required.\n- `WATCHDOG_DAILY_REPORT_TIME` must use 24-hour `HH:MM` notation.
 
 ## Related documentation
 
