@@ -2,6 +2,15 @@
 
 All notable changes to Docker Watchdog are documented here.
 
+## [0.11.0] - 2026-12-06
+
+### Added
+- Automatic npm `.env` schema migration on every launcher startup.
+- Missing settings are appended from the current `.env.example` without overwriting existing values or removing unknown legacy settings.
+- A permission-restricted backup is created before each configuration change; migrated files retain mode `0600`.
+- Atomic configuration replacement and refusal to migrate symlinked or non-regular `.env` files.
+- A configuration schema marker to track migration compatibility.
+
 ## [0.10.1] - 2026-12-06
 
 ### Fixed
