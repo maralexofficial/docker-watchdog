@@ -20,6 +20,7 @@ cat > "$DOCKER_WATCHDOG_HOME/.env" <<'ENV'
 WATCHDOG_LABEL=custom.watchdog.label
 NTFY_ENABLED=true
 NTFY_TOKEN=preserve-this-secret
+DOCKER_WATCHDOG_CONFIG_VERSION=0
 LEGACY_CUSTOM_SETTING=keep-me
 ENV
 old_config="$(<"$DOCKER_WATCHDOG_HOME/.env")"
@@ -28,7 +29,8 @@ grep -Fq 'WATCHDOG_LABEL=custom.watchdog.label' "$DOCKER_WATCHDOG_HOME/.env" || 
 grep -Fq 'NTFY_TOKEN=preserve-this-secret' "$DOCKER_WATCHDOG_HOME/.env" || { printf 'FAIL: migration overwrote an existing secret\n' >&2; exit 1; }
 grep -Fq 'LEGACY_CUSTOM_SETTING=keep-me' "$DOCKER_WATCHDOG_HOME/.env" || { printf 'FAIL: migration removed an unknown legacy setting\n' >&2; exit 1; }
 grep -Fq 'MONITORING_LOG_ENABLED=true' "$DOCKER_WATCHDOG_HOME/.env" || { printf 'FAIL: migration did not add missing current settings\n' >&2; exit 1; }
-grep -Fq 'DOCKER_WATCHDOG_CONFIG_VERSION=1' "$DOCKER_WATCHDOG_HOME/.env" || { printf 'FAIL: migration did not add the schema marker\n' >&2; exit 1; }
+grep -Fq 'DOCKER_WATCHDOG_CONFIG_VERSION=1' "$DOCKER_WATCHDOG_HOME/.env" || { printf 'FAIL: migration did not upgrade the schema marker\n' >&2; exit 1; }
+[[ "$(grep -c '^DOCKER_WATCHDOG_CONFIG_VERSION=' "$DOCKER_WATCHDOG_HOME/.env")" -eq 1 ]] || { printf 'FAIL: migration duplicated the schema marker\n' >&2; exit 1; }
 [[ "$(stat -c '%a' "$DOCKER_WATCHDOG_HOME/.env")" == "600" ]] || { printf 'FAIL: migrated configuration permissions are not 0600\n' >&2; exit 1; }
 backup_files=("$DOCKER_WATCHDOG_HOME"/.env.backup-*)
 [[ "${#backup_files[@]}" -eq 1 ]] || { printf 'FAIL: migration did not create exactly one backup\n' >&2; exit 1; }
