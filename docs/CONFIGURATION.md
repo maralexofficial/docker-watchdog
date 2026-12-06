@@ -183,7 +183,9 @@ sudo tail -n 100 /opt/docker-watchdog/var/monitoring.log
 sudo tail -n 100 /opt/docker-watchdog/var/watchdog.log
 ```
 
-For npm, omit `sudo` and use the npm installation's project root. Test all enabled channels, or select one:
+The monitoring log is enabled by default and does not require ntfy or SMTP. To test it directly, run `docker-watchdog notify-test log`; to test every enabled output, run `docker-watchdog notify-test`. The command writes the shared test-message template to `MONITORING_LOG_FILE`.
+
+For npm, omit `sudo` and use the npm installation's project root. Test all enabled outputs, or select one:
 
 ```bash
 sudo docker-watchdog notify-test
@@ -216,7 +218,7 @@ Relative paths for state, log, lock and maintenance data are resolved against th
 
 The watchdog rejects invalid values before running a command. Among other checks:
 
-- `MONITORING_LOG_ENABLED`, `NTFY_ENABLED` and `SMTP_ENABLED` must be `true` or `false`.
+- `MONITORING_LOG_ENABLED`, `MONITORING_LOG_ENABLED`, `NTFY_ENABLED` and `SMTP_ENABLED` must be `true` or `false`.
 - `NTFY_PRIORITY` must be from `1` to `5`.
 - `NTFY_TIMEOUT`, restart limits, cooldown and maintenance timeout must be positive integers.
 - `NTFY_SERVER` must be an HTTP(S) origin without a path.
