@@ -203,6 +203,116 @@ The system installer offers one of three modes:
 
 Only one scheduler is configured by the installer. Re-running the installer lets you switch modes. The npm package does not configure systemd or cron; configure an external scheduler yourself if you want recurring checks.
 
+### Scheduling an npm installation
+
+The following examples assume that the global npm package was installed by `root`, so the default npm project root is `/root/.local/share/docker-watchdog` and the scheduler runs as `root`. This is common on Docker hosts because the watchdog needs permission to inspect and restart containers. If npm was installed by another user, run the scheduler as that same user, use that user's home directory, and ensure the account has the required Docker permissions. Each user has a separate npm project root and `.env`; do not run a root installation from a non-root scheduler or vice versa.
+
+First, run these commands as the npm installation user:
+
+```bash
+command -v docker-watchdog
+docker-watchdog status
+```
+
+Use the absolute path printed by `command -v` in the scheduler configuration. The first launch prepares the project root and creates `.env`. Review the configuration and run one manual check before enabling automation:
+
+```bash
+nano /root/.local/share/docker-watchdog/.env
+chmod 600 /root/.local/share/docker-watchdog/.env
+docker-watchdog check
+```
+
+#### systemd timer (recommended)
+
+Create `/etc/systemd/system/docker-watchdog.service`:
+
+```ini
+[Unit]
+Description=Docker Watchdog (npm installation)
+Requires=docker.service
+After=docker.service
+
+[Service]
+Type=oneshot
+User=root
+Environment=HOME=/root
+ExecStart=/usr/local/bin/docker-watchdog check
+```
+
+Replace `/usr/local/bin/docker-watchdog` with the exact path returned by `command -v docker-watchdog`. If you use `XDG_DATA_HOME` or `DOCKER_WATCHDOG_HOME`, add the same value as an `Environment=` entry so the service uses the same project root as your interactive shell. For example, add `Environment=DOCKER_WATCHDOG_HOME=/srv/docker-watchdog` for a custom root.
+
+Create `/etc/systemd/system/docker-watchdog.timer`:
+
+```ini
+[Unit]
+Description=Run Docker Watchdog every minute
+
+[Timer]
+OnBootSec=1min
+OnUnitActiveSec=1min
+Persistent=true
+Unit=docker-watchdog.service
+
+[Install]
+WantedBy=timers.target
+```
+
+Enable and inspect the timer:
+
+```bash
+sudo systemctl daemon-reload
+sudo systemctl enable --now docker-watchdog.timer
+sudo systemctl status docker-watchdog.timer
+sudo systemctl list-timers docker-watchdog.timer
+sudo journalctl -u docker-watchdog.service -f
+```
+
+The timer starts one minute after boot and triggers a oneshot check every minute. The watchdog process lock prevents overlapping checks. To stop scheduling:
+
+```bash
+sudo systemctl disable --now docker-watchdog.timer
+```
+
+#### cron
+
+Use cron instead of systemd, not alongside it. Create `/etc/cron.d/docker-watchdog`, replacing the executable path with the absolute path returned by `command -v docker-watchdog`:
+
+```cron
+SHELL=/bin/bash
+PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+HOME=/root
+
+* * * * * root /usr/local/bin/docker-watchdog check
+```
+
+If you use `XDG_DATA_HOME` or `DOCKER_WATCHDOG_HOME`, add the same variable and value to the cron file. Cron invokes the check once per minute. Watchdog output and errors are written to the project-root log file.
+
+Remove the cron file to disable scheduling:
+
+```bash
+sudo rm /etc/cron.d/docker-watchdog
+```
+
+#### Updating and uninstalling
+
+Updating the global npm package leaves the npm project root, `.env`, logs and state in place. The scheduler continues to call the same global command:
+
+```bash
+npm install --global @maralexofficial/docker-watchdog@latest
+```
+
+Before uninstalling the npm package, disable and remove the external scheduler. The npm uninstaller does not remove systemd units or cron files:
+
+```bash
+sudo systemctl disable --now docker-watchdog.timer
+sudo rm -f /etc/systemd/system/docker-watchdog.timer /etc/systemd/system/docker-watchdog.service
+sudo systemctl daemon-reload
+# If cron was used instead:
+sudo rm -f /etc/cron.d/docker-watchdog
+```
+
+Then run `docker-watchdog-uninstall` as the same user who installed the global npm package. It removes that user's npm project root, including `.env` and runtime data.
+
 ## Logs and troubleshooting
 
 The default log file is `var/watchdog.log` under the project root. The log records check starts/completions, container state transitions, recovery attempts, Watchtower maintenance and ntfy/SMTP delivery errors.
