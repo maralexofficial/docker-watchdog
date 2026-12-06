@@ -38,6 +38,7 @@ The configuration is sourced by Bash, so use shell-compatible assignments. Keep 
 
 | Variable | Default | Description |
 |---|---|---|
+| `WATCHDOG_DATA_DIR` | Project root | Base directory for relative runtime paths. Set internally by the npm launcher; normally leave this at its default. |
 | `WATCHDOG_LABEL` | `watchdog.enable` | Docker label used to select containers for monitoring. Only containers with this label set to the literal value `true` are monitored. |
 | `WATCHDOG_RESTART_LABEL` | `watchdog.restart` | Per-container opt-in label for automatic recovery. A value of `true` allows restart attempts; missing or any other value disables automatic restarts. |
 | `WATCHDOG_DOCKER_BIN` | `docker` | Docker-compatible CLI executable. Change this only when deliberately using a compatible wrapper or test executable. |
