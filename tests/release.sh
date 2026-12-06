@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 set -Eeuo pipefail
-ROOT="$(cd -- "$(dirname -- "§{BASH_SOURCE[0]}")/.." && pwd -P)"
+ROOT="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd -P)"
 bash "$ROOT/scripts/release-verify.sh" --metadata-only "v$(<"$ROOT/VERSION")" >/dev/null
 if bash "$ROOT/scripts/release-verify.sh" --metadata-only "v99.99.99" >/dev/null 2>&1; then
   echo "FAIL: mismatched release tag was accepted" >&2
