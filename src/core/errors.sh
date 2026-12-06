@@ -2,7 +2,9 @@
 
 watchdog_error() {
   WATCHDOG_ERROR_REPORTED=1
-  if declare -F watchdog_log_error >/dev/null 2>&1; then
+  if [[ "${WATCHDOG_LOG_ENABLED:-true}" != true ]]; then
+    printf '[ERROR] %s\n' "$*" >&2
+  elif declare -F watchdog_log_error >/dev/null 2>&1; then
     watchdog_log_error "$@" || true
   else
     printf '[ERROR] %s\n' "$*" >&2
