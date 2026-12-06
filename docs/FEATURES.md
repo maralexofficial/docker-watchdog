@@ -64,7 +64,7 @@ A down alert is transition-based; repeated checks while the container remains do
 
 ### Daily report
 
-The daily report is sent when at least one notification channel is enabled. It is emitted by the first watchdog check at or after the configured local time, using `WATCHDOG_TIMEZONE`. The report includes:
+The daily report is emitted when at least one event output is enabled: the monitoring event log, ntfy or SMTP. It is emitted by the first watchdog check at or after the configured local time, using `WATCHDOG_TIMEZONE`. The report includes:
 
 - Hostname and report date
 - Number of monitored containers
@@ -315,11 +315,17 @@ Then run `docker-watchdog-uninstall` as the same user who installed the global n
 
 ## Logs and troubleshooting
 
-The default log file is `var/watchdog.log` under the project root. The log records check starts/completions, container state transitions, recovery attempts, Watchtower maintenance and ntfy/SMTP delivery errors.
+Docker Watchdog keeps two independent logs:
+
+- `var/monitoring.log` is the monitoring event log. It receives the same rendered message body as ntfy and SMTP. Container-related events include the Docker container name. It can be enabled without any notification integration.
+- `var/watchdog.log` is the technical application log. It records internal diagnostics and supports DEBUG, INFO, WARN and ERROR levels.
+
+Control them independently with `MONITORING_LOG_ENABLED`, `MONITORING_LOG_FILE`, `WATCHDOG_LOG_ENABLED`, `WATCHDOG_LOG_FILE` and `WATCHDOG_LOG_LEVEL`. Both logs are enabled by default; either can be disabled without affecting the other. The application log's level also controls console output.
 
 System installation:
 
 ```bash
+sudo tail -f /opt/docker-watchdog/var/monitoring.log
 sudo tail -f /opt/docker-watchdog/var/watchdog.log
 sudo journalctl -u docker-watchdog.service -f
 ```
@@ -327,6 +333,7 @@ sudo journalctl -u docker-watchdog.service -f
 npm installation (default project root):
 
 ```bash
+tail -f ~/.local/share/docker-watchdog/var/monitoring.log
 tail -f ~/.local/share/docker-watchdog/var/watchdog.log
 ```
 
