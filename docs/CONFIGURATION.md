@@ -43,9 +43,32 @@ The configuration is sourced by Bash, so use shell-compatible assignments. Keep 
 | `WATCHDOG_RESTART_LABEL` | `watchdog.restart` | Per-container opt-in label for automatic recovery. A value of `true` allows restart attempts; missing or any other value disables automatic restarts. |
 | `WATCHDOG_DOCKER_BIN` | `docker` | Docker-compatible CLI executable. Change this only when deliberately using a compatible wrapper or test executable. |
 | `WATCHDOG_STATE_DIR` | `./var/states` | Directory for persistent container states, recovery counters and daily-report date. Relative paths are resolved from the project root. |
-| `WATCHDOG_LOG_FILE` | `./var/watchdog.log` | File receiving timestamped watchdog log entries. Relative paths are resolved from the project root. |
+| `WATCHDOG_LOG_ENABLED` | `true` | Enables the technical application logger. Set to `false` to disable its console and file output. |
+| `WATCHDOG_LOG_FILE` | `./var/watchdog.log` | File receiving technical application log entries. Relative paths are resolved from the project root. |
+| `WATCHDOG_LOG_LEVEL` | `INFO` | Minimum technical log level: `DEBUG`, `INFO`, `WARN` or `ERROR`. |
+| `MONITORING_LOG_ENABLED` | `true` | Enables the independent monitoring event log. It can operate without ntfy or SMTP. |
+| `MONITORING_LOG_FILE` | `./var/monitoring.log` | File receiving the same rendered event message body as notification integrations. Relative paths are resolved from the project root. |
 | `WATCHDOG_LOCK_FILE` | `./var/watchdog.lock` | Lock file preventing overlapping checks. Relative paths are resolved from the project root. |
 | `WATCHDOG_TIMEZONE` | `Europe/Berlin` | Time zone used for log timestamps and daily-report scheduling. Use a valid system time-zone name, such as `UTC` or `Europe/Berlin`. |
+
+### Logging architecture
+
+Docker Watchdog separates monitoring events from technical application diagnostics.
+
+- The **monitoring event log** contains the same event body that is delivered to ntfy, SMTP and future notification integrations. A container-related message includes the exact Docker container name. Its output is controlled by `MONITORING_LOG_ENABLED` and `MONITORING_LOG_FILE`.
+- The **application log** records internal runtime diagnostics. Its output is controlled independently by `WATCHDOG_LOG_ENABLED`, `WATCHDOG_LOG_FILE` and `WATCHDOG_LOG_LEVEL`.
+
+Both logs are enabled by default. ntfy and SMTP remain disabled by default. A valid untouched default `.env` does not need to be edited before monitoring can run.
+
+```dotenv
+MONITORING_LOG_ENABLED=true
+MONITORING_LOG_FILE=./var/monitoring.log
+WATCHDOG_LOG_ENABLED=true
+WATCHDOG_LOG_FILE=./var/watchdog.log
+WATCHDOG_LOG_LEVEL=INFO
+```
+
+Set either enable flag to `false` to disable that output independently. The technical log levels are inclusive: `WARN` includes warnings and errors; `ERROR` records errors only.
 
 ### Automatic recovery
 
@@ -156,6 +179,7 @@ Run a check and inspect the log:
 ```bash
 sudo docker-watchdog status
 sudo docker-watchdog check
+sudo tail -n 100 /opt/docker-watchdog/var/monitoring.log
 sudo tail -n 100 /opt/docker-watchdog/var/watchdog.log
 ```
 
