@@ -55,7 +55,7 @@ The configuration is sourced by Bash, so use shell-compatible assignments. Keep 
 
 Docker Watchdog separates monitoring events from technical application diagnostics.
 
-- The **monitoring event log** contains the same event body that is delivered to ntfy, SMTP and future notification integrations. A container-related message includes the exact Docker container name. Its output is controlled by `MONITORING_LOG_ENABLED` and `MONITORING_LOG_FILE`.
+- The **monitoring event log** contains the same rendered event message body that is delivered to ntfy and SMTP. It is an output channel in its own right and can be the only enabled output. A container-related message includes the exact Docker container name. Its output is controlled by `MONITORING_LOG_ENABLED` and `MONITORING_LOG_FILE`.
 - The **application log** records internal runtime diagnostics. Its output is controlled independently by `WATCHDOG_LOG_ENABLED`, `WATCHDOG_LOG_FILE` and `WATCHDOG_LOG_LEVEL`.
 
 Both logs are enabled by default. ntfy and SMTP remain disabled by default. A valid untouched default `.env` does not need to be edited before monitoring can run.
@@ -174,7 +174,7 @@ For ntfy, create a topic on your server and make sure the receiving device or ap
 Create an access token with publish permission for the topic (recommended), or configure Basic Auth.
 Set `NTFY_ENABLED=true`, the server origin, topic and authentication in the project-root `.env`.
 For SMTP, set `SMTP_ENABLED=true` and configure the host, port, TLS mode, sender, recipient and optional authentication. Docker Watchdog requires `curl` when either notification channel is enabled.
-Run a check and inspect the log:
+The monitoring log is enabled by default and does not require ntfy or SMTP. To test it directly, run `docker-watchdog notify-test log`; to test every enabled output, run `docker-watchdog notify-test`. The command writes the shared test-message template to `MONITORING_LOG_FILE`.
 
 ```bash
 sudo docker-watchdog status
@@ -189,10 +189,11 @@ For npm, omit `sudo` and use the npm installation's project root. Test all enabl
 sudo docker-watchdog notify-test
 sudo docker-watchdog notify-test ntfy
 sudo docker-watchdog notify-test smtp
+sudo docker-watchdog notify-test log
 sudo docker-watchdog notify-test all
 ```
 
-For npm, omit `sudo`. With no argument, the command tests every enabled channel. Use `ntfy` or `smtp` to test one channel, or `all` to test every enabled channel. A requested disabled channel is an error. The command does not require a Docker monitoring check and returns a non-zero exit status if any delivery fails.
+For npm, omit `sudo`. With no argument, the command tests every enabled output. Use `log`, `ntfy` or `smtp` to test one output, or `all` to test every enabled output. A requested disabled channel is an error. The command does not require a Docker monitoring check and returns a non-zero exit status if any delivery fails.
 
 You can also test the ntfy server independently with curl, without exposing your token in the command line:
 
@@ -215,7 +216,7 @@ Relative paths for state, log, lock and maintenance data are resolved against th
 
 The watchdog rejects invalid values before running a command. Among other checks:
 
-- `NTFY_ENABLED` and `SMTP_ENABLED` must be `true` or `false`.
+- `MONITORING_LOG_ENABLED`, `NTFY_ENABLED` and `SMTP_ENABLED` must be `true` or `false`.
 - `NTFY_PRIORITY` must be from `1` to `5`.
 - `NTFY_TIMEOUT`, restart limits, cooldown and maintenance timeout must be positive integers.
 - `NTFY_SERVER` must be an HTTP(S) origin without a path.
