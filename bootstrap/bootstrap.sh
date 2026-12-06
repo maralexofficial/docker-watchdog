@@ -1,23 +1,33 @@
 #!/usr/bin/env bash
 
 watchdog_bootstrap() {
-  source "$WATCHDOG_ROOT/bootstrap/dependencies.sh"
-  source "$WATCHDOG_ROOT/bootstrap/config.sh"
-  source "$WATCHDOG_ROOT/src/core/logger.sh"
-  source "$WATCHDOG_ROOT/src/core/errors.sh"
-  source "$WATCHDOG_ROOT/src/core/lock.sh"
-  source "$WATCHDOG_ROOT/src/core/state.sh"
-  source "$WATCHDOG_ROOT/src/core/recovery.sh"
-  source "$WATCHDOG_ROOT/src/core/reports.sh"
-  source "$WATCHDOG_ROOT/src/integrations/ntfy/ntfy.sh"
-  source "$WATCHDOG_ROOT/src/integrations/smtp/smtp.sh"
-  source "$WATCHDOG_ROOT/src/core/notifications.sh"
-  source "$WATCHDOG_ROOT/src/integrations/docker/docker.sh"
-  source "$WATCHDOG_ROOT/src/integrations/watchtower/watchtower.sh"
-  source "$WATCHDOG_ROOT/src/core/application.sh"
-  source "$WATCHDOG_ROOT/src/cli/commands.sh"
-  source "$WATCHDOG_ROOT/src/cli/main.sh"
+  local component
+  local -a components=(
+    bootstrap/dependencies.sh
+    bootstrap/config.sh
+    src/core/logger.sh
+    src/core/errors.sh
+    src/core/lock.sh
+    src/core/state.sh
+    src/core/recovery.sh
+    src/core/reports.sh
+    src/integrations/ntfy/ntfy.sh
+    src/integrations/smtp/smtp.sh
+    src/core/notifications.sh
+    src/integrations/docker/docker.sh
+    src/integrations/watchtower/watchtower.sh
+    src/core/application.sh
+    src/cli/commands.sh
+    src/cli/main.sh
+  )
 
-  watchdog_load_config
-  watchdog_validate_config
+  for component in "${components[@]}"; do
+    if ! source "$WATCHDOG_ROOT/$component"; then
+      printf '[ERROR] Failed to load runtime component: %s\\n' "$component" >&2
+      return 1
+    fi
+  done
+
+  watchdog_load_config || return $?
+  watchdog_validate_config || return $?
 }
