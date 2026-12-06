@@ -41,7 +41,7 @@ watchdog_notify_test() {
         fi
       done ;;
     log|ntfy|smtp) ((tested += 1)); watchdog_notify_test_channel "$requested" || failed=1 ;;
-    *) watchdog_cli_error "Unknown notification channel: $requested. Usage: docker-watchdog notify-test [ntfy|smtp|all]"; return 2 ;;
+    *) watchdog_cli_error "Unknown notification channel: $requested. Usage: docker-watchdog notify-test [log|ntfy|smtp|all]"; return 2 ;;
   esac
   (( tested > 0 )) || return 1
   return "$failed"
