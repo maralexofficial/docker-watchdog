@@ -69,3 +69,30 @@ if [[ "$PACKAGE_VAR_EXISTED" == false && -e "$ROOT/var" ]]; then
   exit 1
 fi
 printf 'PASS: npm launcher first-run configuration, permissions and version\n'
+
+UNINSTALL_HOME="$TEMP_DIR/npm-uninstall-data"
+mkdir -p "$UNINSTALL_HOME/var"
+printf 'NTFY_TOKEN=keep-until-confirmed\\n' > "$UNINSTALL_HOME/.env"
+cat > "$TEMP_DIR/mock-npm" <<'NPM'
+#!/usr/bin/env bash
+printf '%s\\n' "$*" > "$MOCK_NPM_LOG"
+NPM
+chmod 0755 "$TEMP_DIR/mock-npm"
+export MOCK_NPM_LOG="$TEMP_DIR/npm-uninstall.log"
+printf 'NO\\n' | script -q -e -c 'node "$ROOT/bin/docker-watchdog-uninstall.js"' /dev/null >"$TEMP_DIR/npm-uninstall-cancel.log"
+[[ -f "$UNINSTALL_HOME/.env" ]] || {
+  printf 'FAIL: npm uninstaller deleted data without confirmation\\n' >&2
+  exit 1
+}
+printf 'REMOVE\\n' | DOCKER_WATCHDOG_HOME="$UNINSTALL_HOME" DOCKER_WATCHDOG_NPM_BIN="$TEMP_DIR/mock-npm" script -q -e -c 'node "$ROOT/bin/docker-watchdog-uninstall.js"' /dev/null >"$TEMP_DIR/npm-uninstall-confirm.log"
+[[ ! -e "$UNINSTALL_HOME" ]] || {
+  printf 'FAIL: npm uninstaller left project data behind\\n' >&2
+  exit 1
+}
+grep -q '^uninstall --global @maralexofficial/docker-watchdog
+ "$MOCK_NPM_LOG" || {
+  printf 'FAIL: npm uninstaller did not remove the global package\\n' >&2
+  exit 1
+}
+printf 'PASS: npm uninstaller confirmation, global package removal and project data cleanup\\n'
+
