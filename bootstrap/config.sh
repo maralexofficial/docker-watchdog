@@ -17,7 +17,11 @@ watchdog_validate_config() {
   : "${WATCHDOG_LABEL:=watchdog.enable}"
   : "${WATCHDOG_RESTART_LABEL:=watchdog.restart}"
   : "${WATCHDOG_STATE_DIR:=$WATCHDOG_DATA_DIR/var/states}"
+  : "${WATCHDOG_LOG_ENABLED:=true}"
   : "${WATCHDOG_LOG_FILE:=$WATCHDOG_DATA_DIR/var/watchdog.log}"
+  : "${WATCHDOG_LOG_LEVEL:=INFO}"
+  : "${MONITORING_LOG_ENABLED:=true}"
+  : "${MONITORING_LOG_FILE:=$WATCHDOG_DATA_DIR/var/monitoring.log}"
   : "${WATCHDOG_TIMEZONE:=Europe/Berlin}"
   : "${WATCHDOG_MAINTENANCE_DIR:=$WATCHDOG_DATA_DIR/var/maintenance}"
   : "${WATCHDOG_MAINTENANCE_TIMEOUT:=900}"
@@ -44,14 +48,17 @@ watchdog_validate_config() {
   : "${WATCHDOG_DAILY_REPORT_TIME:=20:00}"
   case "$WATCHDOG_STATE_DIR" in /*) ;; *) WATCHDOG_STATE_DIR="$WATCHDOG_DATA_DIR/$WATCHDOG_STATE_DIR" ;; esac
   case "$WATCHDOG_LOG_FILE" in /*) ;; *) WATCHDOG_LOG_FILE="$WATCHDOG_DATA_DIR/$WATCHDOG_LOG_FILE" ;; esac
+  case "$MONITORING_LOG_FILE" in /*) ;; *) MONITORING_LOG_FILE="$WATCHDOG_DATA_DIR/$MONITORING_LOG_FILE" ;; esac
   case "$WATCHDOG_MAINTENANCE_DIR" in /*) ;; *) WATCHDOG_MAINTENANCE_DIR="$WATCHDOG_DATA_DIR/$WATCHDOG_MAINTENANCE_DIR" ;; esac
   : "${WATCHDOG_LOCK_FILE:=$WATCHDOG_DATA_DIR/var/watchdog.lock}"
   case "$WATCHDOG_LOCK_FILE" in /*) ;; *) WATCHDOG_LOCK_FILE="$WATCHDOG_DATA_DIR/$WATCHDOG_LOCK_FILE" ;; esac
-  export WATCHDOG_DATA_DIR WATCHDOG_LABEL WATCHDOG_RESTART_LABEL WATCHDOG_STATE_DIR WATCHDOG_LOG_FILE WATCHDOG_LOCK_FILE WATCHDOG_TIMEZONE
-  export WATCHDOG_MAINTENANCE_DIR WATCHDOG_MAINTENANCE_TIMEOUT
-  export WATCHDOG_RESTART_MAX_ATTEMPTS WATCHDOG_RESTART_COOLDOWN
+  export WATCHDOG_DATA_DIR WATCHDOG_LABEL WATCHDOG_RESTART_LABEL WATCHDOG_STATE_DIR WATCHDOG_LOG_ENABLED WATCHDOG_LOG_FILE WATCHDOG_LOG_LEVEL MONITORING_LOG_ENABLED MONITORING_LOG_FILE WATCHDOG_LOCK_FILE WATCHDOG_TIMEZONE
+  export WATCHDOG_MAINTENANCE_DIR WATCHDOG_MAINTENANCE_TIMEOUT WATCHDOG_RESTART_MAX_ATTEMPTS WATCHDOG_RESTART_COOLDOWN
   export NTFY_ENABLED NTFY_SERVER NTFY_TOPIC NTFY_TOKEN NTFY_USERNAME NTFY_PASSWORD NTFY_PRIORITY NTFY_TAGS NTFY_TIMEOUT
   export SMTP_ENABLED SMTP_HOST SMTP_PORT SMTP_SECURITY SMTP_USERNAME SMTP_PASSWORD SMTP_FROM SMTP_TO SMTP_TIMEOUT WATCHDOG_DAILY_REPORT_TIME
+  [[ "$WATCHDOG_LOG_ENABLED" =~ ^(true|false)$ ]] || { watchdog_error "WATCHDOG_LOG_ENABLED must be true or false."; return 1; }
+  [[ "$MONITORING_LOG_ENABLED" =~ ^(true|false)$ ]] || { watchdog_error "MONITORING_LOG_ENABLED must be true or false."; return 1; }
+  [[ "$WATCHDOG_LOG_LEVEL" =~ ^(DEBUG|INFO|WARN|ERROR)$ ]] || { watchdog_error "WATCHDOG_LOG_LEVEL must be DEBUG, INFO, WARN or ERROR."; return 1; }
   [[ "$NTFY_ENABLED" =~ ^(true|false)$ ]] || { watchdog_error "NTFY_ENABLED must be true or false."; return 1; }
   [[ "$SMTP_ENABLED" =~ ^(true|false)$ ]] || { watchdog_error "SMTP_ENABLED must be true or false."; return 1; }
   [[ "$NTFY_PRIORITY" =~ ^[1-5]$ ]] || { watchdog_error "NTFY_PRIORITY must be 1..5."; return 1; }
@@ -65,8 +72,7 @@ watchdog_validate_config() {
   case "$SMTP_SECURITY" in starttls|ssl|none) ;; *) watchdog_error "SMTP_SECURITY must be starttls, ssl or none."; return 1 ;; esac
   if [[ -n "$SMTP_USERNAME" && -z "$SMTP_PASSWORD" ]] || [[ -z "$SMTP_USERNAME" && -n "$SMTP_PASSWORD" ]]; then watchdog_error "SMTP_USERNAME and SMTP_PASSWORD must be configured together."; return 1; fi
   if [[ "$SMTP_ENABLED" == true ]]; then
-    local smtp_recipient smtp_trimmed
-    local -a smtp_recipients=()
+    local smtp_recipient smtp_trimmed; local -a smtp_recipients=()
     [[ "$SMTP_HOST" =~ ^[A-Za-z0-9.-]+$ ]] || { watchdog_error "SMTP_HOST must be a hostname or IPv4 address without a scheme or port."; return 1; }
     [[ "$SMTP_FROM" =~ ^[^[:space:]@,]+@[^[:space:]@,]+$ ]] || { watchdog_error "SMTP_FROM must be a valid email address."; return 1; }
     [[ -n "$SMTP_TO" && "$SMTP_TO" != *$'\r'* && "$SMTP_TO" != *$'\n'* ]] || { watchdog_error "SMTP_TO must contain one or more email addresses without line breaks."; return 1; }
