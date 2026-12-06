@@ -46,11 +46,11 @@ The attempt counter and last-attempt timestamp are persisted. A restart is not a
 
 A successful Docker restart command is not by itself considered recovery: the watchdog checks the container state again after a short wait. It sends a recovery notification only when the container is observed running. Recovery policy is independent for every container.
 
-## ntfy notifications
+## Notifications
 
-Docker Watchdog uses a generic HTTP transport implemented with `curl`; it does not require a separate notification script.
+Docker Watchdog supports two independent delivery channels: ntfy over HTTP and SMTP email. Either channel can be enabled by itself, or both can be enabled together. Both transports use `curl`; no separate notification daemon is required.
 
-Set `NTFY_ENABLED=true` and configure `NTFY_SERVER`, `NTFY_TOPIC` and one authentication method in the project-root `.env`. See the [complete configuration reference](CONFIGURATION.md#ntfy-notifications) for every option.
+For ntfy, set `NTFY_ENABLED=true` and configure `NTFY_SERVER`, `NTFY_TOPIC` and one authentication method. For SMTP, set `SMTP_ENABLED=true` and configure the server, sender, recipient and optional authentication. All settings live in the project-root `.env`. See the [complete configuration reference](CONFIGURATION.md) for every option.
 
 ### Notification events
 
@@ -64,7 +64,7 @@ A down alert is transition-based; repeated checks while the container remains do
 
 ### Daily report
 
-The daily report is sent only when ntfy is enabled. It is emitted by the first watchdog check at or after the configured local time, using `WATCHDOG_TIMEZONE`. The report includes:
+The daily report is sent when at least one notification channel is enabled. It is emitted by the first watchdog check at or after the configured local time, using `WATCHDOG_TIMEZONE`. The report includes:
 
 - Hostname and report date
 - Number of monitored containers
@@ -74,15 +74,22 @@ The daily report is sent only when ntfy is enabled. It is emitted by the first w
 
 The sent date is persisted in the state directory, preventing duplicate reports after a process restart. If delivery fails, the date is not marked as sent and a later check retries. The watchdog does not create its own scheduler: the system installer can configure systemd or cron, while npm installations must be run by an external scheduler or manually.
 
+### SMTP email
+
+SMTP supports STARTTLS (`SMTP_SECURITY=starttls`, normally port 587), implicit TLS (`SMTP_SECURITY=ssl`, normally port 465) or no transport encryption (`SMTP_SECURITY=none`, only on trusted networks). Configure `SMTP_HOST`, `SMTP_FROM`, `SMTP_TO`, and optionally `SMTP_USERNAME`/`SMTP_PASSWORD`. Multiple recipients can be comma-separated. See [SMTP configuration](CONFIGURATION.md#smtp-email-notifications).
+
 ### Test delivery
 
 After saving the project-root `.env`, run:
 
 ```bash
 sudo docker-watchdog notify-test
+sudo docker-watchdog notify-test ntfy
+sudo docker-watchdog notify-test smtp
+sudo docker-watchdog notify-test all
 ```
 
-For npm installations, omit `sudo`. The command sends a real test message using the configured server, topic, authentication, priority and tags. It prints success only after the HTTP request succeeds and returns a non-zero status on failure. It requires `NTFY_ENABLED=true` and does not need a Docker check. The alias `docker-watchdog ntfy-test` is also available.
+For npm installations, omit `sudo`. With no argument, the command tests every enabled channel. You can select one channel with `ntfy` or `smtp`; `all` explicitly tests both. A requested disabled channel is an error. Success is reported separately for each channel, and the command returns a non-zero status if any delivery fails. It does not need a Docker monitoring check.
 
 ### Troubleshooting notifications
 
@@ -180,7 +187,7 @@ docker-watchdog status
 docker-watchdog check
 ```
 
-`notify-test` (also available as `ntfy-test`) sends a real test message through the configured ntfy transport. It requires `NTFY_ENABLED=true`; it does not require Docker monitoring to run. The CLI does not provide scheduler-management or configuration-editing subcommands.
+`notify-test` sends real test messages through all enabled channels, or a selected channel when requested. It does not require Docker monitoring to run. The CLI does not provide scheduler-management or configuration-editing subcommands.
 
 ## Scheduling
 
@@ -194,7 +201,7 @@ Only one scheduler is configured by the installer. Re-running the installer lets
 
 ## Logs and troubleshooting
 
-The default log file is `var/watchdog.log` under the project root. The log records check starts/completions, container state transitions, recovery attempts, Watchtower maintenance and notification errors.
+The default log file is `var/watchdog.log` under the project root. The log records check starts/completions, container state transitions, recovery attempts, Watchtower maintenance and ntfy/SMTP delivery errors.
 
 System installation:
 
