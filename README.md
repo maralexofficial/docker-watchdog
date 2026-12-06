@@ -177,7 +177,7 @@ Send a test message:
 sudo docker-watchdog notify-test
 ```
 
-For npm, run `docker-watchdog notify-test` without `sudo`. The command sends a real message to the configured server and topic. It requires `NTFY_ENABLED=true`; a successful result confirms that the configured transport accepted the message. It does not require a Docker monitoring check.
+For npm, omit `sudo`. The generic command tests all enabled channels by default; append `ntfy`, `smtp` or `all` to select the channel(s). It returns a non-zero exit status if a delivery fails and does not require a Docker monitoring check.
 
 See the [ntfy configuration and troubleshooting guide](docs/CONFIGURATION.md#ntfy-notifications) for all settings, authentication details and troubleshooting.
 
