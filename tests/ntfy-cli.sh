@@ -6,6 +6,7 @@ TEMP_DIR="$(mktemp -d)"
 trap 'rm -rf "$TEMP_DIR"' EXIT
 
 source "$ROOT/src/cli/commands.sh"
+source "$ROOT/src/cli/main.sh"
 
 export WATCHDOG_ROOT="$TEMP_DIR/project"
 export WATCHDOG_TIMEZONE=UTC
@@ -18,6 +19,7 @@ export NTFY_TAGS=warning
 NOTIFY_CALLED=false
 NOTIFY_RESULT=0
 NOTIFY_ARGS=()
+watchdog_check_dependencies() { return 0; }
 watchdog_notify() {
   NOTIFY_CALLED=true
   NOTIFY_ARGS=("$@")
@@ -31,6 +33,11 @@ output="$(watchdog_command notify-test)"
 [[ "${NOTIFY_ARGS[2]}" == "4" && "${NOTIFY_ARGS[3]}" == "warning" ]] || { printf 'FAIL: configured ntfy priority/tags were not used\n' >&2; exit 1; }
 [[ "$output" == *"SUCCESS: Test notification sent"* ]] || { printf 'FAIL: success message missing\n' >&2; exit 1; }
 printf 'PASS: ntfy test command uses configured transport settings\n'
+
+NOTIFY_CALLED=false
+output="$(watchdog_cli ntfy-test)"
+[[ "$NOTIFY_CALLED" == true && "$output" == *"SUCCESS: Test notification sent"* ]] || { printf 'FAIL: ntfy-test alias was not routed by the CLI\n' >&2; exit 1; }
+printf 'PASS: ntfy-test CLI alias\n'
 
 NOTIFY_CALLED=false
 NTFY_ENABLED=false
