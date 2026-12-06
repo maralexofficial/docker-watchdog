@@ -36,10 +36,11 @@ metrics="$(watchdog_report_daily_metrics 2026-12-05 "$recovered")"
 [[ "$metrics" == "1|1|1|1|0|1|7200|3600|0|0" ]] || {
   printf 'FAIL: unexpected historical report metrics: %s\n' "$metrics" >&2; exit 1;
 }
-report="$(watchdog_report_build_message 2026-12-05 '- web' 1 1 0 0 0 1 0)"
+report="$(watchdog_report_build_message 2026-12-05 '- web' 1 1 0 0 0)"
 [[ "$report" == *"Recorded downtime: 2h 00m"* ]] || { printf 'FAIL: report omitted downtime duration\n' >&2; exit 1; }
 [[ "$report" == *"Failed restart attempts: 1"* ]] || { printf 'FAIL: report omitted failed restart attempts\n' >&2; exit 1; }
 [[ "$report" == *"Monitored containers:"* && "$report" == *"- web"* ]] || { printf 'FAIL: report omitted monitored container names\n' >&2; exit 1; }
+[[ "$report" == *"PER-CONTAINER EVENTS"* && "$report" == *"web: 1 down, 1 recovered, 1 restart attempts, 1 failed restarts"* ]] || { printf 'FAIL: report omitted per-container event history\n' >&2; exit 1; }
 
 # An outage that began before midnight contributes only its overlap with the report day.
 cross_day_start="$(date -u -d '2026-12-05 23:00:00' +%s)"
