@@ -1,0 +1,212 @@
+# Features and operating guide
+
+This guide describes the behavior of Docker Watchdog as implemented in the current release.
+
+## How monitoring works
+
+Docker Watchdog queries the Docker daemon through the Docker CLI. It selects containers with the configured monitoring label (default: `watchdog.enable=true`) and inspects their runtime and health state.
+
+| Observed state | Meaning | Watchdog behavior |
+|---|---|---|
+| Running / healthy | Container is running and not unhealthy | Records the running state. If it was previously down, sends a recovery notification. |
+| Down | Container is stopped or Docker health status is `unhealthy` | Sends an alert on the transition into down state. Automatic restart is considered only when the restart label is enabled. |
+| Starting | Docker health check is still starting | Skips recovery for this check and counts the container as unknown/starting. |
+| Unknown | Docker inspection failed or state could not be determined | Skips recovery for this check. |
+| Watchtower maintenance | A valid pre-update marker exists | Suppresses the normal down alert and automatic restart while the update is in progress. |
+
+Containers without the monitoring label are ignored. Monitoring and automatic recovery are separate: a container can be monitored and alert without being restarted.
+
+## Docker labels
+
+Add labels to each service that should be monitored:
+
+```yaml
+services:
+  app:
+    image: your-image:latest
+    labels:
+      watchdog.enable: "true"
+      watchdog.restart: "true"
+```
+
+- `watchdog.enable=true`: include this container in monitoring.
+- `watchdog.restart=true`: allow automatic restart attempts if the container is down.
+- Omit `watchdog.restart` or set it to `false` to monitor and notify without automatic restart.
+
+The label names can be changed globally using `WATCHDOG_LABEL` and `WATCHDOG_RESTART_LABEL` in `.env`.
+
+## Automatic recovery
+
+Recovery is opt-in per container and bounded by two settings:
+
+- `WATCHDOG_RESTART_MAX_ATTEMPTS` (default `3`): maximum consecutive restart attempts.
+- `WATCHDOG_RESTART_COOLDOWN` (default `300` seconds): minimum wait between attempts for the same container.
+
+The attempt counter and last-attempt timestamp are persisted. A restart is not attempted during the cooldown. Once the configured maximum has been reached, further automatic attempts are paused. The watchdog resets recovery state after it observes the container running again.
+
+A successful Docker restart command is not by itself considered recovery: the watchdog checks the container state again after a short wait. It sends a recovery notification only when the container is observed running. Recovery policy is independent for every container.
+
+## ntfy notifications
+
+Docker Watchdog uses a generic HTTP transport implemented with `curl`; it does not require a separate notification script.
+
+Set `NTFY_ENABLED=true` and configure `NTFY_SERVER`, `NTFY_TOPIC` and one authentication method in the project-root `.env`. See the [complete configuration reference](CONFIGURATION.md#ntfy-notifications) for every option.
+
+### Notification events
+
+| Event | When it is sent | Default priority / tags |
+|---|---|---|
+| Container down | When a monitored container transitions into the down state | `NTFY_PRIORITY` / `NTFY_TAGS` |
+| Container recovered | When a previously down container is observed running again, including after a successful automatic restart | `3` / `white_check_mark` |
+| Daily status report | Once per local day, on the first successful check at or after `WATCHDOG_DAILY_REPORT_TIME` | `3` / `white_check_mark,calendar` |
+
+A down alert is transition-based; repeated checks while the container remains down do not send another down alert. A recovery message is sent when the container returns to running state.
+
+### Daily report
+
+The daily report is sent only when ntfy is enabled. It is emitted by the first watchdog check at or after the configured local time, using `WATCHDOG_TIMEZONE`. The report includes:
+
+- Hostname and report date
+- Number of monitored containers
+- Running, down, unknown/starting and Watchtower-maintenance counts
+- Restart attempts during that check
+- Containers that reached the recovery-attempt limit
+
+The sent date is persisted in the state directory, preventing duplicate reports after a process restart. If delivery fails, the date is not marked as sent and a later check retries. The watchdog does not create its own scheduler: the system installer can configure systemd or cron, while npm installations must be run by an external scheduler or manually.
+
+### Troubleshooting notifications
+
+- Confirm `NTFY_ENABLED=true`.
+- Verify that `NTFY_SERVER` is an HTTP(S) origin without a path and that the topic is correct.
+- Confirm the client is subscribed to the same server and topic.
+- Use either a Bearer token or complete Basic Auth credentials, not both.
+- Ensure `curl` is installed and the host can reach the ntfy server.
+- Check the watchdog log for HTTP errors. The transport uses curl's fail mode, so non-success HTTP responses are treated as delivery failures.
+- A notification may not be sent for every check: down alerts are transition-based, and the daily report is sent at most once per local date.
+
+## Watchtower update coordination
+
+Docker Watchdog integrates with Watchtower lifecycle hooks to distinguish an intentional image update from an unexpected container failure.
+
+This is an explicit opt-in integration. Enable Watchtower lifecycle hooks and make a shared writable volume available to the watchdog and to every container that uses the hooks.
+
+### Docker Compose example
+
+```yaml
+services:
+  watchdog:
+    image: your-watchdog-image
+    environment:
+      WATCHDOG_MAINTENANCE_DIR: /var/lib/docker-watchdog/maintenance
+      WATCHDOG_MAINTENANCE_TIMEOUT: "900"
+    volumes:
+      - watchdog-maintenance:/var/lib/docker-watchdog/maintenance
+
+  app:
+    image: your-app-image
+    labels:
+      watchdog.enable: "true"
+      watchdog.restart: "true"
+      com.centurylinklabs.watchtower.lifecycle.pre-update: "touch /run/docker-watchdog-maintenance/app.pre-update"
+      com.centurylinklabs.watchtower.lifecycle.post-update: "rm -f /run/docker-watchdog-maintenance/app.pre-update"
+    volumes:
+      - watchdog-maintenance:/run/docker-watchdog-maintenance
+
+  watchtower:
+    image: containrrr/watchtower
+    environment:
+      WATCHTOWER_LIFECYCLE_HOOKS: "true"
+
+volumes:
+  watchdog-maintenance:
+```
+
+The watchdog service and the monitored service mount the same named volume at different paths. The path in `WATCHDOG_MAINTENANCE_DIR` must match the watchdog mount path. The lifecycle hook commands use the monitored container's mount path.
+
+The marker filename must be a filesystem-safe version of the container name, followed by `.pre-update`. Docker Watchdog replaces unsupported characters (including slash) with underscores. In the example, `app` is the container name key; adjust it to the actual Docker container name.
+
+### Lifecycle
+
+1. Watchtower runs the pre-update hook inside the monitored container immediately before replacing it. The hook creates the marker file.
+2. While the marker exists and is not expired, Docker Watchdog suppresses down alerts and automatic recovery for that container.
+3. Watchtower runs the post-update hook after the replacement starts. The hook removes the marker.
+4. If the post-update hook never runs, the marker expires after `WATCHDOG_MAINTENANCE_TIMEOUT` seconds (default: 900). The next watchdog check removes the stale marker and resumes normal monitoring.
+
+The watchdog treats a marker as active only while its age is within the configured timeout. If marker metadata cannot be validated, it suppresses recovery as a safety measure and logs the problem.
+
+### Requirements and limitations
+
+- Watchtower lifecycle hooks must be enabled with `WATCHTOWER_LIFECYCLE_HOOKS=true`.
+- The monitored container must have a working `/bin/sh` for the hook command.
+- The hook process must be able to write to the shared volume; the watchdog must be able to read and remove markers.
+- Stopped containers cannot execute lifecycle hooks. This integration therefore cannot protect updates for containers that are already stopped.
+- If the shared volume or hook labels are missing or misconfigured, the watchdog cannot confirm that an update is in progress and normal monitoring applies.
+- The Watchtower enable label (`com.centurylabs.watchtower.enable`) is separate from the Docker Watchdog monitoring label (`watchdog.enable`).
+
+## CLI reference
+
+The CLI command is `docker-watchdog` for both installation methods.
+
+| Command | Description |
+|---|---|
+| `docker-watchdog help` | Show available commands and usage. |
+| `docker-watchdog status` | Show the project root and whether the root `.env` file exists. |
+| `docker-watchdog version` | Print the installed version. |
+| `docker-watchdog check` | Run one monitoring and recovery check. |
+
+System installation commands generally require root because the system scheduler runs the watchdog as root and needs Docker daemon access:
+
+```bash
+sudo docker-watchdog status
+sudo docker-watchdog check
+```
+
+For npm installations, run as the same user who installed the package, without `sudo`:
+
+```bash
+docker-watchdog status
+docker-watchdog check
+```
+
+The CLI does not currently provide a dedicated notification-test, scheduler-management or configuration-editing subcommand.
+
+## Scheduling
+
+The system installer offers one of three modes:
+
+- **systemd timer:** recommended on systemd systems. A oneshot service is triggered every minute. Inspect it with `sudo systemctl status docker-watchdog.timer` and view execution logs with `sudo journalctl -u docker-watchdog.service`.
+- **Cron:** installs `/etc/cron.d/docker-watchdog` and runs a check every minute.
+- **Manual:** no recurring check is configured.
+
+Only one scheduler is configured by the installer. Re-running the installer lets you switch modes. The npm package does not configure systemd or cron; configure an external scheduler yourself if you want recurring checks.
+
+## Logs and troubleshooting
+
+The default log file is `var/watchdog.log` under the project root. The log records check starts/completions, container state transitions, recovery attempts, Watchtower maintenance and notification errors.
+
+System installation:
+
+```bash
+sudo tail -f /opt/docker-watchdog/var/watchdog.log
+sudo journalctl -u docker-watchdog.service -f
+```
+
+npm installation (default project root):
+
+```bash
+tail -f ~/.local/share/docker-watchdog/var/watchdog.log
+```
+
+Common checks:
+
+1. Run `docker-watchdog status` and confirm that the root `.env` exists.
+2. Validate that the Docker CLI is installed and that the executing user can access the Docker daemon.
+3. Confirm that the target container has `watchdog.enable=true`.
+4. For recovery, also confirm `watchdog.restart=true`.
+5. Check the log for invalid configuration, Docker daemon errors, permission problems, notification HTTP failures or stale maintenance markers.
+6. If checks overlap, the process lock causes the later invocation to exit without starting a second check.
+
+## Related documentation
+
+- [Complete .env reference and ntfy setup](CONFIGURATION.md)
+- [Installation and removal](../README.md#installation)
