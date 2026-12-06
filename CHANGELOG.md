@@ -2,6 +2,18 @@
 
 All notable changes to Docker Watchdog are documented here.
 
+## [0.13.0] - 2026-12-06
+
+### Added
+- Persistent daily event journals for container outages, recoveries, restart attempts, failed restarts, recovery limits and Watchtower maintenance sessions.
+- Historical daily reports with per-container event breakdowns, downtime and maintenance durations, including ongoing intervals and cross-midnight duration accounting.
+- Automatic cleanup of daily event journals older than 90 days after successful report delivery.
+- Automated report tests for event aggregation, per-container summaries and cross-day downtime calculations.
+
+### Changed
+- Daily reports now summarize the complete recorded day instead of only the final monitoring check snapshot.
+- Event history is collected independently of whether a daily report is currently due.
+
 ## [0.12.1] - 2026-12-06
 
 ### Changed
