@@ -4,10 +4,10 @@ ROOT="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd -P)"
 TEMP_DIR="$(mktemp -d)"
 trap 'rm -rf "$TEMP_DIR"' EXIT
 fail() { printf 'FAIL: %s\n' "$1" >&2; exit 1; }
-pass() { printf 'PASS: %s\\n' "$1"; }
+pass() { printf 'PASS: %s\n' "$1"; }
 (
   source "$ROOT/bootstrap/config.sh"
-  watchdog_error() { printf '%s\\n' "$*" >&2; }
+  watchdog_error() { printf '%s\n' "$*" >&2; }
   export WATCHDOG_ROOT="$TEMP_DIR/config-parser"
   mkdir -p "$WATCHDOG_ROOT"
   cat > "$WATCHDOG_ROOT/.env" <<'ENV'
@@ -26,7 +26,7 @@ touch "$TEMP_DIR/config-parser/injected"
 ENV
   if watchdog_load_config >/dev/null 2>&1; then fail "executable shell syntax in .env was accepted"; fi
   [[ ! -e "$WATCHDOG_ROOT/injected" ]] || fail ".env parser executed shell content"
-  printf 'NTFY_ENABLED=false\\n' > "$WATCHDOG_ROOT/real.env"
+  printf 'NTFY_ENABLED=false\n' > "$WATCHDOG_ROOT/real.env"
   ln -sf "$WATCHDOG_ROOT/real.env" "$WATCHDOG_ROOT/.env"
   if watchdog_load_config >/dev/null 2>&1; then fail ".env symlink was accepted"; fi
 )
@@ -80,7 +80,7 @@ pass "Invalid configuration rejection"
   NTFY_CONFIG_CAPTURE="$TEMP_DIR/ntfy-config"
   NTFY_ARGS_CAPTURE="$TEMP_DIR/ntfy-args"
   curl() {
-    printf '%s\\n' "$@" > "$NTFY_ARGS_CAPTURE"
+    printf '%s\n' "$@" > "$NTFY_ARGS_CAPTURE"
     cat > "$NTFY_CONFIG_CAPTURE"
     return 0
   }
