@@ -1,8 +1,12 @@
 #!/usr/bin/env bash
 
+watchdog_notifications_enabled() {
+  [[ "${NTFY_ENABLED:-false}" == true || "${SMTP_ENABLED:-false}" == true ]]
+}
+
 watchdog_report_is_due() {
   local report_date="${1:-}" report_time="${2:-}" threshold
-  [[ "${NTFY_ENABLED:-false}" == "true" ]] || return 1
+  watchdog_notifications_enabled || return 1
   if [[ -z "$report_date" ]]; then
     report_date="$(TZ="${WATCHDOG_TIMEZONE:-Europe/Berlin}" date '+%Y-%m-%d')" || return 1
   fi
