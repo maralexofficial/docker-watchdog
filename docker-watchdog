@@ -1,0 +1,40 @@
+#!/usr/bin/env bash
+set -Eeuo pipefail
+
+watchdog_early_startup_error() {
+  local exit_code=$?
+  trap - ERR
+  if [[ "${WATCHDOG_ERROR_REPORTED:-0}" != 1 ]]; then
+    printf '[ERROR] Docker Watchdog could not start (exit code %s). Check the preceding error message.\n' "$exit_code" >&2
+  fi
+  exit "$exit_code"
+}
+
+watchdog_handle_signal() {
+  local signal="$1" exit_code="$2"
+  trap - "$signal"
+  if [[ "$signal" == INT ]]; then
+    printf '[ABORT] Monitoring interrupted by Ctrl+C.\n' >&2
+  else
+    printf '[ABORT] Termination requested (SIGTERM).\n' >&2
+  fi
+  exit "$exit_code"
+}
+
+trap watchdog_early_startup_error ERR
+trap 'watchdog_handle_signal INT 130' INT
+trap 'watchdog_handle_signal TERM 143' TERM
+
+SCRIPT_PATH="$(readlink -f -- "${BASH_SOURCE[0]}")"
+WATCHDOG_ROOT="$(cd -- "$(dirname -- "$SCRIPT_PATH")" && pwd -P)"
+export WATCHDOG_ROOT
+
+if ! source "$WATCHDOG_ROOT/bootstrap/bootstrap.sh"; then
+  WATCHDOG_ERROR_REPORTED=1
+  printf '[ERROR] Could not load the Docker Watchdog bootstrap.\n' >&2
+  exit 1
+fi
+
+watchdog_bootstrap
+watchdog_install_error_trap
+watchdog_cli "$@"
