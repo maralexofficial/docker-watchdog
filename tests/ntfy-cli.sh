@@ -3,12 +3,14 @@ set -Eeuo pipefail
 ROOT="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd -P)"
 TEMP_DIR="$(mktemp -d)"
 trap 'rm -rf "$TEMP_DIR"' EXIT
+source "$ROOT/src/core/logger.sh"
 source "$ROOT/src/core/message_templates.sh"
 source "$ROOT/src/cli/commands.sh"
 source "$ROOT/src/cli/main.sh"
 export WATCHDOG_ROOT="$TEMP_DIR/project" WATCHDOG_TIMEZONE=UTC
 export NTFY_ENABLED=true NTFY_SERVER="https://ntfy.example.test" NTFY_TOPIC="docker-watchdog-test" NTFY_PRIORITY=4 NTFY_TAGS=warning
 export SMTP_ENABLED=true SMTP_HOST="smtp.example.test" SMTP_PORT=587 SMTP_TO="ops@example.test" SMTP_FROM="watchdog@example.test"
+export MONITORING_LOG_ENABLED=true MONITORING_LOG_FILE="$TEMP_DIR/monitoring.log"
 NTFY_CALLS=0 SMTP_CALLS=0 NTFY_RESULT=0 SMTP_RESULT=0
 watchdog_check_dependencies() { return 0; }
 watchdog_ntfy_notify() { ((NTFY_CALLS += 1)); NTFY_ARGS=("$@"); return "$NTFY_RESULT"; }
@@ -16,10 +18,16 @@ watchdog_smtp_notify() { ((SMTP_CALLS += 1)); SMTP_ARGS=("$@"); return "$SMTP_RE
 watchdog_command notify-test > "$TEMP_DIR/default-output"
 output="$(<"$TEMP_DIR/default-output")"
 [[ "$NTFY_CALLS" -eq 1 && "$SMTP_CALLS" -eq 1 ]] || { printf 'FAIL: default test must test every enabled channel\n' >&2; exit 1; }
-[[ "$output" == *"SUCCESS: ntfy test notification"* && "$output" == *"SUCCESS: SMTP test email"* ]] || { printf 'FAIL: default test did not report both channel results\n' >&2; exit 1; }
+[[ "$output" == *"SUCCESS: monitoring log test"* && "$output" == *"SUCCESS: ntfy test notification"* && "$output" == *"SUCCESS: SMTP test email"* ]] || { printf 'FAIL: default test did not report every enabled output\n' >&2; exit 1; }
+grep -Fq 'Docker Watchdog test notification' "$MONITORING_LOG_FILE" || { printf 'FAIL: default test did not write the shared template to monitoring log\n' >&2; exit 1; }
 [[ "${NTFY_ARGS[0]}" == "[Docker Watchdog] Test notification" && "${NTFY_ARGS[2]}" == "4" ]] || { printf 'FAIL: ntfy test arguments were not passed correctly\n' >&2; exit 1; }
 [[ "${SMTP_ARGS[0]}" == "[Docker Watchdog] Test notification" && "${SMTP_ARGS[1]}" == *"Container: not applicable (manual test)."* ]] || { printf 'FAIL: SMTP test did not use the shared template\n' >&2; exit 1; }
 printf 'PASS: generic notify-test uses the shared template for all enabled channels\n'
+NTFY_CALLS=0; SMTP_CALLS=0
+watchdog_cli notify-test log > "$TEMP_DIR/log-output"
+output="$(<"$TEMP_DIR/log-output")"
+[[ "$NTFY_CALLS" -eq 0 && "$SMTP_CALLS" -eq 0 && "$output" == *"SUCCESS: monitoring log test"* ]] || { printf 'FAIL: monitoring-log-only test routing\n' >&2; exit 1; }
+printf 'PASS: monitoring log-only CLI test\n'
 NTFY_CALLS=0; SMTP_CALLS=0
 watchdog_cli notify-test smtp > "$TEMP_DIR/smtp-output"
 output="$(<"$TEMP_DIR/smtp-output")"
@@ -34,15 +42,19 @@ NTFY_CALLS=0; SMTP_CALLS=0
 watchdog_cli notify-test all >/dev/null
 [[ "$NTFY_CALLS" -eq 1 && "$SMTP_CALLS" -eq 1 ]] || { printf 'FAIL: all selector did not test both channels\n' >&2; exit 1; }
 printf 'PASS: explicit all selector\n'
+MONITORING_LOG_ENABLED=false
+if watchdog_command notify-test log >/dev/null 2>&1; then printf 'FAIL: explicitly requested disabled monitoring log succeeded\n' >&2; exit 1; fi
+MONITORING_LOG_ENABLED=true
 NTFY_ENABLED=false
 NTFY_CALLS=0; SMTP_CALLS=0
 if watchdog_command notify-test ntfy >/dev/null 2>&1; then printf 'FAIL: explicitly requested disabled ntfy channel succeeded\n' >&2; exit 1; fi
 [[ "$NTFY_CALLS" -eq 0 && "$SMTP_CALLS" -eq 0 ]] || { printf 'FAIL: disabled ntfy invoked a transport\n' >&2; exit 1; }
 printf 'PASS: disabled channel is rejected when explicitly requested\n'
 SMTP_ENABLED=false
-if watchdog_command notify-test >/dev/null 2>&1; then printf 'FAIL: notify-test succeeded with no enabled channels\n' >&2; exit 1; fi
+MONITORING_LOG_ENABLED=false
+if watchdog_command notify-test >/dev/null 2>&1; then printf 'FAIL: notify-test succeeded with no enabled outputs\n' >&2; exit 1; fi
 printf 'PASS: no-enabled-channel handling\n'
-NTFY_ENABLED=true SMTP_ENABLED=true NTFY_RESULT=22 SMTP_RESULT=0
+MONITORING_LOG_ENABLED=true NTFY_ENABLED=true SMTP_ENABLED=true NTFY_RESULT=22 SMTP_RESULT=0
 if watchdog_command notify-test all >/dev/null 2>&1; then printf 'FAIL: notify-test ignored a channel delivery failure\n' >&2; exit 1; fi
 printf 'PASS: generic test propagates channel delivery failures\n'
 (
