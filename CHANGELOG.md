@@ -1,3 +1,20 @@
+## [0.7.1] - 2026-12-06
+
+### Added
+- Dedicated npm uninstaller command: `docker-watchdog-uninstall`.
+- Mandatory typed `REMOVE` confirmation before npm package and user-data removal.
+- npm uninstaller removes the global scoped package and the npm project root, including `.env`, logs and runtime state.
+- Integration tests cover cancellation and confirmed npm cleanup.
+
+### Changed
+- README now documents complete removal for both the system installer and npm installation.
+- `VERSION` and npm package metadata are synchronized at `0.7.1`.
+
+### Security
+- npm uninstallation requires an interactive terminal and the exact confirmation phrase.
+- If npm cannot remove the global package, project data is retained.
+- The npm uninstaller must run as the same user who installed the global package.
+
 ## [0.7.0] - 2026-12-06
 
 ### Added
