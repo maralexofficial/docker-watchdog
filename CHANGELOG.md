@@ -2,6 +2,12 @@
 
 All notable changes to Docker Watchdog are documented here.
 
+## [0.9.2] - 2026-12-06
+
+### Documentation
+- Add complete scheduling instructions for npm installations using systemd timers or cron.
+- Document scheduler activation, status checks, disabling, custom npm data roots, updates and safe uninstallation.
+
 ## [0.9.1] - 2026-12-06
 
 ### Fixed
