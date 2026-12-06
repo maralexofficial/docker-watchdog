@@ -10,6 +10,8 @@ watchdog_bootstrap() {
   source "$WATCHDOG_ROOT/src/core/recovery.sh"
   source "$WATCHDOG_ROOT/src/core/reports.sh"
   source "$WATCHDOG_ROOT/src/integrations/ntfy/ntfy.sh"
+  source "$WATCHDOG_ROOT/src/integrations/smtp/smtp.sh"
+  source "$WATCHDOG_ROOT/src/core/notifications.sh"
   source "$WATCHDOG_ROOT/src/integrations/docker/docker.sh"
   source "$WATCHDOG_ROOT/src/integrations/watchtower/watchtower.sh"
   source "$WATCHDOG_ROOT/src/core/application.sh"
