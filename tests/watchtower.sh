@@ -107,6 +107,7 @@ case "$3" in
 esac
 DOCKER
 chmod 0755 "$WATCHDOG_DOCKER_BIN"
+export MOCK_STATUS MOCK_HEALTH MOCK_INSPECT_FAIL
 for state in created exited restarting removing dead paused; do
   MOCK_STATUS="$state" MOCK_HEALTH=none
   [[ "$(watchdog_docker_container_state container-id)" == down ]] || {

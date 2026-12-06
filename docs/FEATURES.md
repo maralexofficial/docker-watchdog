@@ -53,6 +53,7 @@ Docker Watchdog uses Watchtower's per-container lifecycle hooks to suppress moni
 ```yaml
 services:
   app:
+    container_name: app
     labels:
       watchdog.enable: "true"
       watchdog.restart: "true"
