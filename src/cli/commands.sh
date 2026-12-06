@@ -6,11 +6,12 @@ watchdog_notify_test() {
     return 1
   fi
 
-  local hostname timestamp
+  local hostname timestamp message
   hostname="$(hostname 2>/dev/null || printf 'unknown')"
   timestamp="$(TZ="$WATCHDOG_TIMEZONE" date '+%Y-%m-%d %H:%M:%S %Z')" || return 1
+  printf -v message 'ntfy delivery is working.\nHost: %s\nTime: %s' "$hostname" "$timestamp"
 
-  if watchdog_notify "[Docker Watchdog] Test notification" "ntfy delivery is working.\nHost: $hostname\nTime: $timestamp" "$NTFY_PRIORITY" "$NTFY_TAGS"; then
+  if watchdog_notify "[Docker Watchdog] Test notification" "$message" "$NTFY_PRIORITY" "$NTFY_TAGS"; then
     printf 'SUCCESS: Test notification sent to %s (topic: %s).\n' "$NTFY_SERVER" "$NTFY_TOPIC"
   else
     printf 'ERROR: Could not send the ntfy test notification. Check the server, topic, credentials and network connectivity.\n' >&2
