@@ -18,6 +18,8 @@ help_output="$(node "$ROOT/bin/docker-watchdog.js" help 2>"$TEMP_DIR/first-run.l
 # Simulate an existing installation with an older, partial .env file.
 cat > "$DOCKER_WATCHDOG_HOME/.env" <<'ENV'
 WATCHDOG_LABEL=custom.watchdog.label
+WATCHDOG_LOG_FILE=./var/watchdog.log
+MONITORING_LOG_FILE=./var/monitoring.log
 NTFY_ENABLED=true
 NTFY_TOKEN=preserve-this-secret
 DOCKER_WATCHDOG_CONFIG_VERSION=0
@@ -29,7 +31,7 @@ grep -Fq 'WATCHDOG_LABEL=custom.watchdog.label' "$DOCKER_WATCHDOG_HOME/.env" || 
 grep -Fq 'NTFY_TOKEN=preserve-this-secret' "$DOCKER_WATCHDOG_HOME/.env" || { printf 'FAIL: migration overwrote an existing secret\n' >&2; exit 1; }
 grep -Fq 'LEGACY_CUSTOM_SETTING=keep-me' "$DOCKER_WATCHDOG_HOME/.env" || { printf 'FAIL: migration removed an unknown legacy setting\n' >&2; exit 1; }
 grep -Fq 'MONITORING_LOG_ENABLED=true' "$DOCKER_WATCHDOG_HOME/.env" || { printf 'FAIL: migration did not add missing current settings\n' >&2; exit 1; }
-grep -Fq 'DOCKER_WATCHDOG_CONFIG_VERSION=1' "$DOCKER_WATCHDOG_HOME/.env" || { printf 'FAIL: migration did not upgrade the schema marker\n' >&2; exit 1; }
+grep -Fq 'DOCKER_WATCHDOG_CONFIG_VERSION=2' "$DOCKER_WATCHDOG_HOME/.env" || { printf 'FAIL: migration did not upgrade the schema marker\n' >&2; exit 1; }
 [[ "$(grep -c '^DOCKER_WATCHDOG_CONFIG_VERSION=' "$DOCKER_WATCHDOG_HOME/.env")" -eq 1 ]] || { printf 'FAIL: migration duplicated the schema marker\n' >&2; exit 1; }
 [[ "$(stat -c '%a' "$DOCKER_WATCHDOG_HOME/.env")" == "600" ]] || { printf 'FAIL: migrated configuration permissions are not 0600\n' >&2; exit 1; }
 backup_files=("$DOCKER_WATCHDOG_HOME"/.env.backup-*)
@@ -46,8 +48,8 @@ printf 'PASS: npm configuration migration preserves values, backs up securely an
   source "$ROOT/bootstrap/config.sh"
   watchdog_load_config; watchdog_validate_config
   [[ "$WATCHDOG_STATE_DIR" == "$DOCKER_WATCHDOG_HOME/./var/states" ]] || { printf 'FAIL: migrated npm state path: %s\n' "$WATCHDOG_STATE_DIR" >&2; exit 1; }
-  [[ "$WATCHDOG_LOG_FILE" == "$DOCKER_WATCHDOG_HOME/./var/watchdog.log" ]] || { printf 'FAIL: migrated npm application log path: %s\n' "$WATCHDOG_LOG_FILE" >&2; exit 1; }
-  [[ "$MONITORING_LOG_FILE" == "$DOCKER_WATCHDOG_HOME/./var/monitoring.log" ]] || { printf 'FAIL: migrated npm monitoring log path: %s\n' "$MONITORING_LOG_FILE" >&2; exit 1; }
+  [[ "$WATCHDOG_LOG_FILE" == "/var/log/docker-watchdog/watchdog.log" ]] || { printf 'FAIL: npm application log path: %s\n' "$WATCHDOG_LOG_FILE" >&2; exit 1; }
+  [[ "$MONITORING_LOG_FILE" == "/var/log/docker-watchdog/monitoring.log" ]] || { printf 'FAIL: npm monitoring log path: %s\n' "$MONITORING_LOG_FILE" >&2; exit 1; }
   [[ "$WATCHDOG_LOCK_FILE" == "$DOCKER_WATCHDOG_HOME/./var/watchdog.lock" ]] || { printf 'FAIL: migrated npm lock path: %s\n' "$WATCHDOG_LOCK_FILE" >&2; exit 1; }
   [[ "$WATCHDOG_MAINTENANCE_DIR" == "$DOCKER_WATCHDOG_HOME/./var/maintenance" ]] || { printf 'FAIL: migrated npm maintenance path: %s\n' "$WATCHDOG_MAINTENANCE_DIR" >&2; exit 1; }
   [[ "$NTFY_ENABLED" == true && "$SMTP_ENABLED" == false ]] || { printf 'FAIL: migrated npm notification values: NTFY=%s SMTP=%s\n' "$NTFY_ENABLED" "$SMTP_ENABLED" >&2; exit 1; }
