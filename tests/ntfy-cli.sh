@@ -84,7 +84,8 @@ printf 'PASS: ntfy bearer token transport\n'
   export CURL_CAPTURE_ARGS_FILE CURL_CAPTURE_CONFIG_FILE MAIL_CAPTURE_FILE MAIL_CAPTURE_MODE_FILE MAIL_CAPTURE_PATH_FILE
   curl() {
     local -a args=("$@")
-    printf '%s\\n' "${args[@]}" > "$CURL_CAPTURE_ARGS_FILE"
+    : > "$CURL_CAPTURE_ARGS_FILE"
+    for arg in "${args[@]}"; do printf '%s' "$arg" >> "$CURL_CAPTURE_ARGS_FILE"; echo >> "$CURL_CAPTURE_ARGS_FILE"; done
     local i
     for ((i=0; i<${#args[@]}; i++)); do
       if [[ "${args[$i]}" == --upload-file ]]; then
