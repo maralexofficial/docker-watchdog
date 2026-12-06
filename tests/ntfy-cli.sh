@@ -145,3 +145,44 @@ printf 'PASS: SMTP transport supports STARTTLS, authentication and multiple reci
   [[ "${CURL_ARGS[*]}" != *"--ssl-reqd"* ]] || { printf 'FAIL: implicit TLS must not use STARTTLS option\n' >&2; exit 1; }
 )
 printf 'PASS: SMTP implicit TLS transport\n'
+
+(
+  source "$ROOT/bootstrap/config.sh"
+  WATCHDOG_ROOT="$TEMP_DIR/config-root"
+  WATCHDOG_DATA_DIR="$TEMP_DIR/config-root"
+  NTFY_ENABLED=false
+  SMTP_ENABLED=true
+  SMTP_HOST=smtp.example.test
+  SMTP_PORT=587
+  SMTP_SECURITY=starttls
+  SMTP_USERNAME=ci-user
+  SMTP_PASSWORD=ci-password
+  SMTP_FROM=watchdog@example.test
+  SMTP_TO="ops@example.test, admin@example.test"
+  SMTP_TIMEOUT=10
+  watchdog_validate_config
+  SMTP_SECURITY=invalid
+  if watchdog_validate_config >/dev/null 2>&1; then
+    printf 'FAIL: invalid SMTP security mode was accepted\\n' >&2
+    exit 1
+  fi
+)
+printf 'PASS: SMTP configuration validation and multiple recipients\\n'
+
+(
+  source "$ROOT/src/integrations/smtp/transport.sh"
+  SMTP_HOST=smtp.example.test
+  SMTP_PORT=587
+  SMTP_SECURITY=starttls
+  SMTP_TIMEOUT=5
+  SMTP_FROM=watchdog@example.test
+  SMTP_TO=ops@example.test
+  SMTP_USERNAME=
+  SMTP_PASSWORD=
+  curl() { return 55; }
+  if watchdog_smtp_publish "Failure test" "message"; then
+    printf 'FAIL: SMTP transport failure was not propagated\\n' >&2
+    exit 1
+  fi
+)
+printf 'PASS: SMTP transport failure propagation\\n'
