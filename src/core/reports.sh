@@ -60,6 +60,36 @@ watchdog_report_maintenance_observe() {
   fi
 }
 
+watchdog_report_container_summary() {
+  local report_date="$1" report_file="$WATCHDOG_STATE_DIR/reports/$report_date.tsv" summary
+  if [[ ! -f "$report_file" ]]; then
+    printf '(no container events recorded)'
+    return 0
+  fi
+  summary="$(awk -F '\t' '
+    $3 != "" {
+      name = $3
+      seen[name] = 1
+      if ($1 == "down") down[name]++
+      else if ($1 == "recovered") recovered[name]++
+      else if ($1 == "restart_attempt") attempts[name]++
+      else if ($1 == "restart_failed") failed[name]++
+      else if ($1 == "recovery_exhausted") exhausted[name]++
+      else if ($1 == "maintenance_started") maintenance[name]++
+    }
+    END {
+      for (name in seen)
+        printf "- %s: %d down, %d recovered, %d restart attempts, %d failed restarts, %d recovery limits, %d Watchtower sessions\n", name, down[name], recovered[name], attempts[name], failed[name], exhausted[name], maintenance[name]
+    }' "$report_file" | LC_ALL=C sort)"
+  [[ -n "$summary" ]] && printf '%s' "$summary" || printf '(no container events recorded)'
+}
+
+watchdog_report_cleanup() {
+  local retention="${WATCHDOG_REPORT_RETENTION_DAYS:-90}" report_dir="$WATCHDOG_STATE_DIR/reports"
+  [[ -d "$report_dir" ]] || return 0
+  find "$report_dir" -type f -name '20??-??-??.tsv' -mtime "+$retention" -delete
+}
+
 watchdog_report_format_duration() {
   local seconds="${1:-0}" hours minutes remainder
   [[ "$seconds" =~ ^[0-9]+$ ]] || seconds=0
@@ -106,16 +136,17 @@ watchdog_report_daily_metrics() {
 }
 
 watchdog_report_build_message() {
-  local report_date="$1" monitored_names="$2" monitored="$3" running="$4" down_now="$5" unknown="$6" maintenance_now="$7" attempts_now="$8" exhausted_now="$9"
-  local metrics down_events recovered attempts failed exhausted maintenance downtime maintenance_seconds ongoing ongoing_maintenance
+  local report_date="$1" monitored_names="$2" monitored="$3" running="$4" down_now="$5" unknown="$6" maintenance_now="$7"
+  local metrics down_events recovered attempts failed exhausted maintenance downtime maintenance_seconds ongoing ongoing_maintenance container_summary
   metrics="$(watchdog_report_daily_metrics "$report_date")" || return 1
   IFS='|' read -r down_events recovered attempts failed exhausted maintenance downtime maintenance_seconds ongoing ongoing_maintenance <<< "$metrics"
   [[ -n "$monitored_names" ]] || monitored_names="(none)"
-  printf 'Docker Watchdog daily report\nHost: %s\nDate: %s\n\nCURRENT STATUS\nMonitored containers: %s\n%s\nRunning: %s\nDown: %s\nUnknown or starting: %s\nWatchtower maintenance now: %s\n\nDAILY HISTORY\nContainer down events: %s\nContainer recoveries: %s\nAutomatic restart attempts: %s\nFailed restart attempts: %s\nRecovery limits reached: %s\nWatchtower maintenance sessions: %s\nRecorded downtime: %s\nOngoing downtime today: %s\nRecorded Watchtower maintenance: %s\nOngoing Watchtower maintenance today: %s\n' \
+  container_summary="$(watchdog_report_container_summary "$report_date")" || return 1
+  printf 'Docker Watchdog daily report\nHost: %s\nDate: %s\n\nCURRENT STATUS\nMonitored containers: %s\n%s\nRunning: %s\nDown: %s\nUnknown or starting: %s\nWatchtower maintenance now: %s\n\nDAILY HISTORY\nContainer down events: %s\nContainer recoveries: %s\nAutomatic restart attempts: %s\nFailed restart attempts: %s\nRecovery limits reached: %s\nWatchtower maintenance sessions: %s\nRecorded downtime: %s\nOngoing downtime today: %s\nRecorded Watchtower maintenance: %s\nOngoing Watchtower maintenance today: %s\n\nPER-CONTAINER EVENTS\n%s\n' \
     "$(hostname)" "$report_date" "$monitored" "$monitored_names" "$running" "$down_now" "$unknown" "$maintenance_now" \
     "$down_events" "$recovered" "$attempts" "$failed" "$exhausted" "$maintenance" \
     "$(watchdog_report_format_duration "$downtime")" "$(watchdog_report_format_duration "$ongoing")" \
-    "$(watchdog_report_format_duration "$maintenance_seconds")" "$(watchdog_report_format_duration "$ongoing_maintenance")"
+    "$(watchdog_report_format_duration "$maintenance_seconds")" "$(watchdog_report_format_duration "$ongoing_maintenance")" "$container_summary"
 }
 
 watchdog_report_is_due() {
