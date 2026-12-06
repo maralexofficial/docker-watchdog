@@ -56,3 +56,24 @@ if watchdog_command ntfy-test >/dev/null 2>&1; then
   exit 1
 fi
 printf 'PASS: ntfy test command propagates transport failures\n'
+
+(
+  source "$ROOT/src/integrations/ntfy/transport.sh"
+  NTFY_SERVER="https://ntfy.example.test"
+  NTFY_TOPIC="docker-watchdog-test"
+  NTFY_TIMEOUT=5
+  NTFY_TOKEN=
+  NTFY_USERNAME=ci-user
+  NTFY_PASSWORD=ci-password
+  CURL_ARGS=()
+  curl() {
+    CURL_ARGS=("$@")
+    return 0
+  }
+  watchdog_ntfy_publish "Basic Auth test" "test message" "4" "warning"
+  [[ "${CURL_ARGS[*]}" == *"-u ci-user:ci-password"* ]] || {
+    printf 'FAIL: ntfy Basic Auth credentials were not passed to curl\n' >&2
+    exit 1
+  }
+)
+printf 'PASS: ntfy test transport supports Basic Auth\n'
