@@ -4,30 +4,50 @@ A modular Bash-based Docker container watchdog with Docker, Watchtower and gener
 
 ## Installation
 
-Clone the repository into its permanent directory. The configuration and runtime data stay alongside the Bash project; installing the command only registers a symlink in your PATH.
+The recommended installer needs only one command. It downloads Docker Watchdog, creates the installation directory, prepares a secure configuration file and registers the `docker-watchdog` command.
 
 ```bash
-sudo mkdir -p /opt/docker-watchdog
-sudo chown "$USER":"$USER" /opt/docker-watchdog
-git clone https://github.com/maralexofficial/docker-watchdog.git /opt/docker-watchdog
-cd /opt/docker-watchdog
-cp .env.example .env
-chmod 600 .env
-sudo ./install.sh
+curl -fsSL https://raw.githubusercontent.com/maralexofficial/docker-watchdog/main/install.sh | sudo bash
 ```
 
-The one-time installer registers `docker-watchdog` in `/usr/local/bin`. It refuses to overwrite an existing non-symlink command or a symlink pointing to another target. It does not create a service, schedule a job, or start monitoring.
+The installer uses `/opt/docker-watchdog` for the project and `/usr/local/bin/docker-watchdog` for the command. It requires Linux, Bash, curl and tar. Git is not required.
 
-After installation, **the only operational command is `docker-watchdog`**:
+The installer automatically:
+
+1. Downloads the latest code from the repository's `main` branch.
+2. Creates `/opt/docker-watchdog`.
+3. Creates `.env` from `.env.example` if no configuration exists.
+4. Restricts the configuration permissions to `0600`.
+5. Registers the global `docker-watchdog` command.
+6. Checks for the Docker CLI and prints the next steps.
+
+Existing `.env` configuration is preserved when the installer is run again. Existing runtime data in `var/` is also preserved. The installer refuses to overwrite an unrelated command already present at `/usr/local/bin/docker-watchdog`.
+
+After installation, review the generated configuration before running checks:
 
 ```bash
-docker-watchdog help
-docker-watchdog version
-docker-watchdog status
-docker-watchdog check
+sudo nano /opt/docker-watchdog/.env
+sudo docker-watchdog status
+sudo docker-watchdog help
 ```
 
 The configuration file is always `.env` directly in the project root. Its location is fixed and cannot be overridden. Runtime state, lock, maintenance markers and logs are stored under `var/` by default.
+
+The installer does not start monitoring, create a systemd service, cron job or schedule, or change Docker configuration. Run `sudo docker-watchdog check` only after reviewing the configuration and deciding how you want to schedule monitoring.
+
+### Install from an existing checkout
+
+If you have already cloned the repository, you can run the same installer locally:
+
+```bash
+sudo ./install.sh
+```
+
+Optional environment variables for maintainers and advanced installations:
+
+- `DOCKER_WATCHDOG_INSTALL_DIR`: project installation directory (default: `/opt/docker-watchdog`).
+- `DOCKER_WATCHDOG_BIN_DIR`: command directory (default: `/usr/local/bin`).
+- `DOCKER_WATCHDOG_REF`: GitHub branch or ref used by the online installer (default: `main`).
 
 ## Configuration and security
 
@@ -126,7 +146,7 @@ Important limitations:
 - Hooks execute inside the monitored container and require a working `/bin/sh`.
 - Watchtower cannot run lifecycle hooks for a container that is not running. Stopped containers therefore cannot be protected by this hook-based mechanism.
 - If the shared volume or hook labels are missing, Watchdog cannot confirm that an update is in progress and will use its normal monitoring behavior.
-- Watchtower's own enable label (`com.centurylinklabs.watchtower.enable`) is separate from the Watchdog label (`watchdog.enable`).
+- Watchtower's own enable label (`com.centurylabs.watchtower.enable`) is separate from the Watchdog label (`watchdog.enable`).
 
 ## npm installation
 
@@ -181,7 +201,7 @@ npm requires two-factor authentication for publishing, or an appropriately confi
 
 Run the complete test suite with `bash tests/run.sh && bash tests/npm-cli.sh` (Bash smoke, recovery, report and Node.js launcher tests). `npm pack --dry-run` validates the distributable package contents before release.
 
-P1 introduced project-local configuration, bootstrap and CLI. P1.1 added GitHub Actions CI. P2 extracts shared core services. P3 isolates Docker communication behind a tested integration adapter. P4 adds explicit Watchtower lifecycle coordination. P5 adds bounded monitoring and recovery. P6 hardens ntfy delivery, adds reliable daily reports and standardizes the global `docker-watchdog` command. P7 adds npm distribution and release QA.
+P1 introduced project-local configuration, bootstrap and CLI. P1.1 added GitHub Actions CI. P2 extracts shared core services. P3 isolates Docker communication behind a tested integration adapter. P4 adds explicit Watchtower lifecycle coordination. P5 adds bounded monitoring and recovery. P6 hardens ntfy delivery, adds reliable daily reports and standardizes the global `docker-watchdog` command. P7 adds npm distribution and release QA. P8 adds a guided one-command Linux installer.
 
 ## License
 
