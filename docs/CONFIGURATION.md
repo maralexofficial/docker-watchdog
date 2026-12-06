@@ -125,7 +125,15 @@ sudo docker-watchdog check
 sudo tail -n 100 /opt/docker-watchdog/var/watchdog.log
 ```
 
-For npm, omit `sudo` and use the npm installation's project root. The CLI has no separate `notify-test` command; a successful monitored event or due daily report exercises the configured transport. You can also test the ntfy server independently with curl, without exposing your token in the command line:
+For npm, omit `sudo` and use the npm installation's project root. Send a real test notification through the configured transport:
+
+```bash
+sudo docker-watchdog notify-test
+```
+
+For npm, run `docker-watchdog notify-test` without `sudo`. The command requires `NTFY_ENABLED=true`, uses the configured topic, authentication, priority and tags, and does not require a Docker monitoring check. It prints success only after the HTTP request succeeds. The alias `docker-watchdog ntfy-test` is also available.
+
+You can also test the ntfy server independently with curl, without exposing your token in the command line:
 
 ```bash
 read -rsp "ntfy token: " NTFY_TOKEN; echo
