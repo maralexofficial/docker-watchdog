@@ -33,8 +33,8 @@ watchdog_command notify-test > "$TEMP_DIR/default-output"
 output="$(<"$TEMP_DIR/default-output")"
 [[ "$NTFY_CALLS" -eq 1 && "$SMTP_CALLS" -eq 1 ]] || { printf 'FAIL: default test must test every enabled channel\n' >&2; exit 1; }
 [[ "$output" == *"SUCCESS: ntfy test notification"* && "$output" == *"SUCCESS: SMTP test email"* ]] || { printf 'FAIL: default test did not report both channel results\n' >&2; exit 1; }
-[[ "${NTFY_ARGS[0]}" == "[Docker Watchdog] Test notification" && "${NTFY_ARGS[2]}" == "4" ]] || { printf 'FAIL: ntfy test arguments were not passed correctly\\n' >&2; exit 1; }
-[[ "${SMTP_ARGS[0]}" == "[Docker Watchdog] Test notification" && "${SMTP_ARGS[1]}" == *"Docker Watchdog test notification."* ]] || { printf 'FAIL: SMTP test arguments were not passed correctly\\n' >&2; exit 1; }
+[[ "${NTFY_ARGS[0]}" == "[Docker Watchdog] Test notification" && "${NTFY_ARGS[2]}" == "4" ]] || { printf 'FAIL: ntfy test arguments were not passed correctly\n' >&2; exit 1; }
+[[ "${SMTP_ARGS[0]}" == "[Docker Watchdog] Test notification" && "${SMTP_ARGS[1]}" == *"Docker Watchdog test notification."* ]] || { printf 'FAIL: SMTP test arguments were not passed correctly\n' >&2; exit 1; }
 printf 'PASS: generic notify-test tests all enabled channels\n'
 
 NTFY_CALLS=0; SMTP_CALLS=0
