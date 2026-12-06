@@ -2,10 +2,14 @@
 set -Eeuo pipefail
 
 REPOSITORY="https://github.com/maralexofficial/docker-watchdog"
-INSTALL_DIR="${DOCKER_WATCHDOG_INSTALL_DIR:-/opt/docker-watchdog}"
-BIN_DIR="${DOCKER_WATCHDOG_BIN_DIR:-/usr/local/bin}"
-REF="${DOCKER_WATCHDOG_REF:-main}"
+INSTALL_DIR="\${DOCKER_WATCHDOG_INSTALL_DIR:-/opt/docker-watchdog}"
+BIN_DIR="\${DOCKER_WATCHDOG_BIN_DIR:-/usr/local/bin}"
+SYSTEMD_DIR="\${DOCKER_WATCHDOG_SYSTEMD_DIR:-/etc/systemd/system}"
+CRON_FILE="\${DOCKER_WATCHDOG_CRON_FILE:-/etc/cron.d/docker-watchdog}"
+SYSTEMCTL_BIN="\${DOCKER_WATCHDOG_SYSTEMCTL_BIN:-systemctl}"
+REF="\${DOCKER_WATCHDOG_REF:-main}"
 TARGET="$BIN_DIR/docker-watchdog"
+UNINSTALL_TARGET="$BIN_DIR/docker-watchdog-uninstall"
 TEMP_DIR=""
 
 info() { printf '[INFO] %s\n' "$*"; }
@@ -14,17 +18,12 @@ warn() { printf '[WARN] %s\n' "$*" >&2; }
 fail() { printf '[FAIL] %s\n' "$*" >&2; exit 1; }
 
 cleanup() {
-  if [[ -n "$TEMP_DIR" && -d "$TEMP_DIR" ]]; then
-    rm -rf -- "$TEMP_DIR"
-  fi
+  if [[ -n "$TEMP_DIR" && -d "$TEMP_DIR" ]]; then rm -rf -- "$TEMP_DIR"; fi
 }
 trap cleanup EXIT
 
-if [[ "$(uname -s)" != "Linux" ]]; then
-  fail "Docker Watchdog currently supports Linux only."
-fi
-
-if [[ "$(id -u)" -ne 0 && ( "$INSTALL_DIR" == "/opt/docker-watchdog" || "$BIN_DIR" == "/usr/local/bin" ) ]]; then
+if [[ "$(uname -s)" != "Linux" ]]; then fail "Docker Watchdog currently supports Linux only."; fi
+if [[ "$(id -u)" -ne 0 && ( "$INSTALL_DIR" == "/opt/docker-watchdog" || "$BIN_DIR" == "/usr/local/bin" || "$SYSTEMD_DIR" == "/etc/systemd/system" || "$CRON_FILE" == "/etc/cron.d/docker-watchdog" ) ]]; then
   fail "Run the system-wide installer as root: curl -fsSL https://raw.githubusercontent.com/maralexofficial/docker-watchdog/main/install.sh | sudo bash"
 fi
 
@@ -33,12 +32,10 @@ for command_name in bash tar install ln readlink; do
 done
 
 SOURCE_ROOT=""
-SCRIPT_PATH="${BASH_SOURCE[0]:-}"
+SCRIPT_PATH="\${BASH_SOURCE[0]:-}"
 if [[ -n "$SCRIPT_PATH" && -f "$SCRIPT_PATH" ]]; then
   SCRIPT_DIR="$(cd -- "$(dirname -- "$SCRIPT_PATH")" && pwd -P)"
-  if [[ -x "$SCRIPT_DIR/docker-watchdog" && -f "$SCRIPT_DIR/.env.example" ]]; then
-    SOURCE_ROOT="$SCRIPT_DIR"
-  fi
+  if [[ -x "$SCRIPT_DIR/docker-watchdog" && -f "$SCRIPT_DIR/.env.example" ]]; then SOURCE_ROOT="$SCRIPT_DIR"; fi
 fi
 
 if [[ -z "$SOURCE_ROOT" ]]; then
@@ -47,34 +44,25 @@ if [[ -z "$SOURCE_ROOT" ]]; then
   TEMP_DIR="$(mktemp -d)"
   mkdir -p "$TEMP_DIR/source"
   ARCHIVE="$TEMP_DIR/docker-watchdog.tar.gz"
-  if ! curl --fail --silent --show-error --location \
-    "$REPOSITORY/archive/refs/heads/$REF.tar.gz" -o "$ARCHIVE"; then
-    fail "Could not download the repository archive from GitHub."
-  fi
-  if ! tar -xzf "$ARCHIVE" --strip-components=1 -C "$TEMP_DIR/source"; then
-    fail "Could not extract the downloaded repository archive."
-  fi
+  curl --fail --silent --show-error --location "$REPOSITORY/archive/refs/heads/$REF.tar.gz" -o "$ARCHIVE" || fail "Could not download the repository archive from GitHub."
+  tar -xzf "$ARCHIVE" --strip-components=1 -C "$TEMP_DIR/source" || fail "Could not extract the downloaded repository archive."
   SOURCE_ROOT="$TEMP_DIR/source"
 fi
 
 [[ -x "$SOURCE_ROOT/docker-watchdog" ]] || fail "The Docker Watchdog CLI is missing or not executable."
 [[ -f "$SOURCE_ROOT/.env.example" ]] || fail "The configuration template .env.example is missing."
 [[ -f "$SOURCE_ROOT/VERSION" ]] || fail "The VERSION file is missing."
+[[ -f "$SOURCE_ROOT/uninstall.sh" ]] || fail "The uninstaller is missing."
 
 info "Preparing installation directory: $INSTALL_DIR"
 install -d -m 0755 "$INSTALL_DIR"
-
 SOURCE_REAL="$(cd -- "$SOURCE_ROOT" && pwd -P)"
 INSTALL_REAL="$(cd -- "$INSTALL_DIR" && pwd -P)"
 if [[ "$SOURCE_REAL" != "$INSTALL_REAL" ]]; then
-  tar -C "$SOURCE_ROOT" \
-    --exclude=.git \
-    --exclude=.env \
-    --exclude=var \
-    -cf - . | tar -C "$INSTALL_DIR" -xf -
+  tar -C "$SOURCE_ROOT" --exclude=.git --exclude=.env --exclude=var -cf - . | tar -C "$INSTALL_DIR" -xf -
 fi
 
-chmod 0755 "$INSTALL_DIR/docker-watchdog" "$INSTALL_DIR/install.sh"
+chmod 0755 "$INSTALL_DIR/docker-watchdog" "$INSTALL_DIR/install.sh" "$INSTALL_DIR/uninstall.sh"
 if [[ ! -e "$INSTALL_DIR/.env" ]]; then
   install -m 0600 "$INSTALL_DIR/.env.example" "$INSTALL_DIR/.env"
   success "Created configuration: $INSTALL_DIR/.env"
@@ -84,28 +72,105 @@ else
 fi
 
 install -d -m 0755 "$BIN_DIR"
-if [[ -L "$TARGET" ]]; then
-  EXISTING="$(readlink -f -- "$TARGET" 2>/dev/null || true)"
-  if [[ "$EXISTING" != "$INSTALL_DIR/docker-watchdog" ]]; then
-    fail "A different command symlink already exists at $TARGET. Remove it manually if you want to replace it."
+for command_target in "$TARGET" "$UNINSTALL_TARGET"; do
+  command_name="$(basename "$command_target")"
+  source_name="$INSTALL_DIR/$([[ "$command_name" == "docker-watchdog" ]] && printf 'docker-watchdog' || printf 'uninstall.sh')"
+  if [[ -L "$command_target" ]]; then
+    existing="$(readlink -f -- "$command_target" 2>/dev/null || true)"
+    [[ "$existing" == "$source_name" ]] || fail "A different command symlink already exists at $command_target."
+  elif [[ -e "$command_target" ]]; then
+    fail "Refusing to overwrite an existing file: $command_target"
+  else
+    ln -s -- "$source_name" "$command_target"
   fi
-elif [[ -e "$TARGET" ]]; then
-  fail "Refusing to overwrite an existing file: $TARGET"
-else
-  ln -s -- "$INSTALL_DIR/docker-watchdog" "$TARGET"
+done
+
+systemd_available=false
+if [[ -x "$SYSTEMCTL_BIN" || "$(command -v "$SYSTEMCTL_BIN" 2>/dev/null || true)" != "" ]]; then
+  if [[ -d /run/systemd/system || "\${DOCKER_WATCHDOG_TEST_SYSTEMD:-false}" == "true" ]]; then systemd_available=true; fi
 fi
+cron_available=false
+if command -v crontab >/dev/null 2>&1 || command -v cron >/dev/null 2>&1 || command -v crond >/dev/null 2>&1 || [[ "\${DOCKER_WATCHDOG_TEST_CRON:-false}" == "true" ]]; then cron_available=true; fi
+
+scheduler="\${DOCKER_WATCHDOG_SCHEDULER:-}"
+if [[ -z "$scheduler" ]]; then
+  if [[ -r /dev/tty ]]; then
+    printf '\nChoose the monitoring schedule:\n'
+    if [[ "$systemd_available" == true ]]; then printf '  1) systemd timer (recommended)\n'; fi
+    if [[ "$cron_available" == true ]]; then printf '  2) cron\n'; fi
+    printf '  3) Do not schedule (manual checks only)\n'
+    read -r -p "Selection [1]: " selection </dev/tty
+    selection="\${selection:-1}"
+    case "$selection" in
+      1) scheduler=systemd ;;
+      2) scheduler=cron ;;
+      3) scheduler=none ;;
+      *) fail "Invalid scheduler selection." ;;
+    esac
+  else
+    if [[ "$systemd_available" == true ]]; then scheduler=systemd
+    elif [[ "$cron_available" == true ]]; then scheduler=cron
+    else scheduler=none
+    fi
+  fi
+fi
+
+case "$scheduler" in
+  systemd)
+    [[ "$systemd_available" == true ]] || fail "systemd is not available. Choose cron or none."
+    install -d -m 0755 "$SYSTEMD_DIR"
+    cat > "$SYSTEMD_DIR/docker-watchdog.service" <<UNIT
+[Unit]
+Description=Docker Watchdog container health check
+Wants=docker.service
+After=docker.service
+
+[Service]
+Type=oneshot
+User=root
+WorkingDirectory=$INSTALL_DIR
+ExecStart=$TARGET check
+UNIT
+    cat > "$SYSTEMD_DIR/docker-watchdog.timer" <<'UNIT'
+[Unit]
+Description=Run Docker Watchdog every minute
+
+[Timer]
+OnBootSec=1min
+OnUnitActiveSec=1min
+AccuracySec=15s
+Persistent=true
+Unit=docker-watchdog.service
+
+[Install]
+WantedBy=timers.target
+UNIT
+    "$SYSTEMCTL_BIN" daemon-reload
+    "$SYSTEMCTL_BIN" enable --now docker-watchdog.timer
+    success "systemd timer enabled (one check per minute)."
+    ;;
+  cron)
+    install -d -m 0755 "$(dirname "$CRON_FILE")"
+    printf 'SHELL=/bin/bash\nPATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin\n* * * * * root %s check\n' "$TARGET" > "$CRON_FILE"
+    chmod 0644 "$CRON_FILE"
+    success "Cron schedule installed (one check per minute)."
+    ;;
+  none)
+    success "No automatic schedule configured."
+    ;;
+  *)
+    fail "Unsupported scheduler '$scheduler'. Use systemd, cron or none."
+    ;;
+esac
 
 success "Installed Docker Watchdog $(<"$INSTALL_DIR/VERSION")."
-success "Command available at: $TARGET"
-
-if command -v docker >/dev/null 2>&1; then
-  success "Docker CLI detected."
-else
-  warn "Docker CLI was not found. Install Docker before running monitoring checks."
-fi
-
+success "Command: $TARGET"
+success "Uninstaller: $UNINSTALL_TARGET"
+if command -v docker >/dev/null 2>&1; then success "Docker CLI detected."; else warn "Docker CLI was not found. Install Docker before running monitoring checks."; fi
 printf '\nNext steps:\n'
-printf '  1. Review your configuration:  sudo nano %s/.env\n' "$INSTALL_DIR"
-printf '  2. Check the installation:    sudo docker-watchdog status\n'
-printf '  3. Show available commands:   sudo docker-watchdog help\n'
-printf '\nThe installer does not start monitoring or create a scheduled job.\n'
+printf '  1. Review configuration: sudo nano %s/.env\n' "$INSTALL_DIR"
+printf '  2. Check installation:   sudo docker-watchdog status\n'
+printf '  3. Check schedule:       sudo systemctl status docker-watchdog.timer (systemd)\n'
+printf '\nTo remove the complete system installation and its data, run:\n'
+printf '  sudo docker-watchdog-uninstall\n'
+printf 'The uninstaller requires you to type REMOVE before deleting anything.\n'
