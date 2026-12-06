@@ -47,7 +47,7 @@ Optional environment variables for maintainers and advanced installations:
 
 - `DOCKER_WATCHDOG_INSTALL_DIR`: project installation directory (default: `/opt/docker-watchdog`).
 - `DOCKER_WATCHDOG_BIN_DIR`: command directory (default: `/usr/local/bin`).
-- `DOCKER_WATCHDOG_REF`: GitHub branch or ref used by the online installer (default: `main`).
+- `DOCKER_WATCHDOG_REF`: GitHub branch used by the online installer (default: `main`).
 
 ## Configuration and security
 
