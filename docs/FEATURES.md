@@ -94,9 +94,13 @@ sudo docker-watchdog notify-test ntfy
 sudo docker-watchdog notify-test smtp
 sudo docker-watchdog notify-test log
 sudo docker-watchdog notify-test all
+sudo docker-watchdog report-test
+sudo docker-watchdog report-test ntfy
+sudo docker-watchdog report-test smtp
+sudo docker-watchdog report-test log
 ```
 
-For npm installations, omit `sudo`. With no argument, the command tests every enabled output. Select `log`, `ntfy` or `smtp` to test one output; `all` tests every enabled output. A requested disabled output is an error. Success is reported separately for each output, and the command returns a non-zero status if any delivery fails. It does not need a Docker monitoring check.
+For npm installations, omit `sudo`. `notify-test` tests the generic notification template; `report-test` sends a full daily-report-shaped message populated with clearly marked placeholder data. Both commands test every enabled output by default. Select `log`, `ntfy` or `smtp` to test one output; `all` tests every enabled output. A requested disabled output is an error. Success is reported separately for each output, and either command returns a non-zero status if any delivery fails. Neither command runs a Docker monitoring check. `report-test` does not read or modify the persisted daily event history and does not mark the real daily report as sent.
 
 ### Troubleshooting notifications
 
