@@ -192,8 +192,8 @@ For SMTP, set `SMTP_ENABLED=true` and configure the host, port, TLS mode, sender
 ```bash
 sudo docker-watchdog status
 sudo docker-watchdog check
-sudo tail -n 100 /opt/docker-watchdog/var/monitoring.log
-sudo tail -n 100 /opt/docker-watchdog/var/watchdog.log
+sudo tail -n 100 /opt/docker-watchdog/log/monitoring.log
+sudo tail -n 100 /opt/docker-watchdog/log/watchdog.log
 ```
 
 The monitoring log is enabled by default and does not require ntfy or SMTP. To test it directly, run `docker-watchdog notify-test log`; to test every enabled output, run `docker-watchdog notify-test`. The command writes the shared test-message template to `MONITORING_LOG_FILE`.
