@@ -27,7 +27,7 @@ output="$(<"$TEMP_DIR/default-output")"
 [[ "$NTFY_CALLS" -eq 1 && "$SMTP_CALLS" -eq 1 ]] || { printf 'FAIL: report-test must send to every enabled channel\n' >&2; exit 1; }
 [[ "$output" == *"SUCCESS: placeholder daily report written"* && "$output" == *"SUCCESS: placeholder daily report sent via ntfy"* && "$output" == *"SUCCESS: placeholder daily report sent via SMTP"* ]] || { printf 'FAIL: report-test did not report all enabled outputs\n' >&2; exit 1; }
 grep -Fq 'TEST REPORT — PLACEHOLDER DATA' "$MONITORING_LOG_FILE" || { printf 'FAIL: report-test did not write the placeholder report to monitoring log\n' >&2; exit 1; }
-[[ "${NTFY_ARGS[0]}" == "[Docker Watchdog] Daily Docker report" && "${NTFY_ARGS[1]}" == *"web"* && "${NTFY_ARGS[1]}" == *"placeholder"* ]] || { printf 'FAIL: ntfy did not receive the placeholder daily report\n' >&2; exit 1; }
+[[ "${NTFY_ARGS[0]}" == "[Docker Watchdog] Daily Docker report" && "${NTFY_ARGS[1]}" == *"web"* && "${NTFY_ARGS[1]}" == *"PLACEHOLDER DATA"* ]] || { printf 'FAIL: ntfy did not receive the placeholder daily report\n' >&2; exit 1; }
 [[ "${SMTP_ARGS[0]}" == "[Docker Watchdog] Daily Docker report" && "${SMTP_ARGS[1]}" == *"database"* ]] || { printf 'FAIL: SMTP did not receive the placeholder daily report\n' >&2; exit 1; }
 [[ ! -e "$WATCHDOG_STATE_DIR" ]] || { printf 'FAIL: report-test modified persistent report history/state\n' >&2; exit 1; }
 printf 'PASS: report-test sends a clearly marked placeholder report to all enabled outputs without changing state\n'
