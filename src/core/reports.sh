@@ -70,11 +70,11 @@ watchdog_report_format_duration() {
 
 watchdog_report_daily_metrics() {
   local report_date="$1" now="${2:-$(date +%s)}" report_file="$WATCHDOG_STATE_DIR/reports/$report_date.tsv"
-  local bounds day_start day_end ongoing_seconds=0 metrics
+  local bounds day_start day_end ongoing_seconds=0 ongoing_maintenance=0 metrics
   bounds="$(watchdog_report_day_bounds "$report_date")" || return 1
   read -r day_start day_end <<< "$bounds"
   if [[ -f "$report_file" ]]; then
-    metrics="$(awk -F '\t' '
+    metrics="$(awk -F '\\t' '
       $1 == "down" { down++ }
       $1 == "recovered" { recovered++; downtime += $4 }
       $1 == "restart_attempt" { attempts++ }
@@ -82,14 +82,13 @@ watchdog_report_daily_metrics() {
       $1 == "recovery_exhausted" { exhausted++ }
       $1 == "maintenance_started" { maintenance++ }
       $1 == "maintenance_ended" { maintenance_seconds += $4 }
-      END { printf "%d\t%d\t%d\t%d\t%d\t%d\t%d\n", down, recovered, attempts, failed, exhausted, maintenance, downtime + maintenance_seconds }' "$report_file")"
+      END { printf "%d\\t%d\\t%d\\t%d\\t%d\\t%d\\t%d\\t%d\\n", down, recovered, attempts, failed, exhausted, maintenance, downtime, maintenance_seconds }' "$report_file")"
   else
-    metrics=$'0\t0\t0\t0\t0\t0\t0'
+    metrics=$'0\\t0\\t0\\t0\\t0\\t0\\t0\\t0'
   fi
-  local down recovered attempts failed exhausted maintenance total_seconds
-  IFS=$'\t' read -r down recovered attempts failed exhausted maintenance total_seconds <<< "$metrics"
-  local -a active_states=()
-  local state_file state_key state_value container
+  local down recovered attempts failed exhausted maintenance downtime maintenance_seconds
+  IFS=$'\\t' read -r down recovered attempts failed exhausted maintenance downtime maintenance_seconds <<< "$metrics"
+  local state_file state_value
   shopt -s nullglob
   for state_file in "$WATCHDOG_STATE_DIR"/report-down_*.state; do
     state_value="$(<"$state_file")"
@@ -97,20 +96,27 @@ watchdog_report_daily_metrics() {
       ongoing_seconds=$((ongoing_seconds + $(watchdog_report_overlap_seconds "$state_value" "$now" "$report_date")))
     fi
   done
+  for state_file in "$WATCHDOG_STATE_DIR"/report-maintenance_*.state; do
+    state_value="$(<"$state_file")"
+    if [[ "$state_value" =~ ^[0-9]+$ ]]; then
+      ongoing_maintenance=$((ongoing_maintenance + $(watchdog_report_overlap_seconds "$state_value" "$now" "$report_date")))
+    fi
+  done
   shopt -u nullglob
-  printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n' "$down" "$recovered" "$attempts" "$failed" "$exhausted" "$maintenance" "$total_seconds" "$ongoing_seconds"
+  printf '%s\\t%s\\t%s\\t%s\\t%s\\t%s\\t%s\\t%s\\t%s\\t%s\\n' "$down" "$recovered" "$attempts" "$failed" "$exhausted" "$maintenance" "$downtime" "$maintenance_seconds" "$ongoing_seconds" "$ongoing_maintenance"
 }
 
 watchdog_report_build_message() {
   local report_date="$1" monitored_names="$2" monitored="$3" running="$4" down_now="$5" unknown="$6" maintenance_now="$7" attempts_now="$8" exhausted_now="$9"
-  local metrics down_events recovered attempts failed exhausted maintenance downtime ongoing
+  local metrics down_events recovered attempts failed exhausted maintenance downtime maintenance_seconds ongoing ongoing_maintenance
   metrics="$(watchdog_report_daily_metrics "$report_date")" || return 1
-  IFS=$'\t' read -r down_events recovered attempts failed exhausted maintenance downtime ongoing <<< "$metrics"
+  IFS=$'\\t' read -r down_events recovered attempts failed exhausted maintenance downtime maintenance_seconds ongoing ongoing_maintenance <<< "$metrics"
   [[ -n "$monitored_names" ]] || monitored_names="(none)"
-  printf 'Docker Watchdog daily report\nHost: %s\nDate: %s\n\nCURRENT STATUS\nMonitored containers: %s\nRunning: %s\nDown: %s\nUnknown or starting: %s\nWatchtower maintenance now: %s\n\nDAILY HISTORY\nContainer down events: %s\nContainer recoveries: %s\nAutomatic restart attempts: %s\nFailed restart attempts: %s\nRecovery limits reached: %s\nWatchtower maintenance sessions: %s\nRecorded downtime: %s\nOngoing downtime today: %s\n' \
-    "$(hostname)" "$report_date" "$monitored" "$running" "$down_now" "$unknown" "$maintenance_now" \
-    "$down_events" "$recovered" "$attempts" "$failed" "$exhausted" "$maintenance" \
-    "$(watchdog_report_format_duration "$downtime")" "$(watchdog_report_format_duration "$ongoing")"
+  printf 'Docker Watchdog daily report\\nHost: %s\\nDate: %s\\n\\nCURRENT STATUS\\nMonitored containers: %s\\n%s\\nRunning: %s\\nDown: %s\\nUnknown or starting: %s\\nWatchtower maintenance now: %s\\n\\nDAILY HISTORY\\nContainer down events: %s\\nContainer recoveries: %s\\nAutomatic restart attempts: %s\\nFailed restart attempts: %s\\nRecovery limits reached: %s\\nWatchtower maintenance sessions: %s\\nRecorded downtime: %s\\nOngoing downtime today: %s\\nRecorded Watchtower maintenance: %s\\nOngoing Watchtower maintenance today: %s\\n' \\
+    "$(hostname)" "$report_date" "$monitored" "$monitored_names" "$running" "$down_now" "$unknown" "$maintenance_now" \\
+    "$down_events" "$recovered" "$attempts" "$failed" "$exhausted" "$maintenance" \\
+    "$(watchdog_report_format_duration "$downtime")" "$(watchdog_report_format_duration "$ongoing")" \\
+    "$(watchdog_report_format_duration "$maintenance_seconds")" "$(watchdog_report_format_duration "$ongoing_maintenance")"
 }
 
 watchdog_report_is_due() {
