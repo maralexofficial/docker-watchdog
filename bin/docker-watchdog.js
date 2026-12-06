@@ -38,24 +38,24 @@ function migrateProjectConfig() {
   const template = fs.readFileSync(templatePath, 'utf8');
   const currentKeys = configKeys(current);
   const schemaKey = 'DOCKER_WATCHDOG_CONFIG_VERSION';
-  const templateSchemaMatch = template.match(/^\\s*DOCKER_WATCHDOG_CONFIG_VERSION\\s*=\\s*([0-9]+)\\s*$/m);
+  const templateSchemaMatch = template.match(/^\s*DOCKER_WATCHDOG_CONFIG_VERSION\s*=\s*([0-9]+)\s*$/m);
   if (!templateSchemaMatch) throw new Error('The packaged .env.example has no valid configuration schema version.');
   const targetSchemaVersion = Number(templateSchemaMatch[1]);
-  const currentSchemaMatch = current.match(/^\\s*(?:export\\s+)?DOCKER_WATCHDOG_CONFIG_VERSION\\s*=\\s*['"]?([0-9]+)['"]?\\s*$/m);
+  const currentSchemaMatch = current.match(/^\s*(?:export\s+)?DOCKER_WATCHDOG_CONFIG_VERSION\s*=\s*['"]?([0-9]+)['"]?\s*$/m);
   const currentSchemaVersion = currentSchemaMatch ? Number(currentSchemaMatch[1]) : 0;
   if (currentSchemaMatch && currentSchemaVersion > targetSchemaVersion) {
     throw new Error('The existing .env configuration schema is newer than this Docker Watchdog package.');
   }
   let updatedCurrent = current;
   if (currentSchemaMatch && currentSchemaVersion < targetSchemaVersion) {
-    updatedCurrent = current.replace(/^\\s*(?:export\\s+)?DOCKER_WATCHDOG_CONFIG_VERSION\\s*=.*$/m,
+    updatedCurrent = current.replace(/^\s*(?:export\s+)?DOCKER_WATCHDOG_CONFIG_VERSION\s*=.*$/m,
       schemaKey + '=' + targetSchemaVersion);
   }
   const additions = [];
-  for (const line of template.split(/\\r?\\n/)) {
-    const match = line.match(/^\\s*((?:export\\s+)?[A-Za-z_][A-Za-z0-9_]*\\s*=.*)$/);
+  for (const line of template.split(/\r?\n/)) {
+    const match = line.match(/^\s*((?:export\s+)?[A-Za-z_][A-Za-z0-9_]*\s*=.*)$/);
     if (!match) continue;
-    const keyMatch = match[1].match(/^(?:export\\s+)?([A-Za-z_][A-Za-z0-9_]*)\\s*=/);
+    const keyMatch = match[1].match(/^(?:export\s+)?([A-Za-z_][A-Za-z0-9_]*)\s*=/);
     if (keyMatch && !currentKeys.has(keyMatch[1])) {
       additions.push(match[1]);
       currentKeys.add(keyMatch[1]);
@@ -73,11 +73,11 @@ function migrateProjectConfig() {
     '# Missing settings added automatically; existing values were preserved.',
     '# Review these defaults when upgrading Docker Watchdog.',
     '# -----------------------------------------------------------------------------'
-  ].join('\\n');
+  ].join('\n');
   const migrationBlock = additions.length > 0
-    ? heading + '\\n' + additions.join('\\n') + '\\n'
+    ? heading + '\n' + additions.join('\n') + '\n'
     : '';
-  const updated = updatedCurrent.replace(/\\s*$/, '') + migrationBlock;
+  const updated = updatedCurrent.replace(/\s*$/, '') + migrationBlock;
   const stagedPath = configPath + '.tmp-' + process.pid;
   let descriptor;
   try {
