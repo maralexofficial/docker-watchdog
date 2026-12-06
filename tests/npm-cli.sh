@@ -16,6 +16,7 @@ help_output="$(node "$ROOT/bin/docker-watchdog.js" help 2>"$TEMP_DIR/first-run.l
 [[ "$(stat -c '%a' "$DOCKER_WATCHDOG_HOME/.env")" == "600" ]] || { printf 'FAIL: generated configuration permissions are not 0600\n' >&2; exit 1; }
 
 # Simulate an existing installation with an older, partial .env file.
+initial_config="$(<"$DOCKER_WATCHDOG_HOME/.env")"
 cat > "$DOCKER_WATCHDOG_HOME/.env" <<'ENV'
 WATCHDOG_LABEL=custom.watchdog.label
 NTFY_ENABLED=true
@@ -41,6 +42,8 @@ node "$ROOT/bin/docker-watchdog.js" status >/dev/null 2>"$TEMP_DIR/migration-sec
 backup_files=("$DOCKER_WATCHDOG_HOME"/.env.backup-*)
 [[ "${#backup_files[@]}" -eq "$backup_count_before" ]] || { printf 'FAIL: idempotent migration created an unnecessary backup\n' >&2; exit 1; }
 printf 'PASS: npm configuration migration preserves values, backs up securely and is idempotent\n'
+printf '%s\n' "$initial_config" > "$DOCKER_WATCHDOG_HOME/.env"
+chmod 600 "$DOCKER_WATCHDOG_HOME/.env"
 (
   export WATCHDOG_ROOT="$DOCKER_WATCHDOG_HOME" WATCHDOG_DATA_DIR="$DOCKER_WATCHDOG_HOME"
   source "$ROOT/bootstrap/config.sh"
