@@ -1,6 +1,6 @@
 {
   "name": "@maralexofficial/docker-watchdog",
-  "version": "0.10.1",
+  "version": "0.11.0",
   "description": "A modular Bash-based Docker container watchdog with monitoring logs, Docker, Watchtower, ntfy and SMTP integrations.",
   "license": "MIT",
   "author": "Docker Watchdog contributors",
