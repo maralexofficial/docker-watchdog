@@ -5,13 +5,10 @@ TMP="$(mktemp -d)"; trap 'rm -rf "$TMP"' EXIT
 source "$ROOT/bootstrap/config.sh"
 watchdog_error(){ printf '%s\n' "$*" >&2; }
 export WATCHDOG_ROOT="$TMP/config"; mkdir -p "$WATCHDOG_ROOT"
-cat > "$WATCHDOG_ROOT/.env" <<'ENV'
-NTFY_ENABLED=false
-NTFY_TOKEN="$(touch SHOULD_NOT_EXECUTE)"
-ENV
+printf 'NTFY_ENABLED=false\nNTFY_TOKEN="$(touch %s/SHOULD_NOT_EXECUTE)"\n' "$TMP" > "$WATCHDOG_ROOT/.env"
 watchdog_load_config || { echo "FAIL: inert command substitution text was rejected" >&2; exit 1; }
 [[ "$NTFY_TOKEN" == '$(touch SHOULD_NOT_EXECUTE)' ]] || { echo "FAIL: command substitution text was not retained literally" >&2; exit 1; }
-[[ ! -e "$WATCHDOG_ROOT/SHOULD_NOT_EXECUTE" ]]
+[[ ! -e "$TMP/SHOULD_NOT_EXECUTE" ]]
 cat > "$WATCHDOG_ROOT/.env" <<'ENV'
 NTFY_ENABLED=false
 UNKNOWN_SETTING=plain-data

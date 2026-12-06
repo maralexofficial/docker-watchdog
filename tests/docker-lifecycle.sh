@@ -22,6 +22,7 @@ case "$1" in
 esac
 MOCK
 chmod 0755 "$WATCHDOG_DOCKER_BIN"
+export MOCK_HEALTH MOCK_INSPECT_FAIL MOCK_DAEMON_DOWN
 watchdog_docker_daemon_available
 [[ "$(watchdog_docker_list_monitored watchdog.enable)" == $'id-running\nid-exited' ]]
 [[ "$(watchdog_docker_container_name id-running)" == running ]]
