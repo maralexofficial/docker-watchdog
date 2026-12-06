@@ -55,9 +55,11 @@ else
     if [[ -n "$CONTAINER_NAMES" ]]; then CONTAINER_NAMES+=$'\n'; fi
     CONTAINER_NAMES+="- $name"
     if watchdog_watchtower_maintenance_active "$name"; then
+      watchdog_report_maintenance_observe "$name" true || watchdog_log_error "Could not record Watchtower maintenance start for $name."
       log "MAINTENANCE: $name is being updated by Watchtower; recovery is suppressed."
       ((MAINTENANCE_COUNT += 1)); continue
     fi
+    watchdog_report_maintenance_observe "$name" false || watchdog_log_error "Could not record Watchtower maintenance end for $name."
 
     current="$(get_state "$id")"
     previous="$(watchdog_state_get "$name" 2>/dev/null || true)"
@@ -67,6 +69,9 @@ else
 
     if [[ "$current" == "down" ]]; then
       if [[ "$previous" != "down" ]]; then
+        event_timestamp="$(date +%s)"
+        watchdog_state_set "report-down:$name" "$event_timestamp" || watchdog_log_error "Could not persist downtime start for $name."
+        watchdog_report_record down "$name" "$event_timestamp" 0 || watchdog_log_error "Could not record downtime event for $name."
         log "ALERT: $name is down."
         notify_event container_down "$name" "" "$NTFY_PRIORITY" "$NTFY_TAGS" || true
         if ! set_state "$name" "down"; then
@@ -86,6 +91,7 @@ else
           log "RECOVERY EXHAUSTED: $name reached $WATCHDOG_RESTART_MAX_ATTEMPTS attempts; automatic restarts are paused."
           if [[ "$(watchdog_state_get "recovery-exhausted:$name" 2>/dev/null || true)" != "sent" ]]; then
             notify_event recovery_exhausted "$name" "Attempts: $RECOVERY_ATTEMPTS/$WATCHDOG_RESTART_MAX_ATTEMPTS." "$NTFY_PRIORITY" "$NTFY_TAGS" || true
+            watchdog_report_record recovery_exhausted "$name" "$(date +%s)" 0 || watchdog_log_error "Could not record recovery limit for $name."
             watchdog_state_set "recovery-exhausted:$name" "sent" || true
           fi
           ((RESTART_EXHAUSTED_COUNT += 1))
@@ -104,6 +110,7 @@ else
       fi
       log "Recovery attempt $attempt_number/$WATCHDOG_RESTART_MAX_ATTEMPTS for $name."
       notify_event restart_attempt "$name" "Attempt: $attempt_number/$WATCHDOG_RESTART_MAX_ATTEMPTS." "4" "warning" || true
+      watchdog_report_record restart_attempt "$name" "$(date +%s)" 0 || watchdog_log_error "Could not record restart attempt for $name."
       ((RESTART_ATTEMPT_COUNT += 1))
 
       if watchdog_docker_restart "$id" >/dev/null 2>&1; then
@@ -112,6 +119,7 @@ else
         if [[ "$current" == "up" ]]; then
           log "RECOVERED: $name is running again."
           notify_event container_recovered "$name" "" "3" "white_check_mark" || true
+          watchdog_report_record_recovery "$name" "$(date +%s)" || watchdog_log_error "Could not record recovery for $name."
           if set_state "$name" "up" && watchdog_recovery_reset "$name"; then
             watchdog_state_remove "recovery-exhausted:$name" || true
             ((UP_COUNT += 1))
@@ -121,11 +129,13 @@ else
         else
           log "ERROR: $name remains unavailable after recovery attempt $attempt_number."
           notify_event restart_failed "$name" "Attempt: $attempt_number/$WATCHDOG_RESTART_MAX_ATTEMPTS. Current state: $current." "5" "x" || true
+          watchdog_report_record restart_failed "$name" "$(date +%s)" 0 || watchdog_log_error "Could not record failed restart for $name."
           ((DOWN_COUNT += 1))
         fi
       else
         log "ERROR: Restart command failed for $name on attempt $attempt_number."
         notify_event restart_failed "$name" "Attempt: $attempt_number/$WATCHDOG_RESTART_MAX_ATTEMPTS. Docker restart command failed." "5" "x" || true
+        watchdog_report_record restart_failed "$name" "$(date +%s)" 0 || watchdog_log_error "Could not record failed restart for $name."
         ((DOWN_COUNT += 1))
       fi
       continue
@@ -136,6 +146,7 @@ else
       if [[ "$previous" == "down" ]]; then
         log "RECOVERED: $name is running again."
         notify_event container_recovered "$name" "" "3" "white_check_mark" || true
+        watchdog_report_record_recovery "$name" "$(date +%s)" || watchdog_log_error "Could not record recovery for $name."
       elif [[ -z "$previous" ]]; then
         log "INITIALIZED: $name is running."
       fi
@@ -151,20 +162,10 @@ REPORT_DATE="$(TZ="$TIMEZONE" date '+%Y-%m-%d')"
 REPORT_HOUR="$(TZ="$TIMEZONE" date '+%H%M')"
 if watchdog_report_is_due "$REPORT_DATE" "$REPORT_HOUR"; then
   log "Writing daily status report."
-  [[ -n "$CONTAINER_NAMES" ]] || CONTAINER_NAMES="(none)"
-  REPORT_MESSAGE="Docker Watchdog daily report
-Host: $(hostname)
-Date: $REPORT_DATE
-Monitored containers:
-$CONTAINER_NAMES
-
-Monitored: $((UP_COUNT + DOWN_COUNT + UNKNOWN_COUNT + MAINTENANCE_COUNT))
-Running: $UP_COUNT
-Down: $DOWN_COUNT
-Unknown or starting: $UNKNOWN_COUNT
-Watchtower maintenance: $MAINTENANCE_COUNT
-Restart attempts: $RESTART_ATTEMPT_COUNT
-Recovery limits reached: $RESTART_EXHAUSTED_COUNT"
+  REPORT_MESSAGE="$(watchdog_report_build_message "$REPORT_DATE" "$CONTAINER_NAMES" "$((UP_COUNT + DOWN_COUNT + UNKNOWN_COUNT + MAINTENANCE_COUNT))" "$UP_COUNT" "$DOWN_COUNT" "$UNKNOWN_COUNT" "$MAINTENANCE_COUNT" "$RESTART_ATTEMPT_COUNT" "$RESTART_EXHAUSTED_COUNT")" || {
+    watchdog_log_error "Could not build daily report."
+    exit 1
+  }
   if notify_event daily_report "" "$REPORT_MESSAGE" "3" "white_check_mark,calendar"; then
     if watchdog_report_mark_sent "$REPORT_DATE"; then log "Daily status report recorded successfully."
     else watchdog_log_error "Could not save daily report date."; fi
