@@ -59,10 +59,10 @@ The migration runs automatically before the Bash runtime starts. You do not need
 | `WATCHDOG_DOCKER_BIN` | `docker` | Docker-compatible CLI executable. Change this only when deliberately using a compatible wrapper or test executable. |
 | `WATCHDOG_STATE_DIR` | `./var/states` | Directory for persistent container states, recovery counters and daily-report date. Relative paths are resolved from the project root. |
 | `WATCHDOG_LOG_ENABLED` | `true` | Enables the technical application logger. Set to `false` to disable its console and file output. |
-| `WATCHDOG_LOG_FILE` | `/var/log/docker-watchdog/watchdog.log` | File receiving technical application log entries. The default is shared by system and npm installations. Custom absolute or relative paths are supported. |
+| `WATCHDOG_LOG_FILE` | `./log/watchdog.log` | Technical application log. The default resolves to the project root's `log/` directory for every installation type. |
 | `WATCHDOG_LOG_LEVEL` | `INFO` | Minimum technical log level: `DEBUG`, `INFO`, `WARN` or `ERROR`. |
 | `MONITORING_LOG_ENABLED` | `true` | Enables the independent monitoring event log. It can operate without ntfy or SMTP. |
-| `MONITORING_LOG_FILE` | `/var/log/docker-watchdog/monitoring.log` | File receiving the same rendered event message body as notification integrations. The default is shared by system and npm installations. Custom absolute or relative paths are supported. |
+| `MONITORING_LOG_FILE` | `./log/monitoring.log` | Monitoring event log containing the same rendered event message body as notification integrations. The default resolves to the project root's `log/` directory for every installation type. |
 | `WATCHDOG_LOCK_FILE` | `./var/watchdog.lock` | Lock file preventing overlapping checks. Relative paths are resolved from the project root. |
 | `WATCHDOG_TIMEZONE` | `Europe/Berlin` | Time zone used for log timestamps and daily-report scheduling. Use a valid system time-zone name, such as `UTC` or `Europe/Berlin`. |
 
@@ -77,9 +77,9 @@ Both logs are enabled by default. ntfy and SMTP remain disabled by default. A va
 
 ```dotenv
 MONITORING_LOG_ENABLED=true
-MONITORING_LOG_FILE=/var/log/docker-watchdog/monitoring.log
+MONITORING_LOG_FILE=./log/monitoring.log
 WATCHDOG_LOG_ENABLED=true
-WATCHDOG_LOG_FILE=/var/log/docker-watchdog/watchdog.log
+WATCHDOG_LOG_FILE=./log/watchdog.log
 WATCHDOG_LOG_LEVEL=INFO
 ```
 
@@ -225,7 +225,7 @@ Replace the example server and topic with your own values. Be aware that passing
 
 ## Path handling
 
-Relative paths for state, lock and maintenance data are resolved against the project root, not the current working directory. Log files default to `/var/log/docker-watchdog/` for every installation type; the legacy defaults `./var/watchdog.log` and `./var/monitoring.log` are normalized to that location at runtime. Other custom relative log paths resolve against the project root. Absolute paths are used as supplied. The executing account must be able to create and write files in the selected log directory. On standard Linux systems, `/var/log/docker-watchdog/` is created automatically on first log write.
+Relative paths for state, lock, maintenance and log files are resolved against the project root, not the current working directory. Both logs default to the project's `log/` directory for system, npm and development installations. Legacy defaults under `var/` and the briefly used `/var/log/docker-watchdog/` defaults are normalized to `log/` at runtime. Explicit custom paths remain supported. The log directory is created automatically on first write; the executing account must be able to write to the project root.
 
 ## Configuration validation
 
