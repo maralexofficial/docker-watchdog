@@ -65,7 +65,7 @@ printf 'PASS: ntfy bearer token transport\n'
     done
     return 0
   }
-  watchdog_smtp_publish "SMTP test" "message"
+  watchdog_smtp_publish "SMTP test" "message body"
   [[ "${CURL_ARGS[*]}" == *"--url smtp://smtp.example.test:587"* && "${CURL_ARGS[*]}" == *"--ssl-reqd"* ]] || { printf 'FAIL: SMTP STARTTLS endpoint/options\n' >&2; exit 1; }
   [[ "${CURL_ARGS[*]}" == *"--mail-rcpt ops@example.test"* && "${CURL_ARGS[*]}" == *"--mail-rcpt admin@example.test"* ]] || { printf 'FAIL: SMTP recipient list\n' >&2; exit 1; }
   [[ "$MAIL_CONTENT" == *"Subject: SMTP test"* && "$MAIL_CONTENT" == *"message body"* ]] || { printf 'FAIL: SMTP message content\n' >&2; exit 1; }
