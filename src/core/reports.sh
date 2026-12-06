@@ -22,7 +22,8 @@ watchdog_report_overlap_seconds() {
 }
 
 watchdog_report_record() {
-  local event="$1" container="${2:-system}" timestamp="${3:-$(date +%s)}" duration="${4:-0}"
+  local event="$1" container="${2:-system}" timestamp duration="${4:-0}"
+  timestamp="${3:-$(date +%s)}"
   local report_date report_dir report_file
   [[ "$timestamp" =~ ^[0-9]+$ && "$duration" =~ ^[0-9]+$ ]] || return 1
   report_date="$(TZ="${WATCHDOG_TIMEZONE:-Europe/Berlin}" date -d "@$timestamp" '+%Y-%m-%d')" || return 1
@@ -33,7 +34,8 @@ watchdog_report_record() {
 }
 
 watchdog_report_record_recovery() {
-  local container="$1" timestamp="${2:-$(date +%s)}" started duration report_date
+  local container="$1" timestamp started duration report_date
+  timestamp="${2:-$(date +%s)}"
   started="$(watchdog_state_get "report-down:$container" 2>/dev/null || true)"
   report_date="$(TZ="${WATCHDOG_TIMEZONE:-Europe/Berlin}" date -d "@$timestamp" '+%Y-%m-%d')" || return 1
   duration=0
@@ -45,7 +47,8 @@ watchdog_report_record_recovery() {
 }
 
 watchdog_report_maintenance_observe() {
-  local container="$1" active="$2" timestamp="${3:-$(date +%s)}" started duration report_date
+  local container="$1" active="$2" timestamp started duration report_date
+  timestamp="${3:-$(date +%s)}"
   report_date="$(TZ="${WATCHDOG_TIMEZONE:-Europe/Berlin}" date -d "@$timestamp" '+%Y-%m-%d')" || return 1
   started="$(watchdog_state_get "report-maintenance:$container" 2>/dev/null || true)"
   if [[ "$active" == true ]]; then
@@ -100,7 +103,8 @@ watchdog_report_format_duration() {
 }
 
 watchdog_report_daily_metrics() {
-  local report_date="$1" now="${2:-$(date +%s)}" report_file="$WATCHDOG_STATE_DIR/reports/$report_date.tsv"
+  local report_date="$1" now report_file="$WATCHDOG_STATE_DIR/reports/$report_date.tsv"
+  now="${2:-$(date +%s)}"
   local ongoing_seconds=0 ongoing_maintenance=0 metrics
   if [[ -f "$report_file" ]]; then
     metrics="$(awk -F '\t' '
