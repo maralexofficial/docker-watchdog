@@ -83,7 +83,7 @@ docker-watchdog help
 
 On first launch, npm creates a private project root at `~/.local/share/docker-watchdog` and creates `.env` directly inside it. If `XDG_DATA_HOME` is set, the root is `$XDG_DATA_HOME/docker-watchdog`. For an intentional custom project root, set `DOCKER_WATCHDOG_HOME`; `.env` still remains directly inside that root.
 
-Review the generated configuration before running checks:
+The generated default configuration is valid and can be used without editing. Notifications are disabled by default; both log outputs are enabled. Edit the file only when you want to change these defaults or configure optional integrations:
 
 ```bash
 nano ~/.local/share/docker-watchdog/.env
@@ -213,6 +213,29 @@ For npm installations, omit `sudo`. An explicitly requested but disabled channel
 
 See the [complete notification configuration guide](docs/CONFIGURATION.md#smtp-email-notifications) for all SMTP options and TLS details.
 
+## Logging
+
+Docker Watchdog maintains two independent logs:
+
+- **Monitoring event log** (`var/monitoring.log`): contains the same rendered event message body sent to ntfy, SMTP or another notification integration. Container-related events always include the Docker container name. This log can be enabled without enabling any notification service.
+- **Application log** (`var/watchdog.log`): technical diagnostics from the watchdog runtime. Configure its level with `WATCHDOG_LOG_LEVEL=DEBUG|INFO|WARN|ERROR`; disable its console and file output with `WATCHDOG_LOG_ENABLED=false`.
+
+Both outputs can be disabled independently. The defaults enable both logs and disable ntfy/SMTP.
+
+```dotenv
+MONITORING_LOG_ENABLED=true
+MONITORING_LOG_FILE=./var/monitoring.log
+WATCHDOG_LOG_ENABLED=true
+WATCHDOG_LOG_FILE=./var/watchdog.log
+WATCHDOG_LOG_LEVEL=INFO
+```
+
+View them separately:
+
+```bash
+tail -f /opt/docker-watchdog/var/monitoring.log
+tail -f /opt/docker-watchdog/var/watchdog.log
+```
 ## Watchtower integration
 
 To suppress false down alerts and restart attempts during Watchtower updates, enable lifecycle hooks and configure the shared maintenance volume and pre-/post-update labels. Follow the [Watchtower integration guide](docs/FEATURES.md#watchtower-update-coordination) for the complete Docker Compose example and requirements.
@@ -222,6 +245,7 @@ To suppress false down alerts and restart attempts during Watchtower updates, en
 System installation:
 
 ```bash
+sudo tail -f /opt/docker-watchdog/var/monitoring.log
 sudo tail -f /opt/docker-watchdog/var/watchdog.log
 sudo systemctl status docker-watchdog.timer
 sudo journalctl -u docker-watchdog.service
@@ -230,6 +254,7 @@ sudo journalctl -u docker-watchdog.service
 npm installation (default project root):
 
 ```bash
+tail -f ~/.local/share/docker-watchdog/var/monitoring.log
 tail -f ~/.local/share/docker-watchdog/var/watchdog.log
 ```
 
