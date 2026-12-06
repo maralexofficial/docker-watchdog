@@ -13,7 +13,7 @@ watchdog_notify_test_channel() {
     log)
       if [[ "${MONITORING_LOG_ENABLED:-true}" != true ]]; then watchdog_cli_error "Monitoring log is disabled. Set MONITORING_LOG_ENABLED=true in $WATCHDOG_ROOT/.env."; return 1; fi
       if watchdog_monitoring_log INFO "$message"; then
-        printf 'SUCCESS: monitoring log test written to %s.\\n' "$MONITORING_LOG_FILE"
+        printf 'SUCCESS: monitoring log test written to %s.\n' "$MONITORING_LOG_FILE"
       else watchdog_cli_error "Monitoring log test failed. Check the log path and filesystem permissions."; return 1; fi ;;
     ntfy)
       if [[ "${NTFY_ENABLED:-false}" != true ]]; then watchdog_cli_error "ntfy is disabled. Set NTFY_ENABLED=true in $WATCHDOG_ROOT/.env."; return 1; fi
