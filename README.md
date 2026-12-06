@@ -10,7 +10,7 @@
 
 # Preface
 
-Docker Watchdog is a lightweight, Bash-based monitoring and recovery tool for Docker containers. It helps detect stopped or unhealthy containers, optionally attempts bounded recovery, coordinates with Watchtower updates and sends notifications through ntfy and SMTP email.
+Docker Watchdog is a lightweight, Bash-based monitoring and recovery tool for Docker containers. It helps detect stopped or unhealthy containers, optionally attempts bounded recovery, coordinates with Watchtower updates and writes monitoring events to its own log and can additionally send notifications through ntfy and SMTP email.
 
 The project is designed for Linux servers and keeps configuration and runtime data in a clearly defined project directory.
 
@@ -21,7 +21,7 @@ This repository contains the complete Docker Watchdog implementation, including:
 * A modular Bash runtime and command-line interface.
 * Docker integration for container discovery, health checks and restart operations.
 * Watchtower lifecycle-hook coordination to prevent false alerts and recovery attempts during image updates.
-* Independent ntfy HTTP and SMTP email notification channels, including daily status reports and a generic manual delivery test.
+* An independent monitoring event log plus optional ntfy HTTP and SMTP email channels, including daily status reports and a generic manual delivery test.
 * A guided system installer and confirmation-protected uninstaller.
 * An optional npm distribution wrapper around the existing Bash implementation.
 
@@ -35,7 +35,7 @@ The project does not replace Docker or Watchtower. It complements them with moni
 | Automatic recovery | Restarts containers only when `watchdog.restart=true` is also set. |
 | Recovery protection | Limits consecutive attempts and applies a per-container cooldown. |
 | Watchtower coordination | Suppresses alerts and recovery while a valid lifecycle maintenance marker exists. |
-| Notifications | Sends down, recovery and daily report notifications through ntfy, SMTP email or both. |
+| Notifications | Writes down, recovery and daily report events to the monitoring log and optionally sends them through ntfy, SMTP email or both. |
 | Notification test | Sends a test message with `docker-watchdog notify-test`. |
 | Scheduling | Supports systemd timer, cron or manual checks with the system installer. |
 | Configuration | Reads `.env` directly from the Docker Watchdog project root. |
@@ -142,7 +142,7 @@ The command name is always `docker-watchdog`, regardless of installation method.
 | `docker-watchdog status` | Show the project root and configuration status. |
 | `docker-watchdog version` | Display the installed version. |
 | `docker-watchdog check` | Run one monitoring and recovery check. |
-| `docker-watchdog notify-test` | Test all enabled channels, or select `ntfy`, `smtp` or `all`. |
+| `docker-watchdog notify-test` | Test all enabled outputs, or select `log`, `ntfy`, `smtp` or `all`. |
 
 For a system installation:
 
@@ -176,7 +176,7 @@ Send a test message:
 sudo docker-watchdog notify-test
 ```
 
-For npm, omit `sudo`. The generic command tests all enabled channels by default; append `ntfy`, `smtp` or `all` to select the channel(s). It returns a non-zero exit status if a delivery fails and does not require a Docker monitoring check.
+For npm, omit `sudo`. The generic command tests all enabled channels by default; append `log`, `ntfy`, `smtp` or `all` to select the output(s). It returns a non-zero exit status if a delivery fails and does not require a Docker monitoring check.
 
 See the [ntfy configuration and troubleshooting guide](docs/CONFIGURATION.md#ntfy-notifications) for all settings, authentication details and troubleshooting.
 
@@ -206,10 +206,11 @@ The generic test command tests every enabled channel by default:
 sudo docker-watchdog notify-test
 sudo docker-watchdog notify-test ntfy
 sudo docker-watchdog notify-test smtp
+sudo docker-watchdog notify-test log
 sudo docker-watchdog notify-test all
 ```
 
-For npm installations, omit `sudo`. An explicitly requested but disabled channel is reported as an error. When no channel is enabled, the default command fails clearly. The command returns a non-zero exit status if any requested delivery fails.
+For npm installations, omit `sudo`. An explicitly requested but disabled channel is reported as an error. When all three outputs are disabled, the default command fails clearly. The command returns a non-zero exit status if any requested delivery fails.
 
 See the [complete notification configuration guide](docs/CONFIGURATION.md#smtp-email-notifications) for all SMTP options and TLS details.
 
