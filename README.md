@@ -142,8 +142,7 @@ The command name is always `docker-watchdog`, regardless of installation method.
 | `docker-watchdog status` | Show the project root and configuration status. |
 | `docker-watchdog version` | Display the installed version. |
 | `docker-watchdog check` | Run one monitoring and recovery check. |
-| `docker-watchdog notify-test` | Send a test notification using the configured ntfy settings. |
-| `docker-watchdog ntfy-test` | Alias for `notify-test`. |
+| `docker-watchdog notify-test` | Test all enabled channels, or select `ntfy`, `smtp` or `all`. |
 
 For a system installation:
 
