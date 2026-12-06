@@ -48,18 +48,18 @@ chmod 600 "$DOCKER_WATCHDOG_HOME/.env"
   export WATCHDOG_ROOT="$DOCKER_WATCHDOG_HOME" WATCHDOG_DATA_DIR="$DOCKER_WATCHDOG_HOME"
   source "$ROOT/bootstrap/config.sh"
   watchdog_load_config; watchdog_validate_config
-  [[ "$WATCHDOG_STATE_DIR" == "$DOCKER_WATCHDOG_HOME/./var/states" ]]
-  [[ "$WATCHDOG_LOG_FILE" == "$DOCKER_WATCHDOG_HOME/./var/watchdog.log" ]]
-  [[ "$MONITORING_LOG_FILE" == "$DOCKER_WATCHDOG_HOME/./var/monitoring.log" ]]
-  [[ "$WATCHDOG_LOCK_FILE" == "$DOCKER_WATCHDOG_HOME/./var/watchdog.lock" ]]
-  [[ "$WATCHDOG_MAINTENANCE_DIR" == "$DOCKER_WATCHDOG_HOME/./var/maintenance" ]]
-  [[ "$NTFY_ENABLED" == false && "$SMTP_ENABLED" == false ]]
+  [[ "$WATCHDOG_STATE_DIR" == "$DOCKER_WATCHDOG_HOME/./var/states" ]] || { printf 'FAIL: migrated npm state path: %s\n' "$WATCHDOG_STATE_DIR" >&2; exit 1; }
+  [[ "$WATCHDOG_LOG_FILE" == "$DOCKER_WATCHDOG_HOME/./var/watchdog.log" ]] || { printf 'FAIL: migrated npm application log path: %s\n' "$WATCHDOG_LOG_FILE" >&2; exit 1; }
+  [[ "$MONITORING_LOG_FILE" == "$DOCKER_WATCHDOG_HOME/./var/monitoring.log" ]] || { printf 'FAIL: migrated npm monitoring log path: %s\n' "$MONITORING_LOG_FILE" >&2; exit 1; }
+  [[ "$WATCHDOG_LOCK_FILE" == "$DOCKER_WATCHDOG_HOME/./var/watchdog.lock" ]] || { printf 'FAIL: migrated npm lock path: %s\n' "$WATCHDOG_LOCK_FILE" >&2; exit 1; }
+  [[ "$WATCHDOG_MAINTENANCE_DIR" == "$DOCKER_WATCHDOG_HOME/./var/maintenance" ]] || { printf 'FAIL: migrated npm maintenance path: %s\n' "$WATCHDOG_MAINTENANCE_DIR" >&2; exit 1; }
+  [[ "$NTFY_ENABLED" == false && "$SMTP_ENABLED" == false ]] || { printf 'FAIL: initial npm notification defaults: NTFY=%s SMTP=%s\n' "$NTFY_ENABLED" "$SMTP_ENABLED" >&2; exit 1; }
 )
 if grep -q 'untouched template' "$ROOT/bin/docker-watchdog.js"; then
   printf 'FAIL: npm launcher still blocks untouched default configuration\\n' >&2
   exit 1
 fi
-version_output="$(node "$ROOT/bin/docker-watchdog.js" version 2>/dev/null)"
+version_output="$(node "$ROOT/bin/docker-watchdog.js" version 2>"$TEMP_DIR/version-stderr")"
 expected_version="$(<"$ROOT/VERSION")"
 [[ "$version_output" == "$expected_version" ]] || { printf 'FAIL: npm launcher version does not match VERSION\n' >&2; exit 1; }
 if [[ "$PACKAGE_VAR_EXISTED" == false && -e "$ROOT/var" ]]; then printf 'FAIL: npm launcher wrote runtime data into the package directory\n' >&2; exit 1; fi
