@@ -47,6 +47,7 @@ printf 'PASS: Watchtower pre-update hook creates a valid marker\n'
 printf 'PASS: marker names are collision-safe for valid Docker names\n'
 
 # Existing marker paths that are directories or FIFOs must fail closed.
+rm -f -- "$marker"
 mkdir "$marker"
 if ! watchdog_watchtower_maintenance_active web_app; then
   printf 'FAIL: directory at marker path was treated as inactive\n' >&2
