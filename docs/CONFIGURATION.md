@@ -32,6 +32,21 @@ chmod 600 ~/.local/share/docker-watchdog/.env
 
 The configuration is sourced by Bash, so use shell-compatible assignments. Keep secrets private, do not commit `.env`, and do not put spaces around the equals sign. Quote values when shell syntax requires it. The system installer and npm bootstrap create the file with restrictive permissions; preserve those permissions.
 
+## Automatic npm configuration migration
+
+Every npm launcher start checks the project-root `.env` against the packaged `.env.example`.
+
+- Missing settings are appended with their current template defaults.
+- Existing values, including credentials and custom paths, are never overwritten.
+- Unknown or legacy settings are retained; obsolete keys are not deleted automatically.
+- The managed `DOCKER_WATCHDOG_CONFIG_VERSION` marker tracks the configuration schema. A newer schema marker than the installed package is rejected rather than downgraded.
+- Before a change, the original file is copied to `.env.backup-<timestamp>-<pid>` in the same project root.
+- The replacement is written atomically. Both the migrated file and backup use permission mode `0600`.
+- If no migration is needed, the file is not rewritten and no backup is created.
+- Symlinked or non-regular `.env` files are rejected for safety.
+
+The migration runs automatically before the Bash runtime starts. You do not need to recreate the `.env` after updating the global npm package. Review newly appended defaults if you have custom operational requirements.
+
 ## All supported settings
 
 ### Docker monitoring and paths
