@@ -1,14 +1,14 @@
 #!/usr/bin/env bash
 
 watchdog_event_output_enabled() {
-  [[ "\${MONITORING_LOG_ENABLED:-true}" == true || "\${NTFY_ENABLED:-false}" == true || "\${SMTP_ENABLED:-false}" == true ]]
+  [[ "${MONITORING_LOG_ENABLED:-true}" == true || "${NTFY_ENABLED:-false}" == true || "${SMTP_ENABLED:-false}" == true ]]
 }
 watchdog_notifications_enabled() { watchdog_event_output_enabled; }
 
 watchdog_report_day_bounds() {
   local report_date="$1" start end
-  start="$(TZ="\${WATCHDOG_TIMEZONE:-Europe/Berlin}" date -d "$report_date 00:00:00" +%s)" || return 1
-  end="$(TZ="\${WATCHDOG_TIMEZONE:-Europe/Berlin}" date -d "$report_date 00:00:00 tomorrow" +%s)" || return 1
+  start="$(TZ="${WATCHDOG_TIMEZONE:-Europe/Berlin}" date -d "$report_date 00:00:00" +%s)" || return 1
+  end="$(TZ="${WATCHDOG_TIMEZONE:-Europe/Berlin}" date -d "$report_date 00:00:00 tomorrow" +%s)" || return 1
   printf '%s %s\n' "$start" "$end"
 }
 
@@ -22,10 +22,10 @@ watchdog_report_overlap_seconds() {
 }
 
 watchdog_report_record() {
-  local event="$1" container="\${2:-system}" timestamp="\${3:-$(date +%s)}" duration="\${4:-0}"
+  local event="$1" container="${2:-system}" timestamp="${3:-$(date +%s)}" duration="${4:-0}"
   local report_date report_dir report_file
   [[ "$timestamp" =~ ^[0-9]+$ && "$duration" =~ ^[0-9]+$ ]] || return 1
-  report_date="$(TZ="\${WATCHDOG_TIMEZONE:-Europe/Berlin}" date -d "@$timestamp" '+%Y-%m-%d')" || return 1
+  report_date="$(TZ="${WATCHDOG_TIMEZONE:-Europe/Berlin}" date -d "@$timestamp" '+%Y-%m-%d')" || return 1
   report_dir="$WATCHDOG_STATE_DIR/reports"
   mkdir -p -- "$report_dir" && chmod 0700 -- "$report_dir" || return 1
   report_file="$report_dir/$report_date.tsv"
@@ -33,9 +33,9 @@ watchdog_report_record() {
 }
 
 watchdog_report_record_recovery() {
-  local container="$1" timestamp="\${2:-$(date +%s)}" started duration report_date
+  local container="$1" timestamp="${2:-$(date +%s)}" started duration report_date
   started="$(watchdog_state_get "report-down:$container" 2>/dev/null || true)"
-  report_date="$(TZ="\${WATCHDOG_TIMEZONE:-Europe/Berlin}" date -d "@$timestamp" '+%Y-%m-%d')" || return 1
+  report_date="$(TZ="${WATCHDOG_TIMEZONE:-Europe/Berlin}" date -d "@$timestamp" '+%Y-%m-%d')" || return 1
   duration=0
   if [[ "$started" =~ ^[0-9]+$ ]]; then
     duration="$(watchdog_report_overlap_seconds "$started" "$timestamp" "$report_date")" || duration=0
@@ -45,8 +45,8 @@ watchdog_report_record_recovery() {
 }
 
 watchdog_report_maintenance_observe() {
-  local container="$1" active="$2" timestamp="\${3:-$(date +%s)}" started duration report_date
-  report_date="$(TZ="\${WATCHDOG_TIMEZONE:-Europe/Berlin}" date -d "@$timestamp" '+%Y-%m-%d')" || return 1
+  local container="$1" active="$2" timestamp="${3:-$(date +%s)}" started duration report_date
+  report_date="$(TZ="${WATCHDOG_TIMEZONE:-Europe/Berlin}" date -d "@$timestamp" '+%Y-%m-%d')" || return 1
   started="$(watchdog_state_get "report-maintenance:$container" 2>/dev/null || true)"
   if [[ "$active" == true ]]; then
     if [[ ! "$started" =~ ^[0-9]+$ ]]; then
@@ -61,7 +61,7 @@ watchdog_report_maintenance_observe() {
 }
 
 watchdog_report_format_duration() {
-  local seconds="\${1:-0}" hours minutes remainder
+  local seconds="${1:-0}" hours minutes remainder
   [[ "$seconds" =~ ^[0-9]+$ ]] || seconds=0
   hours=$((seconds / 3600)); minutes=$(((seconds % 3600) / 60)); remainder=$((seconds % 60))
   if (( hours > 0 )); then printf '%dh %02dm' "$hours" "$minutes"
@@ -70,7 +70,7 @@ watchdog_report_format_duration() {
 }
 
 watchdog_report_daily_metrics() {
-  local report_date="$1" now="\${2:-$(date +%s)}" report_file="$WATCHDOG_STATE_DIR/reports/$report_date.tsv"
+  local report_date="$1" now="${2:-$(date +%s)}" report_file="$WATCHDOG_STATE_DIR/reports/$report_date.tsv"
   local ongoing_seconds=0 ongoing_maintenance=0 metrics
   if [[ -f "$report_file" ]]; then
     metrics="$(awk -F '\t' '
@@ -119,11 +119,11 @@ watchdog_report_build_message() {
 }
 
 watchdog_report_is_due() {
-  local report_date="\${1:-}" report_time="\${2:-}" threshold
+  local report_date="${1:-}" report_time="${2:-}" threshold
   watchdog_event_output_enabled || return 1
-  [[ -n "$report_date" ]] || report_date="$(TZ="\${WATCHDOG_TIMEZONE:-Europe/Berlin}" date '+%Y-%m-%d')" || return 1
-  [[ -n "$report_time" ]] || report_time="$(TZ="\${WATCHDOG_TIMEZONE:-Europe/Berlin}" date '+%H%M')" || return 1
-  threshold="\${WATCHDOG_DAILY_REPORT_TIME//:/}"
+  [[ -n "$report_date" ]] || report_date="$(TZ="${WATCHDOG_TIMEZONE:-Europe/Berlin}" date '+%Y-%m-%d')" || return 1
+  [[ -n "$report_time" ]] || report_time="$(TZ="${WATCHDOG_TIMEZONE:-Europe/Berlin}" date '+%H%M')" || return 1
+  threshold="${WATCHDOG_DAILY_REPORT_TIME//:/}"
   [[ "$report_time" =~ ^[0-9]{4}$ && "$threshold" =~ ^[0-9]{4}$ ]] || return 1
   (( 10#$report_time >= 10#$threshold )) || return 1
   local last_report_date
