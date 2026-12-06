@@ -134,7 +134,8 @@ watchdog_report_test() {
 watchdog_command() {
   case "$1" in
     check) watchdog_application_check ;;
-    notify-test) shift; watchdog_notify_test "$@" ;;\n    report-test) shift; watchdog_report_test "$@" ;;
+    notify-test) shift; watchdog_notify_test "$@" ;;
+    report-test) shift; watchdog_report_test "$@" ;;
     status)
       printf 'Docker Watchdog\nRoot: %s\nConfig: %s\n' "$WATCHDOG_ROOT" "$WATCHDOG_ROOT/.env"
       if [[ -f "$WATCHDOG_ROOT/.env" ]]; then printf 'Config status: present\n'; else printf 'Config status: missing\n'; fi
@@ -149,6 +150,7 @@ Usage: docker-watchdog <command> [arguments]
 Commands:
   check        Run container monitoring
   notify-test  Test all enabled outputs or one: log, ntfy, smtp, all
+  report-test  Send a placeholder daily report to enabled outputs or one channel
   status       Show runtime and configuration status
   version      Show version
   help         Show this help
