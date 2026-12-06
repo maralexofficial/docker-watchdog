@@ -1,0 +1,160 @@
+# Configuration reference
+
+Docker Watchdog reads one configuration file: `.env` directly in the project root. It does not support a separate env-file path.
+
+- System installation: `/opt/docker-watchdog/.env`
+- npm installation: `~/.local/share/docker-watchdog/.env` (or `$XDG_DATA_HOME/docker-watchdog/.env` when `XDG_DATA_HOME` is set)
+- Development checkout: `.env` beside the `docker-watchdog` executable
+
+For npm installations, `DOCKER_WATCHDOG_HOME` can select a different project root; the file must still be named `.env` and be directly inside that root.
+
+## First-time setup
+
+The installer creates `.env` from `.env.example`. For an existing checkout:
+
+```bash
+cp .env.example .env
+chmod 600 .env
+```
+
+Edit the file using your preferred editor. For a system installation:
+
+```bash
+sudo nano /opt/docker-watchdog/.env
+```
+
+For npm:
+
+```bash
+nano ~/.local/share/docker-watchdog/.env
+chmod 600 ~/.local/share/docker-watchdog/.env
+```
+
+The configuration is sourced by Bash, so use shell-compatible assignments. Keep secrets private, do not commit `.env`, and do not put spaces around the equals sign. Quote values when shell syntax requires it. The system installer and npm bootstrap create the file with restrictive permissions; preserve those permissions.
+
+## All supported settings
+
+### Docker monitoring and paths
+
+| Variable | Default | Description |
+|---|---|---|
+| `WATCHDOG_LABEL` | `watchdog.enable` | Docker label used to select containers for monitoring. Only containers with this label set to the literal value `true` are monitored. |
+| `WATCHDOG_RESTART_LABEL` | `watchdog.restart` | Per-container opt-in label for automatic recovery. A value of `true` allows restart attempts; missing or any other value disables automatic restarts. |
+| `WATCHDOG_DOCKER_BIN` | `docker` | Docker-compatible CLI executable. Change this only when deliberately using a compatible wrapper or test executable. |
+| `WATCHDOG_STATE_DIR` | `./var/states` | Directory for persistent container states, recovery counters and daily-report date. Relative paths are resolved from the project root. |
+| `WATCHDOG_LOG_FILE` | `./var/watchdog.log` | File receiving timestamped watchdog log entries. Relative paths are resolved from the project root. |
+| `WATCHDOG_LOCK_FILE` | `./var/watchdog.lock` | Lock file preventing overlapping checks. Relative paths are resolved from the project root. |
+| `WATCHDOG_TIMEZONE` | `Europe/Berlin` | Time zone used for log timestamps and daily-report scheduling. Use a valid system time-zone name, such as `UTC` or `Europe/Berlin`. |
+
+### Automatic recovery
+
+These settings apply only to containers that have both the monitoring label and the restart opt-in label.
+
+| Variable | Default | Description |
+|---|---:|---|
+| `WATCHDOG_RESTART_MAX_ATTEMPTS` | `3` | Maximum number of consecutive automatic restart attempts recorded for a container. Must be a positive integer. |
+| `WATCHDOG_RESTART_COOLDOWN` | `300` | Minimum number of seconds between restart attempts for the same container. Must be a positive integer. |
+
+The counter and last-attempt timestamp are stored persistently. When the maximum is reached, automatic recovery is paused for that container. The counter resets after the container is observed running again. These limits are per container, not global.
+
+### Watchtower coordination
+
+| Variable | Default | Description |
+|---|---|---|
+| `WATCHDOG_MAINTENANCE_DIR` | `./var/maintenance` | Directory where Watchtower lifecycle hooks create and remove maintenance marker files. Relative paths are resolved from the project root. |
+| `WATCHDOG_MAINTENANCE_TIMEOUT` | `900` | Maximum marker age in seconds. Older markers are considered stale and removed. Must be a positive integer. |
+
+The watchdog and monitored containers must access the same shared writable volume. See [Watchtower integration](FEATURES.md#watchtower-update-coordination) for the Compose example and lifecycle-hook labels.
+
+### ntfy notifications
+
+| Variable | Default | Description |
+|---|---|---|
+| `NTFY_ENABLED` | `false` | Enables ntfy notifications when set to the literal value `true`. When disabled, no ntfy request is made. |
+| `NTFY_SERVER` | `https://ntfy.sh` | ntfy server origin. Must be HTTP or HTTPS and must not contain a path. |
+| `NTFY_TOPIC` | `docker-monitoring` | Topic name. Allowed characters: letters, numbers, underscores and hyphens. |
+| `NTFY_TOKEN` | empty | Optional ntfy access token. Sent as a Bearer authorization header. |
+| `NTFY_USERNAME` | empty | Optional Basic Auth username. Must be used together with `NTFY_PASSWORD`. |
+| `NTFY_PASSWORD` | empty | Optional Basic Auth password. Must be used together with `NTFY_USERNAME`. |
+| `NTFY_PRIORITY` | `4` | Default priority for event notifications. Valid values are 1 (minimum) through 5 (maximum). |
+| `NTFY_TAGS` | `warning` | Default comma-separated ntfy tags or emoji short names for event notifications. |
+| `NTFY_TIMEOUT` | `10` | Maximum HTTP request duration in seconds. Must be a positive integer. |
+| `WATCHDOG_DAILY_REPORT_TIME` | `20:00` | Local time, in 24-hour `HH:MM` format, after which the daily report becomes due. |
+
+Configure exactly one authentication method: either `NTFY_TOKEN`, or both `NTFY_USERNAME` and `NTFY_PASSWORD`. Do not combine token and Basic Auth. The server URL must be an origin such as `https://ntfy.example.net`; reverse-proxy subpaths are not supported by this setting.
+
+Example using a private ntfy server and token:
+
+```dotenv
+NTFY_ENABLED=true
+NTFY_SERVER=https://ntfy.example.net
+NTFY_TOPIC=docker-monitoring
+NTFY_TOKEN=tk_replace_with_your_token
+NTFY_PRIORITY=4
+NTFY_TAGS=warning
+NTFY_TIMEOUT=10
+WATCHDOG_DAILY_REPORT_TIME=20:00
+WATCHDOG_TIMEZONE=Europe/Berlin
+```
+
+Example using Basic Auth instead:
+
+```dotenv
+NTFY_ENABLED=true
+NTFY_SERVER=https://ntfy.example.net
+NTFY_TOPIC=docker-monitoring
+NTFY_TOKEN=
+NTFY_USERNAME=watchdog
+NTFY_PASSWORD=replace-with-your-password
+```
+
+Do not paste real tokens or passwords into issue reports, screenshots, shell history, or public repositories.
+
+## ntfy setup and test
+
+1. Create a topic on your ntfy server and make sure the device or app that should receive messages is subscribed to exactly that topic.
+2. Create an access token with publish permission for the topic (recommended), or configure Basic Auth.
+3. Set `NTFY_ENABLED=true`, the server origin, topic and authentication in the project-root `.env`.
+4. Check that `curl` is installed. Docker Watchdog requires it when ntfy is enabled.
+5. Run a check and inspect the log:
+
+```bash
+sudo docker-watchdog status
+sudo docker-watchdog check
+sudo tail -n 100 /opt/docker-watchdog/var/watchdog.log
+```
+
+For npm, omit `sudo` and use the npm installation's project root. The CLI has no separate `notify-test` command; a successful monitored event or due daily report exercises the configured transport. You can also test the ntfy server independently with curl, without exposing your token in the command line:
+
+```bash
+read -rsp "ntfy token: " NTFY_TOKEN; echo
+curl --fail --silent --show-error \
+  -H "Authorization: Bearer ${NTFY_TOKEN}" \
+  -d "Docker Watchdog test message" \
+  "https://ntfy.example.net/docker-monitoring"
+unset NTFY_TOKEN
+```
+
+Replace the example server and topic with your own values. Be aware that passing a token in a curl header may be visible to privileged local process inspection on some systems; for a production test, prefer the application's configured transport.
+
+## Path handling
+
+Relative paths for state, log, lock and maintenance data are resolved against the project root, not the current working directory. Absolute paths are used as supplied. Keep runtime paths writable by the account that executes the watchdog.
+
+## Configuration validation
+
+The watchdog rejects invalid values before running a command. Among other checks:
+
+- `NTFY_ENABLED` must be `true` or `false`.
+- `NTFY_PRIORITY` must be from `1` to `5`.
+- `NTFY_TIMEOUT`, restart limits, cooldown and maintenance timeout must be positive integers.
+- `NTFY_SERVER` must be an HTTP(S) origin without a path.
+- `NTFY_TOPIC` may contain only letters, numbers, underscores and hyphens.
+- Token authentication and Basic Auth cannot be enabled together.
+- Basic Auth username and password must either both be set or both be empty.
+- `WATCHDOG_DAILY_REPORT_TIME` must use 24-hour `HH:MM` notation.
+
+## Related documentation
+
+- [Features and operating guide](FEATURES.md)
+- [Installation and removal](../README.md#installation)
