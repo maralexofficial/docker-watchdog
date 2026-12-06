@@ -213,6 +213,9 @@ bash "$ROOT/tests/watchtower.sh"
 
 bash "$ROOT/tests/reports.sh"
 bash "$ROOT/tests/logging.sh"
+bash "$ROOT/tests/smtp.sh"
+bash "$ROOT/tests/docker-lifecycle.sh"
+bash "$ROOT/tests/security-regression.sh"
 
 bash "$ROOT/tests/install.sh"
 
