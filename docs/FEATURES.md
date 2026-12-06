@@ -74,6 +74,16 @@ The daily report is sent only when ntfy is enabled. It is emitted by the first w
 
 The sent date is persisted in the state directory, preventing duplicate reports after a process restart. If delivery fails, the date is not marked as sent and a later check retries. The watchdog does not create its own scheduler: the system installer can configure systemd or cron, while npm installations must be run by an external scheduler or manually.
 
+### Test delivery
+
+After saving the project-root `.env`, run:
+
+```bash
+sudo docker-watchdog notify-test
+```
+
+For npm installations, omit `sudo`. The command sends a real test message using the configured server, topic, authentication, priority and tags. It prints success only after the HTTP request succeeds and returns a non-zero status on failure. It requires `NTFY_ENABLED=true` and does not need a Docker check. The alias `docker-watchdog ntfy-test` is also available.
+
 ### Troubleshooting notifications
 
 - Confirm `NTFY_ENABLED=true`.
@@ -153,6 +163,8 @@ The CLI command is `docker-watchdog` for both installation methods.
 | `docker-watchdog status` | Show the project root and whether the root `.env` file exists. |
 | `docker-watchdog version` | Print the installed version. |
 | `docker-watchdog check` | Run one monitoring and recovery check. |
+| `docker-watchdog notify-test` | Send a test notification using the configured ntfy server, topic, authentication, priority and tags. |
+| `docker-watchdog ntfy-test` | Alias for `notify-test`. |
 
 System installation commands generally require root because the system scheduler runs the watchdog as root and needs Docker daemon access:
 
@@ -168,7 +180,7 @@ docker-watchdog status
 docker-watchdog check
 ```
 
-The CLI does not currently provide a dedicated notification-test, scheduler-management or configuration-editing subcommand.
+`notify-test` (also available as `ntfy-test`) sends a real test message through the configured ntfy transport. It requires `NTFY_ENABLED=true`; it does not require Docker monitoring to run. The CLI does not provide scheduler-management or configuration-editing subcommands.
 
 ## Scheduling
 
