@@ -68,13 +68,13 @@ watchdog_validate_config() {
     local smtp_recipient smtp_trimmed
     local -a smtp_recipients=()
     [[ "$SMTP_HOST" =~ ^[A-Za-z0-9.-]+$ ]] || { printf 'ERROR: SMTP_HOST must be a hostname or IPv4 address without a scheme or port.\n' >&2; return 1; }
-    [[ "$SMTP_FROM" =~ ^[^[:space:]<>@,]+@[^[:space:]<>@,]+$ ]] || { printf 'ERROR: SMTP_FROM must be a valid email address.\n' >&2; return 1; }
+    [[ "$SMTP_FROM" =~ ^[^[:space:]@,]+@[^[:space:]@,]+$ ]] || { printf 'ERROR: SMTP_FROM must be a valid email address.\n' >&2; return 1; }
     [[ -n "$SMTP_TO" && "$SMTP_TO" != *$'\r'* && "$SMTP_TO" != *$'\n'* ]] || { printf 'ERROR: SMTP_TO must contain one or more email addresses without line breaks.\n' >&2; return 1; }
     IFS=',' read -r -a smtp_recipients <<< "$SMTP_TO"
     for smtp_recipient in "${smtp_recipients[@]}"; do
       smtp_trimmed="${smtp_recipient#"${smtp_recipient%%[![:space:]]*}"}"
       smtp_trimmed="${smtp_trimmed%"${smtp_trimmed##*[![:space:]]}"}"
-      [[ "$smtp_trimmed" =~ ^[^[:space:]<>@,]+@[^[:space:]<>@,]+$ ]] || { printf 'ERROR: SMTP_TO contains an invalid email address.\n' >&2; return 1; }
+      [[ "$smtp_trimmed" =~ ^[^[:space:]@,]+@[^[:space:]@,]+$ ]] || { printf 'ERROR: SMTP_TO contains an invalid email address.\n' >&2; return 1; }
     done
   fi
   [[ "$WATCHDOG_DAILY_REPORT_TIME" =~ ^([01][0-9]|2[0-3]):[0-5][0-9]$ ]] || { printf 'ERROR: WATCHDOG_DAILY_REPORT_TIME must use HH:MM (00:00..23:59).\n' >&2; return 1; }
