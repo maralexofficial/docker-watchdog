@@ -24,7 +24,7 @@ watchdog_message_template() {
       EVENT_LEVEL="INFO"; EVENT_TITLE="[Docker Watchdog] Daily Docker report"; EVENT_MESSAGE="$details" ;;
     notification_test)
       EVENT_LEVEL="INFO"; EVENT_TITLE="[Docker Watchdog] Test notification"
-      EVENT_MESSAGE="Docker Watchdog notification test on host \"$host\". Container: not applicable (manual test). $details" ;;
+      EVENT_MESSAGE="Docker Watchdog test notification on host \"$host\". Container: not applicable (manual test). $details" ;;
     *) watchdog_log_error "Unknown monitoring message template: $event"; return 2 ;;
   esac
 }
