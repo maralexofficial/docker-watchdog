@@ -30,6 +30,16 @@ trap 'uninstaller_signal_trap INT 130' INT
 trap 'uninstaller_signal_trap TERM 143' TERM
 
 if [[ "$(uname -s)" != "Linux" ]]; then fail "Docker Watchdog currently supports Linux only."; fi
+
+# Validate ownership and destructive targets before asking for confirmation.
+[[ ! -L "$INSTALL_DIR" && -d "$INSTALL_DIR" ]] || fail "Refusing to remove a missing, non-directory or symlinked installation path: $INSTALL_DIR"
+INSTALL_REAL="$(cd -- "$INSTALL_DIR" && pwd -P)"
+if [[ "${DOCKER_WATCHDOG_TEST_INSTALL:-false}" != "true" ]]; then
+  [[ "$INSTALL_REAL" == "/opt/docker-watchdog" ]] || fail "Refusing non-standard installation path: $INSTALL_REAL"
+  [[ "$BIN_DIR" == "/usr/local/bin" && "$SYSTEMD_DIR" == "/etc/systemd/system" && "$CRON_FILE" == "/etc/cron.d/docker-watchdog" ]] || fail "Refusing overridden system cleanup paths outside test mode."
+fi
+marker="$INSTALL_REAL/.docker-watchdog-install"
+[[ -f "$marker" && ! -L "$marker" && "$(<"$marker")" == "docker-watchdog:system:v1" ]] || fail "Installation ownership marker missing or invalid; no files were removed."
 if [[ "$(id -u)" -ne 0 && ( "$INSTALL_DIR" == "/opt/docker-watchdog" || "$BIN_DIR" == "/usr/local/bin" || "$SYSTEMD_DIR" == "/etc/systemd/system" || "$CRON_FILE" == "/etc/cron.d/docker-watchdog" ) ]]; then
   fail "Run the uninstaller as root: sudo docker-watchdog-uninstall"
 fi

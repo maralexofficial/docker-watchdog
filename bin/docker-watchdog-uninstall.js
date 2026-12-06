@@ -27,6 +27,21 @@ const home = path.resolve(os.homedir());
 if (projectRoot === path.parse(projectRoot).root || projectRoot === home) {
   fail('refusing to remove an unsafe project-root path: ' + projectRoot);
 }
+try {
+  const stat = fs.lstatSync(projectRoot);
+  if (!stat.isDirectory() || stat.isSymbolicLink() || fs.realpathSync(projectRoot) !== projectRoot) {
+    fail('refusing to remove a symlinked or non-canonical project root: ' + projectRoot);
+  }
+  const marker = path.join(projectRoot, '.docker-watchdog-npm');
+  const markerStat = fs.lstatSync(marker);
+  if (!markerStat.isFile() || markerStat.isSymbolicLink()
+    || fs.readFileSync(marker, 'utf8').trim() !== 'docker-watchdog:npm:v1') {
+    fail('refusing to remove project data without a valid npm ownership marker.');
+  }
+} catch (error) {
+  if (error.code === 'ENOENT') fail('refusing to remove project data: installation marker or project root is missing.');
+  throw error;
+}
 
 const rl = readline.createInterface({ input: process.stdin, output: process.stdout });
 let finished = false;

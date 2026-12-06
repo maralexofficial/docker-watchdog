@@ -71,6 +71,7 @@ if [[ "$PACKAGE_VAR_EXISTED" == false && -e "$ROOT/var" ]]; then printf 'FAIL: n
 printf 'PASS: npm launcher accepts valid untouched defaults and preserves isolated data paths\n'
 UNINSTALL_HOME="$TEMP_DIR/npm-uninstall-data"
 mkdir -p "$UNINSTALL_HOME/var"
+printf 'docker-watchdog:npm:v1\n' > "$UNINSTALL_HOME/.docker-watchdog-npm"
 printf 'NTFY_TOKEN=keep-until-confirmed\n' > "$UNINSTALL_HOME/.env"
 cat > "$TEMP_DIR/mock-npm" <<'NPM'
 #!/usr/bin/env bash

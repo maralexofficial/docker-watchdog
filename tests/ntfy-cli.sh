@@ -69,11 +69,17 @@ printf 'PASS: ntfy bearer token transport\n'
   source "$ROOT/src/integrations/smtp/transport.sh"
   SMTP_HOST="smtp.example.test" SMTP_PORT=587 SMTP_SECURITY=starttls SMTP_TIMEOUT=5 SMTP_FROM="watchdog@example.test"
   SMTP_TO="ops@example.test, admin@example.test" SMTP_USERNAME=ci-user SMTP_PASSWORD=ci-password
-  CURL_ARGS=(); MAIL_CONTENT=
+  CURL_ARGS=(); MAIL_CONTENT=; AUTH_CONFIG=; MAIL_FILE=; MAIL_MODE=
   curl() {
     CURL_ARGS=("$@"); local i
     for ((i=0; i<${#CURL_ARGS[@]}; i++)); do
-      if [[ "${CURL_ARGS[$i]}" == --upload-file ]]; then MAIL_CONTENT="$(<"${CURL_ARGS[$((i+1))]}")"; fi
+      if [[ "${CURL_ARGS[$i]}" == --upload-file ]]; then
+        MAIL_FILE="${CURL_ARGS[$((i+1))]}"
+        MAIL_CONTENT="$(<"$MAIL_FILE")"
+        MAIL_MODE="$(stat -c '%a' "$MAIL_FILE")"
+      elif [[ "${CURL_ARGS[$i]}" == --config ]]; then
+        AUTH_CONFIG="$(<"${CURL_ARGS[$((i+1))]}")"
+      fi
     done
     return 0
   }
@@ -81,5 +87,7 @@ printf 'PASS: ntfy bearer token transport\n'
   [[ "${CURL_ARGS[*]}" == *"--url smtp://smtp.example.test:587"* && "${CURL_ARGS[*]}" == *"--ssl-reqd"* ]] || { printf 'FAIL: SMTP STARTTLS endpoint/options\n' >&2; exit 1; }
   [[ "${CURL_ARGS[*]}" == *"--mail-rcpt ops@example.test"* && "${CURL_ARGS[*]}" == *"--mail-rcpt admin@example.test"* ]] || { printf 'FAIL: SMTP recipient list\n' >&2; exit 1; }
   [[ "$MAIL_CONTENT" == *"Subject: SMTP test"* && "$MAIL_CONTENT" == *"message body"* ]] || { printf 'FAIL: SMTP message content\n' >&2; exit 1; }
+  [[ "$AUTH_CONFIG" == *'user = "ci-user:ci-password"'* ]] || { printf 'FAIL: SMTP credentials were not passed through curl config\n' >&2; exit 1; }
+  [[ "${CURL_ARGS[*]}" != *"ci-password"* && "$MAIL_MODE" == "600" && ! -e "$MAIL_FILE" ]] || { printf 'FAIL: SMTP secret leaked to argv or temporary mail file was not secured and removed\n' >&2; exit 1; }
 )
 printf 'PASS: SMTP STARTTLS, authentication and multiple recipients\n'

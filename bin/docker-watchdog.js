@@ -117,8 +117,27 @@ function ensureProjectLink(name, type) {
   }
 }
 try {
+  let projectRootExisted = false;
+  try {
+    const rootStat = fs.lstatSync(projectRoot);
+    projectRootExisted = true;
+    if (!rootStat.isDirectory() || rootStat.isSymbolicLink()) {
+      throw new Error('Project root must be a real directory, not a symlink: ' + projectRoot);
+    }
+    const markerPath = path.join(projectRoot, '.docker-watchdog-npm');
+    if (!fs.existsSync(markerPath)) {
+      const allowedEntries = new Set(['.env', '.env.example', 'VERSION', 'bootstrap', 'src',
+        'docker-watchdog', 'var', 'log']);
+      const unexpected = fs.readdirSync(projectRoot).filter(name =>
+        !allowedEntries.has(name) && !name.startsWith('.env.backup-'));
+      if (unexpected.length) throw new Error('Refusing to adopt a project root containing unmanaged entries: ' + unexpected.join(', '));
+    }
+  } catch (error) {
+    if (error.code !== 'ENOENT') throw error;
+  }
   fs.mkdirSync(projectRoot, { recursive: true, mode: 0o700 });
-  fs.chmodSync(projectRoot, 0o700);
+  if (!projectRootExisted) fs.chmodSync(projectRoot, 0o700);
+  if (fs.realpathSync(projectRoot) !== projectRoot) throw new Error('Project root resolves through a symlink or non-canonical path: ' + projectRoot);
   for (const [name, type] of [['bootstrap', 'dir'], ['src', 'dir'], ['.env.example', 'file'], ['VERSION', 'file']]) {
     ensureProjectLink(name, type);
   }
@@ -137,6 +156,18 @@ try {
     if (fs.existsSync(configPath)) process.stderr.write('Created default project configuration: ' + configPath + '\n');
   }
   migrateProjectConfig();
+  const markerPath = path.join(projectRoot, '.docker-watchdog-npm');
+  if (fs.existsSync(markerPath)) {
+    const markerStat = fs.lstatSync(markerPath);
+    if (!markerStat.isFile() || markerStat.isSymbolicLink()
+      || fs.readFileSync(markerPath, 'utf8').trim() !== 'docker-watchdog:npm:v1') {
+      throw new Error('Invalid npm installation ownership marker: ' + markerPath);
+    }
+  } else {
+    const markerFd = fs.openSync(markerPath, 'wx', 0o600);
+    try { fs.writeFileSync(markerFd, 'docker-watchdog:npm:v1\n'); fs.fsyncSync(markerFd); }
+    finally { fs.closeSync(markerFd); }
+  }
 } catch (error) {
   fatal('cannot prepare project root "' + projectRoot + '"', error);
 }

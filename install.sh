@@ -78,6 +78,14 @@ if [[ "$SOURCE_REAL" != "$INSTALL_REAL" ]]; then
 fi
 
 chmod 0755 "$INSTALL_DIR/docker-watchdog" "$INSTALL_DIR/install.sh" "$INSTALL_DIR/uninstall.sh"
+marker="$INSTALL_DIR/.docker-watchdog-install"
+if [[ -e "$marker" || -L "$marker" ]]; then
+  [[ -f "$marker" && ! -L "$marker" && "$(<"$marker")" == "docker-watchdog:system:v1" ]] || fail "Installation ownership marker is invalid: $marker"
+else
+  printf 'docker-watchdog:system:v1\n' > "$marker"
+  chmod 0600 "$marker"
+fi
+
 if [[ ! -e "$INSTALL_DIR/.env" ]]; then
   install -m 0600 "$INSTALL_DIR/.env.example" "$INSTALL_DIR/.env"
   success "Created configuration: $INSTALL_DIR/.env"
