@@ -1,16 +1,61 @@
 #!/usr/bin/env bash
+
 watchdog_load_config() {
   local config_file="$WATCHDOG_ROOT/.env"
-  if [[ ! -f "$config_file" ]]; then
+  local line key value quote rest line_number=0
+  if [[ ! -e "$config_file" ]]; then
     watchdog_error "Configuration file not found: $config_file."
     printf 'Create it using: cp "%s/.env.example" "%s"\n' "$WATCHDOG_ROOT" "$config_file" >&2
     return 1
   fi
-  [[ -r "$config_file" ]] || { watchdog_error "Configuration file is not readable: $config_file"; return 1; }
-  set -a
-  # shellcheck disable=SC1090
-  source "$config_file"
-  set +a
+  if [[ -L "$config_file" || ! -f "$config_file" || ! -r "$config_file" ]]; then
+    watchdog_error "Configuration must be a readable regular file and must not be a symlink: $config_file"
+    return 1
+  fi
+
+  # Parse a deliberately small dotenv subset. Never source configuration as Bash:
+  # values are data, not executable shell code. Variable expansion is unsupported.
+  while IFS= read -r line || [[ -n "$line" ]]; do
+    ((line_number += 1))
+    line="${line%$'\r'}"
+    line="${line#"\${line%%[![:space:]]*}"}"
+    [[ -z "$line" || "$line" == \#* ]] && continue
+    line="${line#export }"
+    if [[ ! "$line" =~ ^([A-Za-z_][A-Za-z0-9_]*)[[:space:]]*=(.*)$ ]]; then
+      watchdog_error "Invalid .env syntax at line $line_number."
+      return 1
+    fi
+    key="${BASH_REMATCH[1]}"
+    value="${BASH_REMATCH[2]}"
+    case "$key" in
+      DOCKER_WATCHDOG_CONFIG_VERSION|WATCHDOG_LABEL|WATCHDOG_RESTART_LABEL|WATCHDOG_STATE_DIR|WATCHDOG_LOCK_FILE|WATCHDOG_TIMEZONE|WATCHDOG_RESTART_MAX_ATTEMPTS|WATCHDOG_RESTART_COOLDOWN|WATCHDOG_LOG_ENABLED|WATCHDOG_LOG_FILE|WATCHDOG_LOG_LEVEL|MONITORING_LOG_ENABLED|MONITORING_LOG_FILE|WATCHDOG_MAINTENANCE_DIR|WATCHDOG_MAINTENANCE_TIMEOUT|NTFY_ENABLED|NTFY_SERVER|NTFY_TOPIC|NTFY_TOKEN|NTFY_USERNAME|NTFY_PASSWORD|NTFY_PRIORITY|NTFY_TAGS|NTFY_TIMEOUT|SMTP_ENABLED|SMTP_HOST|SMTP_PORT|SMTP_SECURITY|SMTP_USERNAME|SMTP_PASSWORD|SMTP_FROM|SMTP_TO|SMTP_TIMEOUT|WATCHDOG_DAILY_REPORT_TIME) ;;
+      *) watchdog_error "Unknown configuration key '$key' at line $line_number."; return 1 ;;
+    esac
+    value="${value#"\${value%%[![:space:]]*}"}"
+    if [[ "$value" == \"* || "$value" == \'* ]]; then
+      quote="${value:0:1}"
+      rest="${value:1}"
+      if [[ "$rest" != *"$quote" ]]; then
+        watchdog_error "Unterminated quoted value for '$key' at line $line_number."
+        return 1
+      fi
+      value="${rest%%"$quote"*}"
+      rest="${rest#*"$quote"}"
+      [[ -z "${rest//[[:space:]]/}" || "$rest" == \#* || "$rest" == [[:space:]]\#* ]] || {
+        watchdog_error "Unexpected characters after quoted value for '$key' at line $line_number."
+        return 1
+      }
+      if [[ "$quote" == '"' ]]; then
+        value="${value//\\\\/\\}"
+        value="${value//\\\"/"}"
+      fi
+    else
+      if [[ "$value" =~ [[:space:]]# ]]; then value="${value%%[[:space:]]#*}"; fi
+      value="${value%"\${value##*[![:space:]]}"}"
+    fi
+    printf -v "$key" '%s' "$value"
+    export "$key"
+  done < "$config_file"
 }
 watchdog_validate_config() {
   : "${WATCHDOG_DATA_DIR:=$WATCHDOG_ROOT}"
