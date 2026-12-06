@@ -10,12 +10,12 @@ A release is created only by pushing a version tag. The release workflow does no
    - Provider: GitHub Actions
    - Owner: maralexofficial
    - Repository: docker-watchdog
-   - Workflow file: .github/workflows/release.yml
+   - Workflow filename: release.yml (npm expects the filename only, not the directory path)
    - Environment: npm-production
 4. Configure the GitHub environment npm-production with required protection/reviewer rules before enabling production publishing.
 5. Protect version tags (v*) with a repository ruleset: restrict creation to authorized maintainers and prohibit tag updates/deletion.
 
-No long-lived npm token is stored in GitHub Secrets. The release job requests a short-lived OIDC identity and publishes with npm provenance. The npm trusted-publisher configuration must match the workflow path and environment exactly.
+No long-lived npm token is stored in GitHub Secrets. The release job requests a short-lived OIDC identity and publishes with npm provenance. The npm trusted-publisher configuration must match the workflow filename and environment exactly. A newly configured publisher must complete its first successful publish within two days or the configuration expires.
 
 ## Release trigger and validation
 
@@ -30,7 +30,7 @@ The only release trigger is a pushed tag matching v*. Before publishing, the wor
 - Generates SHA256SUMS for both artifacts.
 - Publishes the npm archive with provenance, then creates the GitHub Release and attaches both archives and the checksum manifest.
 
-The workflow uses full commit SHAs for GitHub Actions dependencies. It does not update project version files, create tags, or publish anything on a normal push to main.
+The workflow uses full commit SHAs for GitHub Actions dependencies and disables setup-node package-manager caching in the publishing job. It does not update project version files, create tags, or publish anything on a normal push to main.
 
 ## Verify release artifacts
 
