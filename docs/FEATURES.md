@@ -64,16 +64,22 @@ A down alert is transition-based; repeated checks while the container remains do
 
 ### Daily report
 
-The daily report is emitted when at least one event output is enabled: the monitoring event log, ntfy or SMTP. It is emitted by the first watchdog check at or after the configured local time, using `WATCHDOG_TIMEZONE`. The report includes:
+The daily report is a historical operational summary, not a notification that a check ran. It is emitted by the first successful watchdog check at or after `WATCHDOG_DAILY_REPORT_TIME`, using `WATCHDOG_TIMEZONE`, once per local date. Event history is collected during every monitoring cycle even when the daily report is not yet due.
 
-- Hostname and report date
-- Number of monitored containers
-- Running, down, unknown/starting and Watchtower-maintenance counts
-- Restart attempts during that check
-- Containers that reached the recovery-attempt limit
+The report contains:
 
-The sent date is persisted in the state directory, preventing duplicate reports after a process restart. If delivery fails, the date is not marked as sent and a later check retries. The watchdog does not create its own scheduler: the system installer can configure systemd or cron, while npm installations must be run by an external scheduler or manually.
+- Host, report date, monitored container names and the current status snapshot (running, down, unknown/starting and Watchtower maintenance)
+- Daily totals for container down transitions, recoveries, automatic restart attempts, failed restart attempts and recovery limits reached
+- Per-container event breakdown for outages, recoveries, restart attempts, failed restarts, recovery limits and Watchtower maintenance sessions
+- Recorded downtime for outages recovered during the report day
+- Ongoing downtime at report time, including the portion of an outage that overlaps the report day when it began before midnight
+- Recorded and ongoing Watchtower maintenance duration
 
+Event history is persisted as daily TSV journals below `WATCHDOG_STATE_DIR/reports/`; active outage and maintenance start timestamps are stored alongside the watchdog state. Journal files older than 90 days are cleaned up after a report is successfully delivered. The state directory is private and should not be manually edited.
+
+Durations are based on the time the watchdog observes state transitions, not Docker's internal event stream. Because monitoring runs on a schedule, the recorded start/end times are accurate to the interval between checks (plus any recovery operation time). A container that was already down before historical tracking was introduced may have no recorded start timestamp; its first recovery is counted, but its complete outage duration cannot be reconstructed retroactively.
+
+The report is sent through every enabled event output: monitoring log, ntfy and/or SMTP. If delivery fails, the date is not marked as sent and a later check retries. The watchdog does not create its own scheduler: the system installer can configure systemd or cron, while npm installations must be run by an external scheduler or manually.
 ### SMTP email
 
 SMTP supports STARTTLS (`SMTP_SECURITY=starttls`, normally port 587), implicit TLS (`SMTP_SECURITY=ssl`, normally port 465) or no transport encryption (`SMTP_SECURITY=none`, only on trusted networks). Configure `SMTP_HOST`, `SMTP_FROM`, `SMTP_TO`, and optionally `SMTP_USERNAME`/`SMTP_PASSWORD`. Multiple recipients can be comma-separated. See [SMTP configuration](CONFIGURATION.md#smtp-email-notifications).
