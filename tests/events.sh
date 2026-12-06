@@ -14,6 +14,7 @@ watchdog_ntfy_notify() { ((NTFY_CALLS += 1)); NTFY_TITLE="$1"; NTFY_MESSAGE="$2"
 watchdog_smtp_notify() { ((SMTP_CALLS += 1)); SMTP_SUBJECT="$1"; SMTP_MESSAGE="$2"; return 0; }
 watchdog_emit_event container_down "portainer"
 [[ "$NTFY_CALLS" -eq 1 && "$SMTP_CALLS" -eq 1 ]] || { printf 'FAIL: event was not sent to every enabled integration\n' >&2; exit 1; }
+[[ "$NTFY_TITLE" == "$SMTP_SUBJECT" ]] || { printf 'FAIL: ntfy and SMTP received different titles\\n' >&2; exit 1; }
 [[ "$NTFY_MESSAGE" == "$SMTP_MESSAGE" ]] || { printf 'FAIL: ntfy and SMTP received different message bodies\n' >&2; exit 1; }
 [[ "$NTFY_MESSAGE" == *'portainer'* ]] || { printf 'FAIL: rendered event omitted Docker container name\n' >&2; exit 1; }
 grep -Fq "$NTFY_MESSAGE" "$MONITORING_LOG_FILE" || { printf 'FAIL: monitoring log did not contain the exact integration message\n' >&2; exit 1; }
