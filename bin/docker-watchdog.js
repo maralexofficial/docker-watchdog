@@ -42,6 +42,9 @@ function migrateProjectConfig() {
   if (!templateSchemaMatch) throw new Error('The packaged .env.example has no valid configuration schema version.');
   const targetSchemaVersion = Number(templateSchemaMatch[1]);
   const currentSchemaMatch = current.match(/^\s*(?:export\s+)?DOCKER_WATCHDOG_CONFIG_VERSION\s*=\s*['"]?([0-9]+)['"]?\s*$/m);
+  if (currentKeys.has(schemaKey) && !currentSchemaMatch) {
+    throw new Error('The existing DOCKER_WATCHDOG_CONFIG_VERSION value is invalid.');
+  }
   const currentSchemaVersion = currentSchemaMatch ? Number(currentSchemaMatch[1]) : 0;
   if (currentSchemaMatch && currentSchemaVersion > targetSchemaVersion) {
     throw new Error('The existing .env configuration schema is newer than this Docker Watchdog package.');
