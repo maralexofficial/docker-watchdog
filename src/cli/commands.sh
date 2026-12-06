@@ -34,6 +34,7 @@ Usage: docker-watchdog <command>
 Commands:
   check        Run container monitoring
   notify-test  Send a test notification using the configured ntfy settings
+  ntfy-test    Alias for notify-test
   status       Show runtime and configuration status
   version      Show version
   help         Show this help
