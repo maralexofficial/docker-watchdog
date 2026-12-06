@@ -5,7 +5,7 @@ watchdog_error() {
   if declare -F watchdog_log_error >/dev/null 2>&1; then
     watchdog_log_error "$@" || true
   else
-    printf '[ERROR] %s\\n' "$*" >&2
+    printf '[ERROR] %s\n' "$*" >&2
   fi
 }
 
