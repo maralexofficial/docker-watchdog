@@ -20,6 +20,68 @@ function fatal(message, error) {
   process.stderr.write('docker-watchdog: ' + message + (error ? ': ' + error.message : '') + '\n');
   process.exit(1);
 }
+function configKeys(content) {
+  const keys = new Set();
+  for (const line of content.split(/\r?\n/)) {
+    const match = line.match(/^\s*(?:export\s+)?([A-Za-z_][A-Za-z0-9_]*)\s*=/);
+    if (match) keys.add(match[1]);
+  }
+  return keys;
+}
+function migrateProjectConfig() {
+  if (!fs.existsSync(configPath)) return;
+  const stat = fs.lstatSync(configPath);
+  if (!stat.isFile() || stat.isSymbolicLink()) {
+    throw new Error('Refusing to migrate a configuration file that is not a regular file: ' + configPath);
+  }
+  const current = fs.readFileSync(configPath, 'utf8');
+  const template = fs.readFileSync(templatePath, 'utf8');
+  const currentKeys = configKeys(current);
+  const additions = [];
+  for (const line of template.split(/\r?\n/)) {
+    const match = line.match(/^\s*((?:export\s+)?[A-Za-z_][A-Za-z0-9_]*\s*=.*)$/);
+    if (!match) continue;
+    const keyMatch = match[1].match(/^(?:export\s+)?([A-Za-z_][A-Za-z0-9_]*)\s*=/);
+    if (keyMatch && !currentKeys.has(keyMatch[1])) {
+      additions.push(match[1]);
+      currentKeys.add(keyMatch[1]);
+    }
+  }
+  if (additions.length === 0) return;
+  const timestamp = new Date().toISOString().replace(/[:.]/g, '-');
+  const backupPath = configPath + '.backup-' + timestamp + '-' + process.pid;
+  fs.copyFileSync(configPath, backupPath, fs.constants.COPYFILE_EXCL);
+  fs.chmodSync(backupPath, 0o600);
+  const heading = [
+    '',
+    '# -----------------------------------------------------------------------------',
+    '# Docker Watchdog configuration migration',
+    '# Missing settings added automatically; existing values were preserved.',
+    '# Review these defaults when upgrading Docker Watchdog.',
+    '# -----------------------------------------------------------------------------'
+  ].join('\n');
+  const updated = current.replace(/\s*$/, '') + heading + '\n' + additions.join('\n') + '\n';
+  const stagedPath = configPath + '.tmp-' + process.pid;
+  let descriptor;
+  try {
+    descriptor = fs.openSync(stagedPath, 'wx', 0o600);
+    fs.writeFileSync(descriptor, updated, 'utf8');
+    fs.fsyncSync(descriptor);
+    fs.fchmodSync(descriptor, 0o600);
+    fs.closeSync(descriptor);
+    descriptor = undefined;
+    fs.renameSync(stagedPath, configPath);
+    fs.chmodSync(configPath, 0o600);
+  } catch (error) {
+    if (descriptor !== undefined) fs.closeSync(descriptor);
+    try { fs.unlinkSync(stagedPath); } catch (cleanupError) {
+      if (cleanupError.code !== 'ENOENT') throw cleanupError;
+    }
+    throw error;
+  }
+  process.stderr.write('Updated Docker Watchdog configuration with ' + additions.length
+    + ' missing setting(s). Backup: ' + backupPath + '\n');
+}
 function ensureProjectLink(name, type) {
   const source = path.join(packageRoot, name);
   const target = path.join(projectRoot, name);
@@ -54,6 +116,7 @@ try {
     }
     if (fs.existsSync(configPath)) process.stderr.write('Created default project configuration: ' + configPath + '\n');
   }
+  migrateProjectConfig();
 } catch (error) {
   fatal('cannot prepare project root "' + projectRoot + '"', error);
 }
