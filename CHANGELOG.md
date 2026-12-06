@@ -2,6 +2,16 @@
 
 All notable changes to Docker Watchdog are documented here.
 
+## [0.9.1] - 2026-12-06
+
+### Fixed
+- Route warning and error log messages to stderr while keeping informational output on stdout.
+- Avoid duplicate error output when a command has already emitted a specific diagnostic.
+- Report unexpected command failures without exposing raw shell commands or potentially sensitive arguments.
+- Handle startup component-loading failures and Ctrl+C/SIGTERM with clear console messages and conventional exit codes.
+- Ensure notification CLI errors use the central error handler.
+- Fix ShellCheck SC2034 warnings by asserting captured ntfy and SMTP transport arguments in tests.
+
 ## [0.9.0] - 2026-12-06
 
 ### Added
