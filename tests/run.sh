@@ -207,7 +207,8 @@ pass "unexpected command failures are reported without exposing command text"
 
 printf '\nAll CI smoke tests passed.\n'
 
-bash "$ROOT/tests/recovery.sh"\nbash "$ROOT/tests/monitoring.sh"
+bash "$ROOT/tests/recovery.sh"
+bash "$ROOT/tests/monitoring.sh"
 
 bash "$ROOT/tests/reports.sh"
 

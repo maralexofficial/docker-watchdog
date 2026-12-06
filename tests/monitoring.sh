@@ -73,7 +73,7 @@ printf 'PASS: recovery attempt limit and exhaustion event\n'
 # Daily report orchestration sends once when due and marks the report only after delivery.
 REPORT_SENT=false
 watchdog_report_is_due() { [[ "$REPORT_SENT" == false ]]; }
-watchdog_report_build_message() { printf 'daily report for %s'; }
+watchdog_report_build_message() { printf 'daily report for %s' "$1"; }
 watchdog_report_mark_sent() { REPORT_SENT=true; return 0; }
 watchdog_report_cleanup() { return 0; }
 watchdog_send_daily_report_if_due || { printf 'FAIL: due daily report failed\n' >&2; exit 1; }
