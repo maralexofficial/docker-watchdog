@@ -71,8 +71,6 @@ Optional environment variables for maintainers and advanced installations:
 
 ## Alternative installation: npm
 
-## npm installation
-
 The npm package uses a small Node.js launcher to invoke the existing Bash implementation. It does not reimplement Docker operations in Node.js.
 
 Requirements:
