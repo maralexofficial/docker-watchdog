@@ -77,25 +77,20 @@ pass "Invalid configuration rejection"
   NTFY_TOPIC="ci-topic"
   NTFY_TIMEOUT=5
   NTFY_TOKEN="ci-test-token"
-  CURL_CALLED=false
-  CURL_ARGS=()
-  NTFY_AUTH_CONFIG=""
+  NTFY_CONFIG_CAPTURE="$TEMP_DIR/ntfy-config"
+  NTFY_ARGS_CAPTURE="$TEMP_DIR/ntfy-args"
   curl() {
-    CURL_CALLED=true
-    CURL_ARGS=("$@")
-    local i
-    for ((i=0; i<${#CURL_ARGS[@]}; i++)); do
-      if [[ "${CURL_ARGS[$i]}" == --config ]]; then
-        NTFY_AUTH_CONFIG="$(<"${CURL_ARGS[$((i+1))]}")"
-      fi
-    done
+    printf '%s\\n' "$@" > "$NTFY_ARGS_CAPTURE"
+    cat > "$NTFY_CONFIG_CAPTURE"
     return 0
   }
   watchdog_ntfy_publish "CI title" "CI message" "3" "white_check_mark"
-  [[ "$CURL_CALLED" == true ]] || fail "ntfy transport did not invoke curl"
+  NTFY_AUTH_CONFIG="$(<"$NTFY_CONFIG_CAPTURE")"
+  NTFY_ARGS_TEXT="$(<"$NTFY_ARGS_CAPTURE")"
   [[ "$NTFY_AUTH_CONFIG" == *"Authorization: Bearer ci-test-token"* ]] || fail "ntfy bearer token config"
-  [[ "${CURL_ARGS[*]}" != *"ci-test-token"* ]] || fail "ntfy bearer token leaked into process arguments"
-  [[ "${CURL_ARGS[*]}" == *"https://ntfy.example.test/ci-topic"* ]] || fail "ntfy endpoint construction"
+  [[ "$NTFY_ARGS_TEXT" != *"ci-test-token"* ]] || fail "ntfy bearer token leaked into process arguments"
+  [[ "$NTFY_ARGS_TEXT" == *"--config"* && "$NTFY_ARGS_TEXT" == *"-"* ]] || fail "ntfy curl stdin config option"
+  [[ "$NTFY_ARGS_TEXT" == *"https://ntfy.example.test/ci-topic"* ]] || fail "ntfy endpoint construction"
 )
 pass "ntfy HTTP transport with mocked curl"
 (
