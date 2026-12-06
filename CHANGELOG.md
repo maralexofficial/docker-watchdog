@@ -39,15 +39,17 @@
 
 All notable changes to Docker Watchdog are documented here.
 
-## [Unreleased]
+## [0.8.0] - 2026-12-06
 
 ### Added
-- CLI command `docker-watchdog notify-test` (alias: `docker-watchdog ntfy-test`) to send a real test notification through the configured ntfy transport.
-- ntfy CLI tests covering disabled notifications, success/failure handling, CLI routing and Basic Auth.
-- README reorganized to follow the project's standard section and table-of-contents template.
+- CLI command `docker-watchdog notify-test` and alias `docker-watchdog ntfy-test` to send a real test notification through the configured ntfy server, topic, authentication, priority and tags.
+- Automated tests for notification command routing, disabled-notification handling, transport failures and Basic Auth.
 
-### Documentation
-- Updated the configuration and feature guides with the ntfy test command.
+### Changed
+- README now follows the standard project structure and table of contents.
+- Configuration and feature guides document the notification test command and its usage.
+- `VERSION` and npm package metadata are synchronized at `0.8.0`.
+
 
 ## [0.6.0] - 2026-12-06
 
