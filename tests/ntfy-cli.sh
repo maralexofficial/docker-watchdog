@@ -163,11 +163,11 @@ printf 'PASS: SMTP implicit TLS transport\n'
   watchdog_validate_config
   SMTP_SECURITY=invalid
   if watchdog_validate_config >/dev/null 2>&1; then
-    printf 'FAIL: invalid SMTP security mode was accepted\\n' >&2
+    printf 'FAIL: invalid SMTP security mode was accepted\n' >&2
     exit 1
   fi
 )
-printf 'PASS: SMTP configuration validation and multiple recipients\\n'
+printf 'PASS: SMTP configuration validation and multiple recipients\n'
 
 (
   source "$ROOT/src/integrations/smtp/transport.sh"
@@ -181,8 +181,8 @@ printf 'PASS: SMTP configuration validation and multiple recipients\\n'
   SMTP_PASSWORD=
   curl() { return 55; }
   if watchdog_smtp_publish "Failure test" "message"; then
-    printf 'FAIL: SMTP transport failure was not propagated\\n' >&2
+    printf 'FAIL: SMTP transport failure was not propagated\n' >&2
     exit 1
   fi
 )
-printf 'PASS: SMTP transport failure propagation\\n'
+printf 'PASS: SMTP transport failure propagation\n'
