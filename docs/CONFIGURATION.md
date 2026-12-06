@@ -57,7 +57,7 @@ The migration runs automatically before the Bash runtime starts. You do not need
 | `WATCHDOG_LABEL` | `watchdog.enable` | Docker label used to select containers for monitoring. Only containers with this label set to the literal value `true` are monitored. |
 | `WATCHDOG_RESTART_LABEL` | `watchdog.restart` | Per-container opt-in label for automatic recovery. A value of `true` allows restart attempts; missing or any other value disables automatic restarts. |
 | `WATCHDOG_DOCKER_BIN` | `docker` | Docker-compatible CLI executable. Change this only when deliberately using a compatible wrapper or test executable. |
-| `WATCHDOG_STATE_DIR` | `./var/states` | Directory for persistent container states, recovery counters and daily-report date. Relative paths are resolved from the project root. |
+| `WATCHDOG_STATE_DIR` | `./var/states` | Directory for persistent container states, recovery counters, active outage/maintenance timestamps and daily event journals. Daily journals are retained for 90 days. Relative paths are resolved from the project root. |
 | `WATCHDOG_LOG_ENABLED` | `true` | Enables the technical application logger. Set to `false` to disable its console and file output. |
 | `WATCHDOG_LOG_FILE` | `./log/watchdog.log` | Technical application log. The default resolves to the project root's `log/` directory for every installation type. |
 | `WATCHDOG_LOG_LEVEL` | `INFO` | Minimum technical log level: `DEBUG`, `INFO`, `WARN` or `ERROR`. |
@@ -118,7 +118,7 @@ The watchdog and monitored containers must access the same shared writable volum
 | `NTFY_PRIORITY` | `4` | Default priority for event notifications. Valid values are 1 (minimum) through 5 (maximum). |
 | `NTFY_TAGS` | `warning` | Default comma-separated ntfy tags or emoji short names for event notifications. |
 | `NTFY_TIMEOUT` | `10` | Maximum HTTP request duration in seconds. Must be a positive integer. |
-| `WATCHDOG_DAILY_REPORT_TIME` | `20:00` | Local time, in 24-hour `HH:MM` format, after which the daily report becomes due. |
+| `WATCHDOG_DAILY_REPORT_TIME` | `20:00` | Local time, in 24-hour `HH:MM` format, after which the historical daily report becomes due. The report aggregates persisted events and durations from the report day. |
 
 Configure exactly one authentication method: either `NTFY_TOKEN`, or both `NTFY_USERNAME` and `NTFY_PASSWORD`. Do not combine token and Basic Auth. The server URL must be an origin such as `https://ntfy.example.net`; reverse-proxy subpaths are not supported by this setting.
 
