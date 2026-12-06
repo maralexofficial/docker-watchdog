@@ -18,10 +18,10 @@ watchdog_validate_config() {
   : "${WATCHDOG_RESTART_LABEL:=watchdog.restart}"
   : "${WATCHDOG_STATE_DIR:=$WATCHDOG_DATA_DIR/var/states}"
   : "${WATCHDOG_LOG_ENABLED:=true}"
-  : "${WATCHDOG_LOG_FILE:=$WATCHDOG_DATA_DIR/var/watchdog.log}"
+  : "${WATCHDOG_LOG_FILE:=/var/log/docker-watchdog/watchdog.log}"
   : "${WATCHDOG_LOG_LEVEL:=INFO}"
   : "${MONITORING_LOG_ENABLED:=true}"
-  : "${MONITORING_LOG_FILE:=$WATCHDOG_DATA_DIR/var/monitoring.log}"
+  : "${MONITORING_LOG_FILE:=/var/log/docker-watchdog/monitoring.log}"
   : "${WATCHDOG_TIMEZONE:=Europe/Berlin}"
   : "${WATCHDOG_MAINTENANCE_DIR:=$WATCHDOG_DATA_DIR/var/maintenance}"
   : "${WATCHDOG_MAINTENANCE_TIMEOUT:=900}"
@@ -47,8 +47,16 @@ watchdog_validate_config() {
   : "${SMTP_TIMEOUT:=15}"
   : "${WATCHDOG_DAILY_REPORT_TIME:=20:00}"
   case "$WATCHDOG_STATE_DIR" in /*) ;; *) WATCHDOG_STATE_DIR="$WATCHDOG_DATA_DIR/$WATCHDOG_STATE_DIR" ;; esac
-  case "$WATCHDOG_LOG_FILE" in /*) ;; *) WATCHDOG_LOG_FILE="$WATCHDOG_DATA_DIR/$WATCHDOG_LOG_FILE" ;; esac
-  case "$MONITORING_LOG_FILE" in /*) ;; *) MONITORING_LOG_FILE="$WATCHDOG_DATA_DIR/$MONITORING_LOG_FILE" ;; esac
+  case "$WATCHDOG_LOG_FILE" in
+    ./var/watchdog.log|var/watchdog.log) WATCHDOG_LOG_FILE=/var/log/docker-watchdog/watchdog.log ;;
+    /*) ;;
+    *) WATCHDOG_LOG_FILE="$WATCHDOG_DATA_DIR/$WATCHDOG_LOG_FILE" ;;
+  esac
+  case "$MONITORING_LOG_FILE" in
+    ./var/monitoring.log|var/monitoring.log) MONITORING_LOG_FILE=/var/log/docker-watchdog/monitoring.log ;;
+    /*) ;;
+    *) MONITORING_LOG_FILE="$WATCHDOG_DATA_DIR/$MONITORING_LOG_FILE" ;;
+  esac
   case "$WATCHDOG_MAINTENANCE_DIR" in /*) ;; *) WATCHDOG_MAINTENANCE_DIR="$WATCHDOG_DATA_DIR/$WATCHDOG_MAINTENANCE_DIR" ;; esac
   : "${WATCHDOG_LOCK_FILE:=$WATCHDOG_DATA_DIR/var/watchdog.lock}"
   case "$WATCHDOG_LOCK_FILE" in /*) ;; *) WATCHDOG_LOCK_FILE="$WATCHDOG_DATA_DIR/$WATCHDOG_LOCK_FILE" ;; esac
