@@ -174,8 +174,6 @@ For ntfy, create a topic on your server and make sure the receiving device or ap
 Create an access token with publish permission for the topic (recommended), or configure Basic Auth.
 Set `NTFY_ENABLED=true`, the server origin, topic and authentication in the project-root `.env`.
 For SMTP, set `SMTP_ENABLED=true` and configure the host, port, TLS mode, sender, recipient and optional authentication. Docker Watchdog requires `curl` when either notification channel is enabled.
-The monitoring log is enabled by default and does not require ntfy or SMTP. To test it directly, run `docker-watchdog notify-test log`; to test every enabled output, run `docker-watchdog notify-test`. The command writes the shared test-message template to `MONITORING_LOG_FILE`.
-
 ```bash
 sudo docker-watchdog status
 sudo docker-watchdog check
