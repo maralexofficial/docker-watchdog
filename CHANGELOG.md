@@ -2,6 +2,14 @@
 
 All notable changes to Docker Watchdog are documented here.
 
+## [0.10.1] - 2026-12-06
+
+### Fixed
+- Include the monitoring event log as a first-class output in `notify-test`.
+- Test all enabled outputs by default, including monitoring-log-only installations.
+- Support `docker-watchdog notify-test log` and report disabled or failed log output clearly.
+- Show monitoring-log status alongside ntfy and SMTP in the CLI.
+
 ## [0.10.0] - 2026-12-06
 
 ### Added
