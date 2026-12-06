@@ -15,48 +15,68 @@ export NTFY_SERVER="https://ntfy.example.test"
 export NTFY_TOPIC="docker-watchdog-test"
 export NTFY_PRIORITY=4
 export NTFY_TAGS=warning
+export SMTP_ENABLED=true
+export SMTP_HOST="smtp.example.test"
+export SMTP_PORT=587
+export SMTP_TO="ops@example.test"
+export SMTP_FROM="watchdog@example.test"
 
-NOTIFY_CALLED=false
-NOTIFY_RESULT=0
-NOTIFY_ARGS=()
+NTFY_CALLS=0
+SMTP_CALLS=0
+NTFY_RESULT=0
+SMTP_RESULT=0
 watchdog_check_dependencies() { return 0; }
-watchdog_notify() {
-  NOTIFY_CALLED=true
-  NOTIFY_ARGS=("$@")
-  return "$NOTIFY_RESULT"
-}
+watchdog_ntfy_notify() { ((NTFY_CALLS += 1)); NTFY_ARGS=("$@"); return "$NTFY_RESULT"; }
+watchdog_smtp_notify() { ((SMTP_CALLS += 1)); SMTP_ARGS=("$@"); return "$SMTP_RESULT"; }
 
-watchdog_command notify-test > "$TEMP_DIR/success-output"
-output="$(<"$TEMP_DIR/success-output")"
-[[ "$NOTIFY_CALLED" == true ]] || { printf 'FAIL: notify-test did not invoke notification transport\n' >&2; exit 1; }
-[[ "${NOTIFY_ARGS[0]}" == "[Docker Watchdog] Test notification" ]] || { printf 'FAIL: unexpected test notification title\n' >&2; exit 1; }
-[[ "${NOTIFY_ARGS[1]}" == *"ntfy delivery is working."* ]] || { printf 'FAIL: test notification body is missing\n' >&2; exit 1; }
-[[ "${NOTIFY_ARGS[2]}" == "4" && "${NOTIFY_ARGS[3]}" == "warning" ]] || { printf 'FAIL: configured ntfy priority/tags were not used\n' >&2; exit 1; }
-[[ "$output" == *"SUCCESS: Test notification sent"* ]] || { printf 'FAIL: success message missing\n' >&2; exit 1; }
-printf 'PASS: ntfy test command uses configured transport settings\n'
+watchdog_command notify-test > "$TEMP_DIR/default-output"
+output="$(<"$TEMP_DIR/default-output")"
+[[ "$NTFY_CALLS" -eq 1 && "$SMTP_CALLS" -eq 1 ]] || { printf 'FAIL: default test must test every enabled channel\n' >&2; exit 1; }
+[[ "$output" == *"SUCCESS: ntfy test notification"* && "$output" == *"SUCCESS: SMTP test email"* ]] || { printf 'FAIL: default test did not report both channel results\n' >&2; exit 1; }
+printf 'PASS: generic notify-test tests all enabled channels\n'
 
-NOTIFY_CALLED=false
-watchdog_cli ntfy-test > "$TEMP_DIR/alias-output"
-output="$(<"$TEMP_DIR/alias-output")"
-[[ "$NOTIFY_CALLED" == true && "$output" == *"SUCCESS: Test notification sent"* ]] || { printf 'FAIL: ntfy-test alias was not routed by the CLI\n' >&2; exit 1; }
-printf 'PASS: ntfy-test CLI alias\n'
+NTFY_CALLS=0; SMTP_CALLS=0
+watchdog_cli notify-test smtp > "$TEMP_DIR/smtp-output"
+output="$(<"$TEMP_DIR/smtp-output")"
+[[ "$NTFY_CALLS" -eq 0 && "$SMTP_CALLS" -eq 1 && "$output" == *"SUCCESS: SMTP test email"* ]] || { printf 'FAIL: SMTP-only test routing\n' >&2; exit 1; }
+printf 'PASS: SMTP-only CLI test\n'
 
-NOTIFY_CALLED=false
+NTFY_CALLS=0; SMTP_CALLS=0
+watchdog_cli notify-test ntfy > "$TEMP_DIR/ntfy-output"
+output="$(<"$TEMP_DIR/ntfy-output")"
+[[ "$NTFY_CALLS" -eq 1 && "$SMTP_CALLS" -eq 0 && "$output" == *"SUCCESS: ntfy test notification"* ]] || { printf 'FAIL: ntfy-only test routing\n' >&2; exit 1; }
+printf 'PASS: ntfy-only CLI test\n'
+
+NTFY_CALLS=0; SMTP_CALLS=0
+watchdog_cli notify-test all >/dev/null
+[[ "$NTFY_CALLS" -eq 1 && "$SMTP_CALLS" -eq 1 ]] || { printf 'FAIL: all selector did not test both channels\n' >&2; exit 1; }
+printf 'PASS: explicit all selector\n'
+
 NTFY_ENABLED=false
-if watchdog_command notify-test >/dev/null 2>&1; then
-  printf 'FAIL: ntfy test command succeeded while notifications were disabled\n' >&2
+NTFY_CALLS=0; SMTP_CALLS=0
+if watchdog_command notify-test ntfy >/dev/null 2>&1; then
+  printf 'FAIL: explicitly requested disabled ntfy channel succeeded\n' >&2
   exit 1
 fi
-[[ "$NOTIFY_CALLED" == false ]] || { printf 'FAIL: disabled ntfy still invoked transport\n' >&2; exit 1; }
-printf 'PASS: ntfy test command refuses disabled notifications\n'
+[[ "$NTFY_CALLS" -eq 0 && "$SMTP_CALLS" -eq 0 ]] || { printf 'FAIL: disabled ntfy invoked a transport\n' >&2; exit 1; }
+printf 'PASS: disabled channel is rejected when explicitly requested\n'
+
+SMTP_ENABLED=false
+if watchdog_command notify-test >/dev/null 2>&1; then
+  printf 'FAIL: notify-test succeeded with no enabled channels\n' >&2
+  exit 1
+fi
+printf 'PASS: no-enabled-channel handling\n'
 
 NTFY_ENABLED=true
-NOTIFY_RESULT=22
-if watchdog_command ntfy-test >/dev/null 2>&1; then
-  printf 'FAIL: ntfy test command ignored a transport failure\n' >&2
+SMTP_ENABLED=true
+NTFY_RESULT=22
+SMTP_RESULT=0
+if watchdog_command notify-test all >/dev/null 2>&1; then
+  printf 'FAIL: notify-test ignored a channel delivery failure\n' >&2
   exit 1
 fi
-printf 'PASS: ntfy test command propagates transport failures\n'
+printf 'PASS: generic test propagates channel delivery failures\n'
 
 (
   source "$ROOT/src/integrations/ntfy/transport.sh"
@@ -67,14 +87,61 @@ printf 'PASS: ntfy test command propagates transport failures\n'
   NTFY_USERNAME=ci-user
   NTFY_PASSWORD=ci-password
   CURL_ARGS=()
-  curl() {
-    CURL_ARGS=("$@")
-    return 0
-  }
+  curl() { CURL_ARGS=("$@"); return 0; }
   watchdog_ntfy_publish "Basic Auth test" "test message" "4" "warning"
   [[ "${CURL_ARGS[*]}" == *"-u ci-user:ci-password"* ]] || {
     printf 'FAIL: ntfy Basic Auth credentials were not passed to curl\n' >&2
     exit 1
   }
 )
-printf 'PASS: ntfy test transport supports Basic Auth\n'
+printf 'PASS: ntfy transport supports Basic Auth\n'
+
+(
+  source "$ROOT/src/integrations/smtp/transport.sh"
+  SMTP_HOST="smtp.example.test"
+  SMTP_PORT=587
+  SMTP_SECURITY=starttls
+  SMTP_TIMEOUT=5
+  SMTP_FROM="watchdog@example.test"
+  SMTP_TO="ops@example.test, admin@example.test"
+  SMTP_USERNAME=ci-user
+  SMTP_PASSWORD=ci-password
+  CURL_ARGS=()
+  MAIL_CONTENT=
+  curl() {
+    CURL_ARGS=("$@")
+    local i
+    for ((i=0; i<${#CURL_ARGS[@]}; i++)); do
+      if [[ "${CURL_ARGS[$i]}" == --upload-file ]]; then
+        MAIL_CONTENT="$(<"${CURL_ARGS[$((i+1))]}")"
+      fi
+    done
+    return 0
+  }
+  watchdog_smtp_publish "SMTP test" "message body"
+  [[ "${CURL_ARGS[*]}" == *"--url smtp://smtp.example.test:587"* ]] || { printf 'FAIL: SMTP STARTTLS endpoint\n' >&2; exit 1; }
+  [[ "${CURL_ARGS[*]}" == *"--ssl-reqd"* ]] || { printf 'FAIL: SMTP STARTTLS was not required\n' >&2; exit 1; }
+  [[ "${CURL_ARGS[*]}" == *"--mail-from watchdog@example.test"* ]] || { printf 'FAIL: SMTP envelope sender\n' >&2; exit 1; }
+  [[ "${CURL_ARGS[*]}" == *"--mail-rcpt ops@example.test"* && "${CURL_ARGS[*]}" == *"--mail-rcpt admin@example.test"* ]] || { printf 'FAIL: SMTP recipient list\n' >&2; exit 1; }
+  [[ "${CURL_ARGS[*]}" == *"--user ci-user:ci-password"* ]] || { printf 'FAIL: SMTP authentication\n' >&2; exit 1; }
+  [[ "$MAIL_CONTENT" == *"Subject: SMTP test"* && "$MAIL_CONTENT" == *"message body"* ]] || { printf 'FAIL: SMTP message content\n' >&2; exit 1; }
+)
+printf 'PASS: SMTP transport supports STARTTLS, authentication and multiple recipients\n'
+
+(
+  source "$ROOT/src/integrations/smtp/transport.sh"
+  SMTP_HOST="smtp.example.test"
+  SMTP_PORT=465
+  SMTP_SECURITY=ssl
+  SMTP_TIMEOUT=5
+  SMTP_FROM="watchdog@example.test"
+  SMTP_TO="ops@example.test"
+  SMTP_USERNAME=
+  SMTP_PASSWORD=
+  CURL_ARGS=()
+  curl() { CURL_ARGS=("$@"); return 0; }
+  watchdog_smtp_publish "SSL test" "message"
+  [[ "${CURL_ARGS[*]}" == *"--url smtps://smtp.example.test:465"* ]] || { printf 'FAIL: SMTP implicit TLS endpoint\n' >&2; exit 1; }
+  [[ "${CURL_ARGS[*]}" != *"--ssl-reqd"* ]] || { printf 'FAIL: implicit TLS must not use STARTTLS option\n' >&2; exit 1; }
+)
+printf 'PASS: SMTP implicit TLS transport\n'
