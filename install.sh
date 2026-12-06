@@ -69,8 +69,22 @@ fi
 [[ -f "$SOURCE_ROOT/VERSION" ]] || fail "The VERSION file is missing."
 [[ -f "$SOURCE_ROOT/uninstall.sh" ]] || fail "The uninstaller is missing."
 
+[[ "$INSTALL_DIR" == /* && "$INSTALL_DIR" != "/" && "$INSTALL_DIR" != "/opt" && "$INSTALL_DIR" != "/usr" && "$INSTALL_DIR" != "/usr/local" && "$INSTALL_DIR" != "/var" && "$INSTALL_DIR" != "/etc" ]] || fail "Unsafe installation directory path: $INSTALL_DIR"
+[[ "${INSTALL_DIR##*/}" == "docker-watchdog" ]] || fail "Installation directory must be named docker-watchdog."
+[[ ! -L "$INSTALL_DIR" ]] || fail "Refusing a symlinked installation directory: $INSTALL_DIR"
+if [[ -e "$INSTALL_DIR" && ! -d "$INSTALL_DIR" ]]; then fail "Installation path exists but is not a directory: $INSTALL_DIR"; fi
+if [[ -d "$INSTALL_DIR" ]]; then
+  existing_real="$(cd -- "$INSTALL_DIR" && pwd -P)"
+  [[ "$existing_real" == "$INSTALL_DIR" ]] || fail "Installation path contains a symlink or non-canonical component: $INSTALL_DIR"
+  if [[ ! -e "$INSTALL_DIR/.docker-watchdog-install" ]]; then
+    [[ -f "$INSTALL_DIR/docker-watchdog" && -f "$INSTALL_DIR/uninstall.sh" && -f "$INSTALL_DIR/.env.example" && -f "$INSTALL_DIR/VERSION" ]] || fail "Refusing to adopt a non-Docker-Watchdog directory: $INSTALL_DIR"
+  fi
+fi
+
 info "Preparing installation directory: $INSTALL_DIR"
 install -d -m 0755 "$INSTALL_DIR"
+INSTALL_REAL="$(cd -- "$INSTALL_DIR" && pwd -P)"
+[[ "$INSTALL_REAL" == "$INSTALL_DIR" ]] || fail "Installation directory resolves through a symlink: $INSTALL_DIR"
 SOURCE_REAL="$(cd -- "$SOURCE_ROOT" && pwd -P)"
 INSTALL_REAL="$(cd -- "$INSTALL_DIR" && pwd -P)"
 if [[ "$SOURCE_REAL" != "$INSTALL_REAL" ]]; then

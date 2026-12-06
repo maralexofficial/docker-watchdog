@@ -40,6 +40,9 @@ if [[ "${DOCKER_WATCHDOG_TEST_INSTALL:-false}" != "true" ]]; then
 fi
 marker="$INSTALL_REAL/.docker-watchdog-install"
 [[ -f "$marker" && ! -L "$marker" && "$(<"$marker")" == "docker-watchdog:system:v1" ]] || fail "Installation ownership marker missing or invalid; no files were removed."
+for cleanup_dir in "$BIN_DIR" "$SYSTEMD_DIR"; do
+  [[ ! -L "$cleanup_dir" ]] || fail "Refusing to clean through a symlinked system directory: $cleanup_dir"
+done
 if [[ "$(id -u)" -ne 0 && ( "$INSTALL_DIR" == "/opt/docker-watchdog" || "$BIN_DIR" == "/usr/local/bin" || "$SYSTEMD_DIR" == "/etc/systemd/system" || "$CRON_FILE" == "/etc/cron.d/docker-watchdog" ) ]]; then
   fail "Run the uninstaller as root: sudo docker-watchdog-uninstall"
 fi

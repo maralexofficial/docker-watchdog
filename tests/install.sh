@@ -56,6 +56,14 @@ run_installer cron >"$TEMP_DIR/cron-install.log"
 grep -q '\* \* \* \* \* root .*/docker-watchdog check' "$CRON_FILE" || { echo "FAIL: cron schedule entry is incorrect" >&2; exit 1; }
 [[ ! -e "$SYSTEMD_DIR/docker-watchdog.timer" && ! -e "$SYSTEMD_DIR/docker-watchdog.service" ]] || { echo "FAIL: switching to cron left systemd units behind" >&2; exit 1; }
 
+SYMLINK_INSTALL_DIR="$TEMP_DIR/opt/docker-watchdog-link"
+ln -s "$INSTALL_DIR" "$SYMLINK_INSTALL_DIR"
+if DOCKER_WATCHDOG_TEST_INSTALL=true DOCKER_WATCHDOG_INSTALL_DIR="$SYMLINK_INSTALL_DIR" DOCKER_WATCHDOG_BIN_DIR="$BIN_DIR" DOCKER_WATCHDOG_SYSTEMD_DIR="$SYSTEMD_DIR" DOCKER_WATCHDOG_CRON_FILE="$CRON_FILE" bash "$ROOT/uninstall.sh" >"$TEMP_DIR/uninstall-symlink.log" 2>&1; then
+  echo "FAIL: uninstaller accepted a symlinked installation path" >&2
+  exit 1
+fi
+[[ -f "$INSTALL_DIR/.env" ]] || { echo "FAIL: symlink rejection affected the real installation" >&2; exit 1; }
+
 printf 'NO\n' | DOCKER_WATCHDOG_TEST_INSTALL=true DOCKER_WATCHDOG_INSTALL_DIR="$INSTALL_DIR" DOCKER_WATCHDOG_BIN_DIR="$BIN_DIR" DOCKER_WATCHDOG_SYSTEMD_DIR="$SYSTEMD_DIR" DOCKER_WATCHDOG_CRON_FILE="$CRON_FILE" DOCKER_WATCHDOG_SYSTEMCTL_BIN="$SYSTEMCTL_BIN" bash "$ROOT/uninstall.sh" >"$TEMP_DIR/uninstall-cancel.log"
 [[ -d "$INSTALL_DIR" && -f "$INSTALL_DIR/.env" ]] || { echo "FAIL: uninstaller removed data without confirmation" >&2; exit 1; }
 
