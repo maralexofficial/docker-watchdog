@@ -24,8 +24,8 @@ if [[ "$(uname -s)" != "Linux" ]]; then
   fail "Docker Watchdog currently supports Linux only."
 fi
 
-if [[ "$(id -u)" -ne 0 ]]; then
-  fail "Run the installer as root: curl -fsSL https://raw.githubusercontent.com/maralexofficial/docker-watchdog/main/install.sh | sudo bash"
+if [[ "$(id -u)" -ne 0 && ( "$INSTALL_DIR" == "/opt/docker-watchdog" || "$BIN_DIR" == "/usr/local/bin" ) ]]; then
+  fail "Run the system-wide installer as root: curl -fsSL https://raw.githubusercontent.com/maralexofficial/docker-watchdog/main/install.sh | sudo bash"
 fi
 
 for command_name in bash tar install ln readlink; do
