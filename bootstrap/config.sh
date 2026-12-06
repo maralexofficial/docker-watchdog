@@ -32,6 +32,15 @@ watchdog_validate_config() {
   : "${NTFY_PRIORITY:=4}"
   : "${NTFY_TAGS:=warning}"
   : "${NTFY_TIMEOUT:=10}"
+  : "${SMTP_ENABLED:=false}"
+  : "${SMTP_HOST:=}"
+  : "${SMTP_PORT:=587}"
+  : "${SMTP_SECURITY:=starttls}"
+  : "${SMTP_USERNAME:=}"
+  : "${SMTP_PASSWORD:=}"
+  : "${SMTP_FROM:=}"
+  : "${SMTP_TO:=}"
+  : "${SMTP_TIMEOUT:=15}"
   : "${WATCHDOG_DAILY_REPORT_TIME:=20:00}"
   case "$WATCHDOG_STATE_DIR" in /*) ;; *) WATCHDOG_STATE_DIR="$WATCHDOG_DATA_DIR/$WATCHDOG_STATE_DIR" ;; esac
   case "$WATCHDOG_LOG_FILE" in /*) ;; *) WATCHDOG_LOG_FILE="$WATCHDOG_DATA_DIR/$WATCHDOG_LOG_FILE" ;; esac
@@ -41,14 +50,26 @@ watchdog_validate_config() {
   export WATCHDOG_DATA_DIR WATCHDOG_LABEL WATCHDOG_RESTART_LABEL WATCHDOG_STATE_DIR WATCHDOG_LOG_FILE WATCHDOG_LOCK_FILE WATCHDOG_TIMEZONE
   export WATCHDOG_MAINTENANCE_DIR WATCHDOG_MAINTENANCE_TIMEOUT
   export WATCHDOG_RESTART_MAX_ATTEMPTS WATCHDOG_RESTART_COOLDOWN
-  export NTFY_ENABLED NTFY_SERVER NTFY_TOPIC NTFY_TOKEN NTFY_USERNAME NTFY_PASSWORD NTFY_PRIORITY NTFY_TAGS NTFY_TIMEOUT WATCHDOG_DAILY_REPORT_TIME
+  export NTFY_ENABLED NTFY_SERVER NTFY_TOPIC NTFY_TOKEN NTFY_USERNAME NTFY_PASSWORD NTFY_PRIORITY NTFY_TAGS NTFY_TIMEOUT
+  export SMTP_ENABLED SMTP_HOST SMTP_PORT SMTP_SECURITY SMTP_USERNAME SMTP_PASSWORD SMTP_FROM SMTP_TO SMTP_TIMEOUT WATCHDOG_DAILY_REPORT_TIME
   [[ "$NTFY_ENABLED" =~ ^(true|false)$ ]] || { printf 'ERROR: NTFY_ENABLED must be true or false.\n' >&2; return 1; }
+  [[ "$SMTP_ENABLED" =~ ^(true|false)$ ]] || { printf 'ERROR: SMTP_ENABLED must be true or false.\n' >&2; return 1; }
   [[ "$NTFY_PRIORITY" =~ ^[1-5]$ ]] || { printf 'ERROR: NTFY_PRIORITY must be 1..5.\n' >&2; return 1; }
   [[ "$NTFY_TIMEOUT" =~ ^[1-9][0-9]*$ ]] || { printf 'ERROR: NTFY_TIMEOUT must be a positive integer.\n' >&2; return 1; }
   [[ "$NTFY_SERVER" =~ ^https?://[^/[:space:]]+/?$ ]] || { printf 'ERROR: NTFY_SERVER must be an HTTP(S) origin without a path.\n' >&2; return 1; }
   [[ "$NTFY_TOPIC" =~ ^[A-Za-z0-9_-]+$ ]] || { printf 'ERROR: NTFY_TOPIC may contain only letters, numbers, underscores and hyphens.\n' >&2; return 1; }
   if [[ -n "$NTFY_TOKEN" && ( -n "$NTFY_USERNAME" || -n "$NTFY_PASSWORD" ) ]]; then printf 'ERROR: Configure either NTFY_TOKEN or Basic Auth, not both.\n' >&2; return 1; fi
   if [[ -n "$NTFY_USERNAME" && -z "$NTFY_PASSWORD" ]] || [[ -z "$NTFY_USERNAME" && -n "$NTFY_PASSWORD" ]]; then printf 'ERROR: NTFY_USERNAME and NTFY_PASSWORD must be configured together.\n' >&2; return 1; fi
+  [[ "$SMTP_PORT" =~ ^[1-9][0-9]*$ ]] || { printf 'ERROR: SMTP_PORT must be a positive integer.\n' >&2; return 1; }
+  [[ "$SMTP_TIMEOUT" =~ ^[1-9][0-9]*$ ]] || { printf 'ERROR: SMTP_TIMEOUT must be a positive integer.\n' >&2; return 1; }
+  case "$SMTP_SECURITY" in starttls|ssl|none) ;; *) printf 'ERROR: SMTP_SECURITY must be starttls, ssl or none.\n' >&2; return 1 ;; esac
+  if [[ -n "$SMTP_USERNAME" && -z "$SMTP_PASSWORD" ]] || [[ -z "$SMTP_USERNAME" && -n "$SMTP_PASSWORD" ]]; then printf 'ERROR: SMTP_USERNAME and SMTP_PASSWORD must be configured together.\n' >&2; return 1; fi
+  if [[ "$SMTP_ENABLED" == true ]]; then
+    [[ -n "$SMTP_HOST" ]] || { printf 'ERROR: SMTP_HOST is required when SMTP_ENABLED=true.\n' >&2; return 1; }
+    [[ "$SMTP_FROM" =~ ^[^[:space:]<>@]+@[^[:space:]<>@]+$ ]] || { printf 'ERROR: SMTP_FROM must be a valid email address.\n' >&2; return 1; }
+    [[ -n "$SMTP_TO" ]] || { printf 'ERROR: SMTP_TO is required when SMTP_ENABLED=true.\n' >&2; return 1; }
+    [[ "$SMTP_TO" != *[$'\r'$'\n']* ]] || { printf 'ERROR: SMTP_TO must not contain line breaks.\n' >&2; return 1; }
+  fi
   [[ "$WATCHDOG_DAILY_REPORT_TIME" =~ ^([01][0-9]|2[0-3]):[0-5][0-9]$ ]] || { printf 'ERROR: WATCHDOG_DAILY_REPORT_TIME must use HH:MM (00:00..23:59).\n' >&2; return 1; }
   [[ "$WATCHDOG_MAINTENANCE_TIMEOUT" =~ ^[1-9][0-9]*$ ]] || { printf 'ERROR: WATCHDOG_MAINTENANCE_TIMEOUT must be a positive integer.\n' >&2; return 1; }
   [[ "$WATCHDOG_RESTART_MAX_ATTEMPTS" =~ ^[1-9][0-9]*$ ]] || { printf 'ERROR: WATCHDOG_RESTART_MAX_ATTEMPTS must be a positive integer.\n' >&2; return 1; }
