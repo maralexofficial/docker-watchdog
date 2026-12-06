@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 watchdog_smtp_publish() {
   local subject="$1" message="$2"
-  local scheme url mail_file recipient trimmed
+  local url mail_file recipient trimmed result
   local -a recipients=() curl_args=()
   [[ "$subject" != *[$'\r'$'\n']* ]] || { printf 'ERROR: SMTP subject must not contain line breaks.\n' >&2; return 2; }
   [[ "$SMTP_FROM" != *[$'\r'$'\n']* ]] || { printf 'ERROR: SMTP_FROM must not contain line breaks.\n' >&2; return 2; }
@@ -10,8 +10,8 @@ watchdog_smtp_publish() {
   IFS=',' read -r -a recipients <<< "$SMTP_TO"
   (("${#recipients[@]}" > 0)) || return 2
   for recipient in "${recipients[@]}"; do
-    trimmed="${recipient#" ${recipient%%[! ]*}"}"
-    trimmed="${trimmed%" ${trimmed##*[! ]}"}"
+    trimmed="${recipient#"${recipient%%[![:space:]]*}"}"
+    trimmed="${trimmed%"${trimmed##*[![:space:]]}"}"
     [[ "$trimmed" =~ ^[^[:space:]<>@,]+@[^[:space:]<>@,]+$ ]] || {
       printf 'ERROR: SMTP_TO contains an invalid email address.\n' >&2
       return 2
@@ -20,12 +20,11 @@ watchdog_smtp_publish() {
   done
 
   case "$SMTP_SECURITY" in
-    starttls) scheme=smtp; url="smtp://$SMTP_HOST:$SMTP_PORT"; curl_args+=(--ssl-reqd) ;;
-    ssl) scheme=smtps; url="smtps://$SMTP_HOST:$SMTP_PORT" ;;
-    none) scheme=smtp; url="smtp://$SMTP_HOST:$SMTP_PORT" ;;
+    starttls) url="smtp://$SMTP_HOST:$SMTP_PORT"; curl_args+=(--ssl-reqd) ;;
+    ssl) url="smtps://$SMTP_HOST:$SMTP_PORT" ;;
+    none) url="smtp://$SMTP_HOST:$SMTP_PORT" ;;
     *) printf 'ERROR: Unsupported SMTP security mode.\n' >&2; return 2 ;;
   esac
-  : "$scheme"
   mail_file="$(mktemp)" || return 1
   {
     printf 'From: %s\r\n' "$SMTP_FROM"
@@ -44,7 +43,7 @@ watchdog_smtp_publish() {
     curl_args+=(--user "$SMTP_USERNAME:$SMTP_PASSWORD")
   fi
   curl "${curl_args[@]}" --url "$url"
-  local result=$?
+  result=$?
   rm -f "$mail_file"
   return "$result"
 }
