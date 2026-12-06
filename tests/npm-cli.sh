@@ -16,7 +16,6 @@ help_output="$(node "$ROOT/bin/docker-watchdog.js" help 2>"$TEMP_DIR/first-run.l
 [[ "$(stat -c '%a' "$DOCKER_WATCHDOG_HOME/.env")" == "600" ]] || { printf 'FAIL: generated configuration permissions are not 0600\n' >&2; exit 1; }
 
 # Simulate an existing installation with an older, partial .env file.
-initial_config="$(<"$DOCKER_WATCHDOG_HOME/.env")"
 cat > "$DOCKER_WATCHDOG_HOME/.env" <<'ENV'
 WATCHDOG_LABEL=custom.watchdog.label
 NTFY_ENABLED=true
@@ -42,8 +41,6 @@ node "$ROOT/bin/docker-watchdog.js" status >/dev/null 2>"$TEMP_DIR/migration-sec
 backup_files=("$DOCKER_WATCHDOG_HOME"/.env.backup-*)
 [[ "${#backup_files[@]}" -eq "$backup_count_before" ]] || { printf 'FAIL: idempotent migration created an unnecessary backup\n' >&2; exit 1; }
 printf 'PASS: npm configuration migration preserves values, backs up securely and is idempotent\n'
-printf '%s\n' "$initial_config" > "$DOCKER_WATCHDOG_HOME/.env"
-chmod 600 "$DOCKER_WATCHDOG_HOME/.env"
 (
   export WATCHDOG_ROOT="$DOCKER_WATCHDOG_HOME" WATCHDOG_DATA_DIR="$DOCKER_WATCHDOG_HOME"
   source "$ROOT/bootstrap/config.sh"
@@ -53,7 +50,7 @@ chmod 600 "$DOCKER_WATCHDOG_HOME/.env"
   [[ "$MONITORING_LOG_FILE" == "$DOCKER_WATCHDOG_HOME/./var/monitoring.log" ]] || { printf 'FAIL: migrated npm monitoring log path: %s\n' "$MONITORING_LOG_FILE" >&2; exit 1; }
   [[ "$WATCHDOG_LOCK_FILE" == "$DOCKER_WATCHDOG_HOME/./var/watchdog.lock" ]] || { printf 'FAIL: migrated npm lock path: %s\n' "$WATCHDOG_LOCK_FILE" >&2; exit 1; }
   [[ "$WATCHDOG_MAINTENANCE_DIR" == "$DOCKER_WATCHDOG_HOME/./var/maintenance" ]] || { printf 'FAIL: migrated npm maintenance path: %s\n' "$WATCHDOG_MAINTENANCE_DIR" >&2; exit 1; }
-  [[ "$NTFY_ENABLED" == false && "$SMTP_ENABLED" == false ]] || { printf 'FAIL: initial npm notification defaults: NTFY=%s SMTP=%s\n' "$NTFY_ENABLED" "$SMTP_ENABLED" >&2; exit 1; }
+  [[ "$NTFY_ENABLED" == true && "$SMTP_ENABLED" == false ]] || { printf 'FAIL: migrated npm notification values: NTFY=%s SMTP=%s\n' "$NTFY_ENABLED" "$SMTP_ENABLED" >&2; exit 1; }
 )
 if grep -q 'untouched template' "$ROOT/bin/docker-watchdog.js"; then
   printf 'FAIL: npm launcher still blocks untouched default configuration\\n' >&2
