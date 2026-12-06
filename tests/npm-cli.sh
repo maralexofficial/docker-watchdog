@@ -14,6 +14,31 @@ help_output="$(node "$ROOT/bin/docker-watchdog.js" help 2>"$TEMP_DIR/first-run.l
 [[ -f "$DOCKER_WATCHDOG_HOME/.env" && -L "$DOCKER_WATCHDOG_HOME/bootstrap" && -L "$DOCKER_WATCHDOG_HOME/src" && -L "$DOCKER_WATCHDOG_HOME/.env.example" && -L "$DOCKER_WATCHDOG_HOME/VERSION" ]] || { printf 'FAIL: npm launcher did not create first-run configuration\n' >&2; exit 1; }
 [[ "$(stat -c '%a' "$DOCKER_WATCHDOG_HOME")" == "700" ]] || { printf 'FAIL: generated data directory permissions are not 0700\n' >&2; exit 1; }
 [[ "$(stat -c '%a' "$DOCKER_WATCHDOG_HOME/.env")" == "600" ]] || { printf 'FAIL: generated configuration permissions are not 0600\n' >&2; exit 1; }
+
+# Simulate an existing installation with an older, partial .env file.
+cat > "$DOCKER_WATCHDOG_HOME/.env" <<'ENV'
+WATCHDOG_LABEL=custom.watchdog.label
+NTFY_ENABLED=true
+NTFY_TOKEN=preserve-this-secret
+LEGACY_CUSTOM_SETTING=keep-me
+ENV
+old_config="$(<"$DOCKER_WATCHDOG_HOME/.env")"
+node "$ROOT/bin/docker-watchdog.js" status >"$TEMP_DIR/migration-status" 2>"$TEMP_DIR/migration-stderr"
+grep -Fq 'WATCHDOG_LABEL=custom.watchdog.label' "$DOCKER_WATCHDOG_HOME/.env" || { printf 'FAIL: migration overwrote a custom setting\n' >&2; exit 1; }
+grep -Fq 'NTFY_TOKEN=preserve-this-secret' "$DOCKER_WATCHDOG_HOME/.env" || { printf 'FAIL: migration overwrote an existing secret\n' >&2; exit 1; }
+grep -Fq 'LEGACY_CUSTOM_SETTING=keep-me' "$DOCKER_WATCHDOG_HOME/.env" || { printf 'FAIL: migration removed an unknown legacy setting\n' >&2; exit 1; }
+grep -Fq 'MONITORING_LOG_ENABLED=true' "$DOCKER_WATCHDOG_HOME/.env" || { printf 'FAIL: migration did not add missing current settings\n' >&2; exit 1; }
+grep -Fq 'DOCKER_WATCHDOG_CONFIG_VERSION=1' "$DOCKER_WATCHDOG_HOME/.env" || { printf 'FAIL: migration did not add the schema marker\n' >&2; exit 1; }
+[[ "$(stat -c '%a' "$DOCKER_WATCHDOG_HOME/.env")" == "600" ]] || { printf 'FAIL: migrated configuration permissions are not 0600\n' >&2; exit 1; }
+backup_files=("$DOCKER_WATCHDOG_HOME"/.env.backup-*)
+[[ "${#backup_files[@]}" -eq 1 ]] || { printf 'FAIL: migration did not create exactly one backup\n' >&2; exit 1; }
+[[ "$(<"${backup_files[0]}")" == "$old_config" ]] || { printf 'FAIL: migration backup does not match the original configuration\n' >&2; exit 1; }
+[[ "$(stat -c '%a' "${backup_files[0]}")" == "600" ]] || { printf 'FAIL: migration backup permissions are not 0600\n' >&2; exit 1; }
+backup_count_before="${#backup_files[@]}"
+node "$ROOT/bin/docker-watchdog.js" status >/dev/null 2>"$TEMP_DIR/migration-second-run.log"
+backup_files=("$DOCKER_WATCHDOG_HOME"/.env.backup-*)
+[[ "${#backup_files[@]}" -eq "$backup_count_before" ]] || { printf 'FAIL: idempotent migration created an unnecessary backup\n' >&2; exit 1; }
+printf 'PASS: npm configuration migration preserves values, backs up securely and is idempotent\n'
 (
   export WATCHDOG_ROOT="$DOCKER_WATCHDOG_HOME" WATCHDOG_DATA_DIR="$DOCKER_WATCHDOG_HOME"
   source "$ROOT/bootstrap/config.sh"
