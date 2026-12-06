@@ -18,7 +18,7 @@ watchdog_load_config() {
   while IFS= read -r line || [[ -n "$line" ]]; do
     ((line_number += 1))
     line="${line%$'\r'}"
-    line="${line#"\${line%%[![:space:]]*}"}"
+    line="${line#"${line%%[![:space:]]*}"}"
     [[ -z "$line" || "$line" == \#* ]] && continue
     line="${line#export }"
     if [[ ! "$line" =~ ^([A-Za-z_][A-Za-z0-9_]*)[[:space:]]*=(.*)$ ]]; then
@@ -31,7 +31,7 @@ watchdog_load_config() {
       DOCKER_WATCHDOG_CONFIG_VERSION|WATCHDOG_LABEL|WATCHDOG_RESTART_LABEL|WATCHDOG_STATE_DIR|WATCHDOG_LOCK_FILE|WATCHDOG_TIMEZONE|WATCHDOG_RESTART_MAX_ATTEMPTS|WATCHDOG_RESTART_COOLDOWN|WATCHDOG_LOG_ENABLED|WATCHDOG_LOG_FILE|WATCHDOG_LOG_LEVEL|MONITORING_LOG_ENABLED|MONITORING_LOG_FILE|WATCHDOG_MAINTENANCE_DIR|WATCHDOG_MAINTENANCE_TIMEOUT|NTFY_ENABLED|NTFY_SERVER|NTFY_TOPIC|NTFY_TOKEN|NTFY_USERNAME|NTFY_PASSWORD|NTFY_PRIORITY|NTFY_TAGS|NTFY_TIMEOUT|SMTP_ENABLED|SMTP_HOST|SMTP_PORT|SMTP_SECURITY|SMTP_USERNAME|SMTP_PASSWORD|SMTP_FROM|SMTP_TO|SMTP_TIMEOUT|WATCHDOG_DAILY_REPORT_TIME) ;;
       *) watchdog_error "Unknown configuration key '$key' at line $line_number."; return 1 ;;
     esac
-    value="${value#"\${value%%[![:space:]]*}"}"
+    value="${value#"${value%%[![:space:]]*}"}"
     if [[ "$value" == \"* || "$value" == \'* ]]; then
       quote="${value:0:1}"
       rest="${value:1}"
@@ -45,13 +45,9 @@ watchdog_load_config() {
         watchdog_error "Unexpected characters after quoted value for '$key' at line $line_number."
         return 1
       }
-      if [[ "$quote" == '"' ]]; then
-        value="${value//\\\\/\\}"
-        value="${value//\\\"/"}"
-      fi
     else
       if [[ "$value" =~ [[:space:]]# ]]; then value="${value%%[[:space:]]#*}"; fi
-      value="${value%"\${value##*[![:space:]]}"}"
+      value="${value%"${value##*[![:space:]]}"}"
     fi
     printf -v "$key" '%s' "$value"
     export "$key"
