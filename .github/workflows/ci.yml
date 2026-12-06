@@ -85,6 +85,8 @@ jobs:
             "tests/security-regression.sh"
             "tests/events.sh"
             "scripts/release-verify.sh"
+            ".github/workflows/release.yml"
+            "docs/RELEASING.md"
             "tests/release.sh"
           )
 
