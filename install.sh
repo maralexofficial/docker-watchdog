@@ -2,12 +2,12 @@
 set -Eeuo pipefail
 
 REPOSITORY="https://github.com/maralexofficial/docker-watchdog"
-INSTALL_DIR="\${DOCKER_WATCHDOG_INSTALL_DIR:-/opt/docker-watchdog}"
-BIN_DIR="\${DOCKER_WATCHDOG_BIN_DIR:-/usr/local/bin}"
-SYSTEMD_DIR="\${DOCKER_WATCHDOG_SYSTEMD_DIR:-/etc/systemd/system}"
-CRON_FILE="\${DOCKER_WATCHDOG_CRON_FILE:-/etc/cron.d/docker-watchdog}"
-SYSTEMCTL_BIN="\${DOCKER_WATCHDOG_SYSTEMCTL_BIN:-systemctl}"
-REF="\${DOCKER_WATCHDOG_REF:-main}"
+INSTALL_DIR="${DOCKER_WATCHDOG_INSTALL_DIR:-/opt/docker-watchdog}"
+BIN_DIR="${DOCKER_WATCHDOG_BIN_DIR:-/usr/local/bin}"
+SYSTEMD_DIR="${DOCKER_WATCHDOG_SYSTEMD_DIR:-/etc/systemd/system}"
+CRON_FILE="${DOCKER_WATCHDOG_CRON_FILE:-/etc/cron.d/docker-watchdog}"
+SYSTEMCTL_BIN="${DOCKER_WATCHDOG_SYSTEMCTL_BIN:-systemctl}"
+REF="${DOCKER_WATCHDOG_REF:-main}"
 TARGET="$BIN_DIR/docker-watchdog"
 UNINSTALL_TARGET="$BIN_DIR/docker-watchdog-uninstall"
 TEMP_DIR=""
@@ -32,7 +32,7 @@ for command_name in bash tar install ln readlink; do
 done
 
 SOURCE_ROOT=""
-SCRIPT_PATH="\${BASH_SOURCE[0]:-}"
+SCRIPT_PATH="${BASH_SOURCE[0]:-}"
 if [[ -n "$SCRIPT_PATH" && -f "$SCRIPT_PATH" ]]; then
   SCRIPT_DIR="$(cd -- "$(dirname -- "$SCRIPT_PATH")" && pwd -P)"
   if [[ -x "$SCRIPT_DIR/docker-watchdog" && -f "$SCRIPT_DIR/.env.example" ]]; then SOURCE_ROOT="$SCRIPT_DIR"; fi
@@ -92,15 +92,19 @@ if [[ "$systemctl_available" == true && ( -d /run/systemd/system || "${DOCKER_WA
 cron_available=false
 if command -v crontab >/dev/null 2>&1 || command -v cron >/dev/null 2>&1 || command -v crond >/dev/null 2>&1 || [[ "${DOCKER_WATCHDOG_TEST_CRON:-false}" == "true" ]]; then cron_available=true; fi
 
-scheduler="\${DOCKER_WATCHDOG_SCHEDULER:-}"
+scheduler="${DOCKER_WATCHDOG_SCHEDULER:-}"
 if [[ -z "$scheduler" ]]; then
   if [[ -r /dev/tty ]]; then
     printf '\nChoose the monitoring schedule:\n'
     if [[ "$systemd_available" == true ]]; then printf '  1) systemd timer (recommended)\n'; fi
     if [[ "$cron_available" == true ]]; then printf '  2) cron\n'; fi
     printf '  3) Do not schedule (manual checks only)\n'
-    read -r -p "Selection [1]: " selection </dev/tty
-    selection="\${selection:-1}"
+    default_selection=3
+    if [[ "$systemd_available" == true ]]; then default_selection=1
+    elif [[ "$cron_available" == true ]]; then default_selection=2
+    fi
+    read -r -p "Selection [$default_selection]: " selection </dev/tty
+    selection="${selection:-$default_selection}"
     case "$selection" in
       1) scheduler=systemd ;;
       2) scheduler=cron ;;
