@@ -1,5 +1,13 @@
 #!/usr/bin/env bash
 
+watchdog_cli_error() {
+  if declare -F watchdog_error >/dev/null 2>&1; then
+    watchdog_error "$@"
+  else
+    printf '[ERROR] %s\\n' "$*" >&2
+  fi
+}
+
 watchdog_notify_test_channel() {
   local channel="$1" hostname timestamp message
   hostname="$(hostname 2>/dev/null || printf 'unknown')"
@@ -9,25 +17,25 @@ watchdog_notify_test_channel() {
   case "$channel" in
     ntfy)
       if [[ "${NTFY_ENABLED:-false}" != true ]]; then
-        printf 'ERROR: ntfy is disabled. Set NTFY_ENABLED=true in %s/.env.\n' "$WATCHDOG_ROOT" >&2
+        watchdog_cli_error "ntfy is disabled. Set NTFY_ENABLED=true in $WATCHDOG_ROOT/.env."
         return 1
       fi
       if watchdog_ntfy_notify "[Docker Watchdog] Test notification" "$message" "$NTFY_PRIORITY" "$NTFY_TAGS"; then
         printf 'SUCCESS: ntfy test notification sent to %s (topic: %s).\n' "$NTFY_SERVER" "$NTFY_TOPIC"
       else
-        printf 'ERROR: ntfy test notification failed. Check server, topic, credentials and connectivity.\n' >&2
+        watchdog_cli_error "ntfy test notification failed. Check server, topic, credentials and connectivity."
         return 1
       fi
       ;;
     smtp)
       if [[ "${SMTP_ENABLED:-false}" != true ]]; then
-        printf 'ERROR: SMTP is disabled. Set SMTP_ENABLED=true in %s/.env.\n' "$WATCHDOG_ROOT" >&2
+        watchdog_cli_error "SMTP is disabled. Set SMTP_ENABLED=true in $WATCHDOG_ROOT/.env."
         return 1
       fi
       if watchdog_smtp_notify "[Docker Watchdog] Test notification" "$message"; then
         printf 'SUCCESS: SMTP test email sent via %s:%s to %s.\n' "$SMTP_HOST" "$SMTP_PORT" "$SMTP_TO"
       else
-        printf 'ERROR: SMTP test email failed. Check host, port, TLS mode, credentials and recipient.\n' >&2
+        watchdog_cli_error "SMTP test email failed. Check host, port, TLS mode, credentials and recipient."
         return 1
       fi
       ;;
@@ -37,13 +45,13 @@ watchdog_notify_test_channel() {
 watchdog_notify_test() {
   local requested="${1:-}" failed=0 tested=0 channel
   if (($# > 1)); then
-    printf 'Usage: docker-watchdog notify-test [ntfy|smtp|all]\n' >&2
+    watchdog_cli_error "Usage: docker-watchdog notify-test [ntfy|smtp|all]"
     return 2
   fi
   case "$requested" in
     ""|all)
       if [[ "${NTFY_ENABLED:-false}" != true && "${SMTP_ENABLED:-false}" != true ]]; then
-        printf 'ERROR: No notification channel is enabled. Enable NTFY_ENABLED or SMTP_ENABLED in %s/.env.\n' "$WATCHDOG_ROOT" >&2
+        watchdog_cli_error "No notification channel is enabled. Enable NTFY_ENABLED or SMTP_ENABLED in $WATCHDOG_ROOT/.env."
         return 1
       fi
       for channel in ntfy smtp; do
@@ -58,7 +66,7 @@ watchdog_notify_test() {
       watchdog_notify_test_channel "$requested" || failed=1
       ;;
     *)
-      printf 'ERROR: Unknown notification channel: %s\nUsage: docker-watchdog notify-test [ntfy|smtp|all]\n' "$requested" >&2
+      watchdog_cli_error "Unknown notification channel: $requested. Usage: docker-watchdog notify-test [ntfy|smtp|all]"
       return 2
       ;;
   esac
