@@ -69,9 +69,11 @@ jobs:
             "src/integrations/smtp/transport.sh"
             "src/integrations/docker/docker.sh"
             "src/integrations/watchtower/watchtower.sh"
+            "src/integrations/watchtower/hook.sh"
             "src/core/container_monitor.sh"
             "src/core/daily_report.sh"
             "tests/monitoring.sh"
+            "tests/watchtower.sh"
             ".env.example"
             "VERSION"
             "tests/run.sh"
@@ -87,7 +89,7 @@ jobs:
             fi
           done
 
-          if [[ ! -x docker-watchdog || ! -x install.sh || ! -x tests/run.sh || ! -x tests/reports.sh ]]; then
+          if [[ ! -x docker-watchdog || ! -x install.sh || ! -x tests/run.sh || ! -x tests/reports.sh || ! -x tests/watchtower.sh ]]; then
             echo "::error::CLI, installer and test runners must be executable"
             exit 1
           fi

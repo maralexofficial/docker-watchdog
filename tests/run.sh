@@ -166,12 +166,12 @@ DOCKER
   export WATCHDOG_MAINTENANCE_TIMEOUT=2
   export WATCHDOG_LOG_FILE="$TEMP_DIR/watchtower/watchdog.log"
   mkdir -p "$WATCHDOG_MAINTENANCE_DIR" "$TEMP_DIR/watchtower"
-  marker="$(watchdog_watchtower_marker_path "web/app")"
-  [[ "$marker" == "$WATCHDOG_MAINTENANCE_DIR/web_app.pre-update" ]] || fail "Watchtower marker path sanitization"
-  printf '%s\n' "active" > "$marker"
-  watchdog_watchtower_maintenance_active "web/app" || fail "active Watchtower maintenance marker was ignored"
+  marker="$(watchdog_watchtower_marker_path "web_app")"
+  [[ "$marker" == "$WATCHDOG_MAINTENANCE_DIR/web_app.pre-update" ]] || fail "Watchtower marker path"
+  printf '%s\n' "docker-watchdog-watchtower:v1:web_app" > "$marker"
+  watchdog_watchtower_maintenance_active "web_app" || fail "active Watchtower maintenance marker was ignored"
   touch -d "@$(($(date +%s) - 5))" "$marker"
-  if watchdog_watchtower_maintenance_active "web/app"; then fail "expired Watchtower marker remained active"; fi
+  if watchdog_watchtower_maintenance_active "web_app"; then fail "expired Watchtower marker remained active"; fi
   [[ ! -e "$marker" ]] || fail "expired Watchtower marker was not removed"
   pass "Watchtower maintenance marker lifecycle and timeout"
 )
@@ -209,6 +209,7 @@ printf '\nAll CI smoke tests passed.\n'
 
 bash "$ROOT/tests/recovery.sh"
 bash "$ROOT/tests/monitoring.sh"
+bash "$ROOT/tests/watchtower.sh"
 
 bash "$ROOT/tests/reports.sh"
 
