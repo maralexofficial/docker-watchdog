@@ -2,6 +2,24 @@
 
 All notable changes to Docker Watchdog are documented here.
 
+## [0.6.0] - 2026-12-06
+
+### Added
+- Guided one-command Linux installer using `curl | sudo bash`.
+- Automatic creation of `/opt/docker-watchdog` and registration of `/usr/local/bin/docker-watchdog`.
+- Automatic secure first-run `.env` creation with mode `0600`.
+- Installer preserves existing `.env` configuration and runtime data during reinstallation.
+- Automated installer integration test for setup, command registration, permissions and configuration preservation.
+
+### Changed
+- Installation documentation now leads with the one-command installer; Git is no longer required for a standard installation.
+- `VERSION` and npm package metadata are synchronized at `0.6.0`.
+
+### Security
+- Installer requires root for the default system-wide installation.
+- Installer refuses to overwrite an unrelated existing command in `/usr/local/bin`.
+- Installer does not start monitoring, create schedules or change Docker configuration.
+
 ## [0.5.0] - 2026-12-05
 
 ### Added
