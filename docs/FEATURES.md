@@ -319,24 +319,24 @@ Then run `docker-watchdog-uninstall` as the same user who installed the global n
 
 Docker Watchdog keeps two independent logs:
 
-- `/var/log/docker-watchdog/monitoring.log` is the monitoring event log. It receives the same rendered message body as ntfy and SMTP. Container-related events include the Docker container name. It can be enabled without any notification integration.
-- `/var/log/docker-watchdog/watchdog.log` is the technical application log. It records internal diagnostics and supports DEBUG, INFO, WARN and ERROR levels.
+- `log/monitoring.log` (inside the project root) is the monitoring event log. It receives the same rendered message body as ntfy and SMTP. Container-related events include the Docker container name. It can be enabled without any notification integration.
+- `log/watchdog.log` (inside the project root) is the technical application log. It records internal diagnostics and supports DEBUG, INFO, WARN and ERROR levels.
 
 Control them independently with `MONITORING_LOG_ENABLED`, `MONITORING_LOG_FILE`, `WATCHDOG_LOG_ENABLED`, `WATCHDOG_LOG_FILE` and `WATCHDOG_LOG_LEVEL`. Both logs are enabled by default; either can be disabled without affecting the other. The application log's level also controls console output.
 
 System installation:
 
 ```bash
-sudo tail -f /var/log/docker-watchdog/monitoring.log
-sudo tail -f /var/log/docker-watchdog/watchdog.log
+sudo tail -f /opt/docker-watchdog/log/monitoring.log
+sudo tail -f /opt/docker-watchdog/log/watchdog.log
 sudo journalctl -u docker-watchdog.service -f
 ```
 
 npm installation (default project root):
 
 ```bash
-tail -f /var/log/docker-watchdog/monitoring.log
-tail -f /var/log/docker-watchdog/watchdog.log
+tail -f ~/.local/share/docker-watchdog/log/monitoring.log
+tail -f ~/.local/share/docker-watchdog/log/watchdog.log
 ```
 
 Common checks:
