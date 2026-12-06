@@ -162,12 +162,14 @@ REPORT_DATE="$(TZ="$TIMEZONE" date '+%Y-%m-%d')"
 REPORT_HOUR="$(TZ="$TIMEZONE" date '+%H%M')"
 if watchdog_report_is_due "$REPORT_DATE" "$REPORT_HOUR"; then
   log "Writing daily status report."
-  REPORT_MESSAGE="$(watchdog_report_build_message "$REPORT_DATE" "$CONTAINER_NAMES" "$((UP_COUNT + DOWN_COUNT + UNKNOWN_COUNT + MAINTENANCE_COUNT))" "$UP_COUNT" "$DOWN_COUNT" "$UNKNOWN_COUNT" "$MAINTENANCE_COUNT" "$RESTART_ATTEMPT_COUNT" "$RESTART_EXHAUSTED_COUNT")" || {
+  REPORT_MESSAGE="$(watchdog_report_build_message "$REPORT_DATE" "$CONTAINER_NAMES" "$((UP_COUNT + DOWN_COUNT + UNKNOWN_COUNT + MAINTENANCE_COUNT))" "$UP_COUNT" "$DOWN_COUNT" "$UNKNOWN_COUNT" "$MAINTENANCE_COUNT")" || {
     watchdog_log_error "Could not build daily report."
     exit 1
   }
   if notify_event daily_report "" "$REPORT_MESSAGE" "3" "white_check_mark,calendar"; then
-    if watchdog_report_mark_sent "$REPORT_DATE"; then log "Daily status report recorded successfully."
+    if watchdog_report_mark_sent "$REPORT_DATE"; then
+      watchdog_report_cleanup || watchdog_log_warn "Could not clean up expired daily report history."
+      log "Daily status report recorded successfully."
     else watchdog_log_error "Could not save daily report date."; fi
   else
     watchdog_log_error "Daily report output failed; it will be retried."
