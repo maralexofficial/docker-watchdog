@@ -83,8 +83,10 @@ jobs:
             exit 1
           fi
 
-      - name: Validate Node.js launcher
-        run: node --check bin/docker-watchdog.js
+      - name: Validate Node.js launchers
+        run: |
+          node --check bin/docker-watchdog.js
+          node --check bin/docker-watchdog-uninstall.js
 
       - name: Validate Bash syntax
         shell: bash
@@ -119,7 +121,7 @@ jobs:
           const fs = require("node:fs");
           const pack = JSON.parse(fs.readFileSync(process.argv[2], "utf8"))[0];
           const files = new Set(pack.files.map(file => file.path));
-          for (const required of ["package.json", "bin/docker-watchdog.js", "docker-watchdog", "VERSION", ".env.example", "CHANGELOG.md", "bootstrap/config.sh", "src/cli/main.sh"]) {
+          for (const required of ["package.json", "bin/docker-watchdog.js", "bin/docker-watchdog-uninstall.js", "docker-watchdog", "VERSION", ".env.example", "CHANGELOG.md", "bootstrap/config.sh", "src/cli/main.sh"]) {
             if (!files.has(required)) throw new Error("npm package is missing " + required);
           }
           for (const forbidden of [".env", "install.sh", "tests/run.sh", ".github/workflows/ci.yml"]) {
