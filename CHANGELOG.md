@@ -1,3 +1,33 @@
+# Changelog
+
+All notable changes to Docker Watchdog are documented here.
+
+## [0.9.0] - 2026-12-06
+
+### Added
+- SMTP email notification transport using curl with STARTTLS, implicit TLS and optional plain SMTP modes.
+- Independent `SMTP_ENABLED` configuration; ntfy and SMTP can be enabled simultaneously.
+- SMTP authentication, configurable sender, multiple comma-separated recipients and delivery timeout.
+- Generic `docker-watchdog notify-test` command with optional `ntfy`, `smtp` or `all` selector.
+- Automated tests for notification fan-out, channel selection, disabled channels, transport failures, SMTP authentication, recipients and TLS modes.
+
+### Changed
+- Normal alerts, recovery notifications and daily reports are delivered through every enabled notification channel.
+- Removed the ntfy-specific `ntfy-test` alias; the generic command is now the sole notification test interface.
+- README, configuration reference and feature guide document SMTP and generic notification testing.
+- `VERSION` and npm package metadata are synchronized at `0.9.0`.
+
+## [0.8.0] - 2026-12-06
+
+### Added
+- CLI command `docker-watchdog notify-test` and alias `docker-watchdog ntfy-test` to send a real test notification through the configured ntfy server, topic, authentication, priority and tags.
+- Automated tests for notification command routing, disabled-notification handling, transport failures and Basic Auth.
+
+### Changed
+- README now follows the standard project structure and table of contents.
+- Configuration and feature guides document the notification test command and its usage.
+- `VERSION` and npm package metadata are synchronized at `0.8.0`.
+
 ## [0.7.1] - 2026-12-06
 
 ### Added
@@ -7,8 +37,8 @@
 - Integration tests cover cancellation and confirmed npm cleanup.
 
 ### Changed
-- README now documents complete removal for both the system installer and npm installation.
-- `VERSION` and npm package metadata are synchronized at `0.7.1`.
+- README documents complete removal for both the system installer and npm installation.
+- `VERSION` and npm package metadata were synchronized at `0.7.1`.
 
 ### Security
 - npm uninstallation requires an interactive terminal and the exact confirmation phrase.
@@ -27,29 +57,13 @@
 - Integration tests for scheduler installation, reinstall preservation, confirmation handling and complete cleanup.
 
 ### Changed
-- The primary installer now configures automatic monitoring by default when systemd or cron is available.
-- `VERSION` and npm package metadata are synchronized at `0.7.0`.
+- The primary installer configures automatic monitoring by default when systemd or cron is available.
+- `VERSION` and npm package metadata were synchronized at `0.7.0`.
 
 ### Security
 - Uninstallation explicitly warns that local `.env` credentials and runtime data will be permanently deleted.
 - A mismatched or missing confirmation leaves the installation untouched.
 - Docker containers, images, volumes and Docker daemon configuration are never removed or modified by the uninstaller.
-
-# Changelog
-
-All notable changes to Docker Watchdog are documented here.
-
-## [0.8.0] - 2026-12-06
-
-### Added
-- CLI command `docker-watchdog notify-test` and alias `docker-watchdog ntfy-test` to send a real test notification through the configured ntfy server, topic, authentication, priority and tags.
-- Automated tests for notification command routing, disabled-notification handling, transport failures and Basic Auth.
-
-### Changed
-- README now follows the standard project structure and table of contents.
-- Configuration and feature guides document the notification test command and its usage.
-- `VERSION` and npm package metadata are synchronized at `0.8.0`.
-
 
 ## [0.6.0] - 2026-12-06
 
@@ -61,8 +75,8 @@ All notable changes to Docker Watchdog are documented here.
 - Automated installer integration test for setup, command registration, permissions and configuration preservation.
 
 ### Changed
-- Installation documentation now leads with the one-command installer; Git is no longer required for a standard installation.
-- `VERSION` and npm package metadata are synchronized at `0.6.0`.
+- Installation documentation leads with the one-command installer; Git is no longer required for a standard installation.
+- `VERSION` and npm package metadata were synchronized at `0.6.0`.
 
 ### Security
 - Installer requires root for the default system-wide installation.
@@ -79,8 +93,8 @@ All notable changes to Docker Watchdog are documented here.
 - npm package manifest validation and launcher smoke tests in GitHub Actions.
 
 ### Changed
-- `VERSION` and `package.json` are synchronized at `0.5.0`.
-- Relative runtime paths now resolve against `WATCHDOG_DATA_DIR`, while Git checkout installations continue to use the project directory by default.
+- `VERSION` and npm package metadata were synchronized at `0.5.0`.
+- Relative runtime paths resolve against `WATCHDOG_DATA_DIR`, while Git checkout installations continue to use the project directory by default.
 - npm package contents are explicitly allow-listed; local configuration, tests, installer and CI files are excluded from the published archive.
 - Node.js 22 or newer is required for npm installations.
 
@@ -91,4 +105,4 @@ All notable changes to Docker Watchdog are documented here.
 - npm installation does not start services, create schedules, or modify Docker configuration.
 
 ### Configuration location
-- Removed the `DOCKER_WATCHDOG_ENV` override. The Bash runtime always reads `.env` from `WATCHDOG_ROOT`; npm creates a private project root and links the packaged runtime components into it.
+- The `DOCKER_WATCHDOG_ENV` override is not supported. The Bash runtime always reads `.env` from `WATCHDOG_ROOT`; npm creates a private project root and links the packaged runtime components into it.
