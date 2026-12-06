@@ -19,13 +19,15 @@ chmod 0755 "$SYSTEMCTL_BIN"
 export SYSTEMCTL_LOG="$TEMP_DIR/systemctl.log"
 
 run_installer() {
+  local selected_scheduler="${1:-systemd}"
   DOCKER_WATCHDOG_INSTALL_DIR="$INSTALL_DIR" \
   DOCKER_WATCHDOG_BIN_DIR="$BIN_DIR" \
   DOCKER_WATCHDOG_SYSTEMD_DIR="$SYSTEMD_DIR" \
   DOCKER_WATCHDOG_CRON_FILE="$CRON_FILE" \
   DOCKER_WATCHDOG_SYSTEMCTL_BIN="$SYSTEMCTL_BIN" \
   DOCKER_WATCHDOG_TEST_SYSTEMD=true \
-  DOCKER_WATCHDOG_SCHEDULER=systemd \
+  DOCKER_WATCHDOG_TEST_CRON=true \
+  DOCKER_WATCHDOG_SCHEDULER="$selected_scheduler" \
     bash "$ROOT/install.sh"
 }
 
@@ -48,6 +50,11 @@ chmod 0600 "$INSTALL_DIR/.env"
 run_installer >"$TEMP_DIR/second-install.log"
 grep -q '^NTFY_TOKEN=preserve-this-value$' "$INSTALL_DIR/.env" || { echo "FAIL: existing configuration was overwritten" >&2; exit 1; }
 grep -q 'Existing configuration preserved' "$TEMP_DIR/second-install.log" || { echo "FAIL: installer did not report configuration preservation" >&2; exit 1; }
+
+run_installer cron >"$TEMP_DIR/cron-install.log"
+[[ -f "$CRON_FILE" ]] || { echo "FAIL: cron schedule was not installed" >&2; exit 1; }
+grep -q '\* \* \* \* \* root .*/docker-watchdog check' "$CRON_FILE" || { echo "FAIL: cron schedule entry is incorrect" >&2; exit 1; }
+[[ ! -e "$SYSTEMD_DIR/docker-watchdog.timer" && ! -e "$SYSTEMD_DIR/docker-watchdog.service" ]] || { echo "FAIL: switching to cron left systemd units behind" >&2; exit 1; }
 
 printf 'NO\n' | DOCKER_WATCHDOG_INSTALL_DIR="$INSTALL_DIR" DOCKER_WATCHDOG_BIN_DIR="$BIN_DIR" DOCKER_WATCHDOG_SYSTEMD_DIR="$SYSTEMD_DIR" DOCKER_WATCHDOG_CRON_FILE="$CRON_FILE" DOCKER_WATCHDOG_SYSTEMCTL_BIN="$SYSTEMCTL_BIN" bash "$ROOT/uninstall.sh" >"$TEMP_DIR/uninstall-cancel.log"
 [[ -d "$INSTALL_DIR" && -f "$INSTALL_DIR/.env" ]] || { echo "FAIL: uninstaller removed data without confirmation" >&2; exit 1; }
