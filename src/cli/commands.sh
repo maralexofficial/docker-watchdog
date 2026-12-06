@@ -10,6 +10,11 @@ watchdog_notify_test_channel() {
   watchdog_message_template notification_test "" "$hostname" "Time: $timestamp" || return 1
   title="$EVENT_TITLE"; message="$EVENT_MESSAGE"
   case "$channel" in
+    log)
+      if [[ "${MONITORING_LOG_ENABLED:-true}" != true ]]; then watchdog_cli_error "Monitoring log is disabled. Set MONITORING_LOG_ENABLED=true in $WATCHDOG_ROOT/.env."; return 1; fi
+      if watchdog_monitoring_log INFO "$message"; then
+        printf 'SUCCESS: monitoring log test written to %s.\\n' "$MONITORING_LOG_FILE"
+      else watchdog_cli_error "Monitoring log test failed. Check the log path and filesystem permissions."; return 1; fi ;;
     ntfy)
       if [[ "${NTFY_ENABLED:-false}" != true ]]; then watchdog_cli_error "ntfy is disabled. Set NTFY_ENABLED=true in $WATCHDOG_ROOT/.env."; return 1; fi
       if watchdog_ntfy_notify "$title" "$message" "$NTFY_PRIORITY" "$NTFY_TAGS"; then
@@ -24,18 +29,18 @@ watchdog_notify_test_channel() {
 }
 watchdog_notify_test() {
   local requested="${1:-}" failed=0 tested=0 channel
-  if (($# > 1)); then watchdog_cli_error "Usage: docker-watchdog notify-test [ntfy|smtp|all]"; return 2; fi
+  if (($# > 1)); then watchdog_cli_error "Usage: docker-watchdog notify-test [log|ntfy|smtp|all]"; return 2; fi
   case "$requested" in
     ""|all)
-      if [[ "${NTFY_ENABLED:-false}" != true && "${SMTP_ENABLED:-false}" != true ]]; then
-        watchdog_cli_error "No notification channel is enabled. Enable NTFY_ENABLED or SMTP_ENABLED in $WATCHDOG_ROOT/.env."; return 1
+      if [[ "${MONITORING_LOG_ENABLED:-true}" != true && "${NTFY_ENABLED:-false}" != true && "${SMTP_ENABLED:-false}" != true ]]; then
+        watchdog_cli_error "No event output is enabled. Enable MONITORING_LOG_ENABLED, NTFY_ENABLED or SMTP_ENABLED in $WATCHDOG_ROOT/.env."; return 1
       fi
-      for channel in ntfy smtp; do
-        if [[ "$channel" == ntfy && "${NTFY_ENABLED:-false}" == true ]] || [[ "$channel" == smtp && "${SMTP_ENABLED:-false}" == true ]]; then
+      for channel in log ntfy smtp; do
+        if [[ "$channel" == log && "${MONITORING_LOG_ENABLED:-true}" == true ]] || [[ "$channel" == ntfy && "${NTFY_ENABLED:-false}" == true ]] || [[ "$channel" == smtp && "${SMTP_ENABLED:-false}" == true ]]; then
           ((tested += 1)); watchdog_notify_test_channel "$channel" || failed=1
         fi
       done ;;
-    ntfy|smtp) ((tested += 1)); watchdog_notify_test_channel "$requested" || failed=1 ;;
+    log|ntfy|smtp) ((tested += 1)); watchdog_notify_test_channel "$requested" || failed=1 ;;
     *) watchdog_cli_error "Unknown notification channel: $requested. Usage: docker-watchdog notify-test [ntfy|smtp|all]"; return 2 ;;
   esac
   (( tested > 0 )) || return 1
@@ -58,7 +63,7 @@ Docker Watchdog
 Usage: docker-watchdog <command> [arguments]
 Commands:
   check        Run container monitoring
-  notify-test  Test all enabled channels or one: ntfy, smtp, all
+  notify-test  Test all enabled outputs or one: log, ntfy, smtp, all
   status       Show runtime and configuration status
   version      Show version
   help         Show this help
