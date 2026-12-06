@@ -198,7 +198,11 @@ The watchdog rejects invalid values before running a command. Among other checks
 - `NTFY_TOPIC` may contain only letters, numbers, underscores and hyphens.
 - Token authentication and Basic Auth cannot be enabled together.
 - Basic Auth username and password must either both be set or both be empty.
-- `SMTP_PORT` must be between 1 and 65535; `SMTP_TIMEOUT` must be a positive integer.\n- `SMTP_SECURITY` must be `starttls`, `ssl` or `none`.\n- SMTP username and password must either both be set or both be empty.\n- When SMTP is enabled, host, sender and at least one valid recipient are required.\n- `WATCHDOG_DAILY_REPORT_TIME` must use 24-hour `HH:MM` notation.
+- `SMTP_PORT` must be between 1 and 65535; `SMTP_TIMEOUT` must be a positive integer.
+- `SMTP_SECURITY` must be `starttls`, `ssl` or `none`.
+- SMTP username and password must either both be set or both be empty.
+- When SMTP is enabled, host, sender and at least one valid recipient are required.
+- `WATCHDOG_DAILY_REPORT_TIME` must use 24-hour `HH:MM` notation.
 
 ## Related documentation
 
