@@ -7,7 +7,8 @@ watchdog_error(){ printf '%s\n' "$*" >&2; }
 export WATCHDOG_ROOT="$TMP/config"; mkdir -p "$WATCHDOG_ROOT"
 printf 'NTFY_ENABLED=false\nNTFY_TOKEN="$(touch %s/SHOULD_NOT_EXECUTE)"\n' "$TMP" > "$WATCHDOG_ROOT/.env"
 watchdog_load_config || { echo "FAIL: inert command substitution text was rejected" >&2; exit 1; }
-[[ "$NTFY_TOKEN" == '$(touch SHOULD_NOT_EXECUTE)' ]] || { echo "FAIL: command substitution text was not retained literally" >&2; exit 1; }
+expected_token="$(printf '$(touch %s/SHOULD_NOT_EXECUTE)' "$TMP")"
+[[ "$NTFY_TOKEN" == "$expected_token" ]] || { echo "FAIL: command substitution text was not retained literally" >&2; exit 1; }
 [[ ! -e "$TMP/SHOULD_NOT_EXECUTE" ]]
 cat > "$WATCHDOG_ROOT/.env" <<'ENV'
 NTFY_ENABLED=false
