@@ -90,7 +90,7 @@ sudo docker-watchdog notify-test log
 sudo docker-watchdog notify-test all
 ```
 
-For npm installations, omit `sudo`. With no argument, the command tests every enabled output. Select `log`, `ntfy` or `smtp` to test one output; `all` tests every enabled output. A requested disabled channel is an error. Success is reported separately for each channel, and the command returns a non-zero status if any delivery fails. It does not need a Docker monitoring check.
+For npm installations, omit `sudo`. With no argument, the command tests every enabled output. Select `log`, `ntfy` or `smtp` to test one output; `all` tests every enabled output. A requested disabled output is an error. Success is reported separately for each output, and the command returns a non-zero status if any delivery fails. It does not need a Docker monitoring check.
 
 ### Troubleshooting notifications
 
@@ -177,7 +177,6 @@ The CLI command is `docker-watchdog` for both installation methods.
 | `docker-watchdog notify-test ntfy` | Test ntfy only. |
 | `docker-watchdog notify-test smtp` | Test SMTP only. |
 | `docker-watchdog notify-test log` | Write the shared test message to the monitoring event log only. |
-| `docker-watchdog notify-test log` | Write the shared test message to the monitoring event log only. |
 | `docker-watchdog notify-test all` | Test every enabled output. |
 
 System installation commands generally require root because the system scheduler runs the watchdog as root and needs Docker daemon access:
@@ -194,7 +193,7 @@ docker-watchdog status
 docker-watchdog check
 ```
 
-`notify-test` sends real test messages through all enabled channels, or a selected channel when requested. It does not require Docker monitoring to run. The CLI does not provide scheduler-management or configuration-editing subcommands.
+`notify-test` writes a test event to the monitoring log and sends real test messages through enabled network channels, or a selected output when requested. It does not require Docker monitoring to run. The CLI does not provide scheduler-management or configuration-editing subcommands.
 
 ## Scheduling
 
