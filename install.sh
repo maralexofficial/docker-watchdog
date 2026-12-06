@@ -59,7 +59,8 @@ if [[ -z "$SOURCE_ROOT" ]]; then
   TEMP_DIR="$(mktemp -d)"
   mkdir -p "$TEMP_DIR/source"
   ARCHIVE="$TEMP_DIR/docker-watchdog.tar.gz"
-  curl --fail --silent --show-error --location "$REPOSITORY/archive/refs/heads/$REF.tar.gz" -o "$ARCHIVE" || fail "Could not download the repository archive from GitHub."
+  [[ "$REF" =~ ^[A-Za-z0-9._/-]+$ && "$REF" != *".."* ]] || fail "Invalid source ref: $REF"
+  curl --fail --silent --show-error --location "$REPOSITORY/archive/$REF.tar.gz" -o "$ARCHIVE" || fail "Could not download the repository archive from GitHub."
   tar -xzf "$ARCHIVE" --strip-components=1 -C "$TEMP_DIR/source" || fail "Could not extract the downloaded repository archive."
   SOURCE_ROOT="$TEMP_DIR/source"
 fi

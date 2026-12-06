@@ -84,6 +84,8 @@ jobs:
             "tests/docker-lifecycle.sh"
             "tests/security-regression.sh"
             "tests/events.sh"
+            "scripts/release-verify.sh"
+            "tests/release.sh"
           )
 
           for file in "${required_files[@]}"; do
@@ -93,7 +95,7 @@ jobs:
             fi
           done
 
-          if [[ ! -x docker-watchdog || ! -x install.sh || ! -x tests/run.sh || ! -x tests/reports.sh || ! -x tests/watchtower.sh || ! -x tests/smtp.sh || ! -x tests/docker-lifecycle.sh || ! -x tests/security-regression.sh ]]; then
+          if [[ ! -x docker-watchdog || ! -x install.sh || ! -x tests/run.sh || ! -x tests/reports.sh || ! -x tests/watchtower.sh || ! -x tests/smtp.sh || ! -x tests/docker-lifecycle.sh || ! -x tests/security-regression.sh || ! -x scripts/release-verify.sh || ! -x tests/release.sh ]]; then
             echo "::error::CLI, installer and test runners must be executable"
             exit 1
           fi
@@ -109,7 +111,7 @@ jobs:
           set -Eeuo pipefail
           while IFS= read -r -d '' file; do
             bash -n "$file"
-          done < <(find bootstrap src tests -type f -name '*.sh' -print0)
+          done < <(find bootstrap src tests scripts -type f -name '*.sh' -print0)
           bash -n docker-watchdog
           bash -n install.sh
           bash -n uninstall.sh
