@@ -4,7 +4,33 @@ ROOT="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd -P)"
 TEMP_DIR="$(mktemp -d)"
 trap 'rm -rf "$TEMP_DIR"' EXIT
 fail() { printf 'FAIL: %s\n' "$1" >&2; exit 1; }
-pass() { printf 'PASS: %s\n' "$1"; }
+pass() { printf 'PASS: %s\\n' "$1"; }
+(
+  source "$ROOT/bootstrap/config.sh"
+  watchdog_error() { printf '%s\\n' "$*" >&2; }
+  export WATCHDOG_ROOT="$TEMP_DIR/config-parser"
+  mkdir -p "$WATCHDOG_ROOT"
+  cat > "$WATCHDOG_ROOT/.env" <<'ENV'
+# comments and blank lines are supported
+export WATCHDOG_LABEL="custom.label with spaces"
+NTFY_TOKEN='token with spaces'
+WATCHDOG_LOG_LEVEL=INFO # inline comment
+ENV
+  watchdog_load_config || fail "safe .env parser rejected valid values"
+  [[ "$WATCHDOG_LABEL" == "custom.label with spaces" ]] || fail "quoted .env value was not preserved"
+  [[ "$NTFY_TOKEN" == "token with spaces" ]] || fail "single-quoted .env value was not preserved"
+  [[ "$WATCHDOG_LOG_LEVEL" == INFO ]] || fail "unquoted .env value/comment parsing"
+  cat > "$WATCHDOG_ROOT/.env" <<'ENV'
+NTFY_ENABLED=false
+touch "$TEMP_DIR/config-parser/injected"
+ENV
+  if watchdog_load_config >/dev/null 2>&1; then fail "executable shell syntax in .env was accepted"; fi
+  [[ ! -e "$WATCHDOG_ROOT/injected" ]] || fail ".env parser executed shell content"
+  printf 'NTFY_ENABLED=false\\n' > "$WATCHDOG_ROOT/real.env"
+  ln -sf "$WATCHDOG_ROOT/real.env" "$WATCHDOG_ROOT/.env"
+  if watchdog_load_config >/dev/null 2>&1; then fail ".env symlink was accepted"; fi
+)
+pass "configuration parser treats .env as data and rejects shell execution/symlinks"
 TEST_PROJECT_ROOT="$TEMP_DIR/project-root"
 mkdir -p "$TEST_PROJECT_ROOT"
 ln -s "$ROOT/bootstrap" "$TEST_PROJECT_ROOT/bootstrap"
