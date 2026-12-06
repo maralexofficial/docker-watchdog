@@ -69,6 +69,10 @@ fi
 [[ -f "$SOURCE_ROOT/VERSION" ]] || fail "The VERSION file is missing."
 [[ -f "$SOURCE_ROOT/uninstall.sh" ]] || fail "The uninstaller is missing."
 
+if [[ "${DOCKER_WATCHDOG_TEST_INSTALL:-false}" != "true" ]]; then
+  [[ "$INSTALL_DIR" == "/opt/docker-watchdog" ]] || fail "Refusing a non-standard installation directory outside test mode: $INSTALL_DIR"
+  [[ "$BIN_DIR" == "/usr/local/bin" && "$SYSTEMD_DIR" == "/etc/systemd/system" && "$CRON_FILE" == "/etc/cron.d/docker-watchdog" ]] || fail "Refusing overridden system cleanup paths outside test mode."
+fi
 [[ "$INSTALL_DIR" == /* && "$INSTALL_DIR" != "/" && "$INSTALL_DIR" != "/opt" && "$INSTALL_DIR" != "/usr" && "$INSTALL_DIR" != "/usr/local" && "$INSTALL_DIR" != "/var" && "$INSTALL_DIR" != "/etc" ]] || fail "Unsafe installation directory path: $INSTALL_DIR"
 [[ "${INSTALL_DIR##*/}" == "docker-watchdog" ]] || fail "Installation directory must be named docker-watchdog."
 [[ ! -L "$INSTALL_DIR" ]] || fail "Refusing a symlinked installation directory: $INSTALL_DIR"

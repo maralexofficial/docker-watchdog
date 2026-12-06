@@ -44,7 +44,7 @@ watchdog_smtp_publish() (
     auth_config_value="$SMTP_USERNAME:$SMTP_PASSWORD"
     auth_config_value="${auth_config_value//\\/\\\\}"
     auth_config_value="${auth_config_value//\"/\\\"}"
-    curl "${curl_args[@]}" --config <(printf 'user = "%s"\n' "$auth_config_value") --url "$url"
+    printf 'user = "%s"\n' "$auth_config_value" | curl "${curl_args[@]}" --config - --url "$url"
   else
     curl "${curl_args[@]}" --url "$url"
   fi

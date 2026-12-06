@@ -20,7 +20,7 @@ watchdog_ntfy_publish() {
     auth_config_value="Authorization: Bearer $NTFY_TOKEN"
     auth_config_value="${auth_config_value//\\/\\\\}"
     auth_config_value="${auth_config_value//\"/\\\"}"
-    curl "${curl_args[@]}" --config <(printf 'header = "%s"\n' "$auth_config_value") --data-binary "$message" "$url" >/dev/null
+    printf 'header = "%s"\n' "$auth_config_value" | curl "${curl_args[@]}" --config - --data-binary "$message" "$url" >/dev/null
   elif [[ -n "${NTFY_USERNAME:-}" ]]; then
     [[ "$NTFY_USERNAME:$NTFY_PASSWORD" != *[$'\n'$'\r']* ]] || {
       printf 'ERROR: ntfy credentials must not contain line breaks.\n' >&2
@@ -29,7 +29,7 @@ watchdog_ntfy_publish() {
     auth_config_value="$NTFY_USERNAME:$NTFY_PASSWORD"
     auth_config_value="${auth_config_value//\\/\\\\}"
     auth_config_value="${auth_config_value//\"/\\\"}"
-    curl "${curl_args[@]}" --config <(printf 'user = "%s"\n' "$auth_config_value") --data-binary "$message" "$url" >/dev/null
+    printf 'user = "%s"\n' "$auth_config_value" | curl "${curl_args[@]}" --config - --data-binary "$message" "$url" >/dev/null
   else
     curl "${curl_args[@]}" --data-binary "$message" "$url" >/dev/null
   fi

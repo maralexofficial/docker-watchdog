@@ -85,3 +85,22 @@ printf 'REMOVE\n' | DOCKER_WATCHDOG_HOME="$UNINSTALL_HOME" DOCKER_WATCHDOG_NPM_B
 [[ ! -e "$UNINSTALL_HOME" ]] || { printf 'FAIL: npm uninstaller left project data behind\n' >&2; exit 1; }
 grep -Fq 'uninstall --global @maralexofficial/docker-watchdog' "$MOCK_NPM_LOG" || { printf 'FAIL: npm uninstaller did not remove the global package\n' >&2; exit 1; }
 printf 'PASS: npm uninstaller confirmation, global package removal and project data cleanup\n'
+
+# Existing custom project-root permissions must not be changed by the npm launcher.
+PRESERVE_HOME="$TEMP_DIR/preserve-permissions"
+mkdir -p "$PRESERVE_HOME"
+chmod 0750 "$PRESERVE_HOME"
+printf 'NTFY_ENABLED=false\\n' > "$PRESERVE_HOME/.env"
+DOCKER_WATCHDOG_HOME="$PRESERVE_HOME" node "$ROOT/bin/docker-watchdog.js" version >/dev/null 2>"$TEMP_DIR/preserve-permissions.log"
+[[ "$(stat -c '%a' "$PRESERVE_HOME")" == "750" ]] || { printf 'FAIL: npm launcher changed permissions on an existing data directory\\n' >&2; exit 1; }
+printf 'PASS: npm launcher preserves existing project-root permissions\\n'
+
+# An arbitrary directory without the npm ownership marker must never be deleted.
+UNMANAGED_HOME="$TEMP_DIR/unmanaged-data"
+mkdir -p "$UNMANAGED_HOME"
+printf 'keep-this-file\\n' > "$UNMANAGED_HOME/important.txt"
+if printf 'REMOVE\\n' | DOCKER_WATCHDOG_HOME="$UNMANAGED_HOME" script -q -e -c 'node "$ROOT/bin/docker-watchdog-uninstall.js"' /dev/null >"$TEMP_DIR/npm-uninstall-unmanaged.log" 2>&1; then
+  printf 'FAIL: npm uninstaller accepted an unmanaged directory\\n' >&2; exit 1
+fi
+[[ -f "$UNMANAGED_HOME/important.txt" ]] || { printf 'FAIL: npm uninstaller removed unmanaged user data\\n' >&2; exit 1; }
+printf 'PASS: npm uninstaller refuses unmanaged project roots\\n'
