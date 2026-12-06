@@ -26,7 +26,8 @@ watchdog_notify() {
   return "$NOTIFY_RESULT"
 }
 
-output="$(watchdog_command notify-test)"
+watchdog_command notify-test > "$TEMP_DIR/success-output"
+output="$(<"$TEMP_DIR/success-output")"
 [[ "$NOTIFY_CALLED" == true ]] || { printf 'FAIL: notify-test did not invoke notification transport\n' >&2; exit 1; }
 [[ "${NOTIFY_ARGS[0]}" == "[Docker Watchdog] Test notification" ]] || { printf 'FAIL: unexpected test notification title\n' >&2; exit 1; }
 [[ "${NOTIFY_ARGS[1]}" == *"ntfy delivery is working."* ]] || { printf 'FAIL: test notification body is missing\n' >&2; exit 1; }
