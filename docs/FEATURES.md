@@ -46,34 +46,6 @@ The attempt counter and last-attempt timestamp are persisted. A restart is not a
 
 A successful Docker restart command is not by itself considered recovery: the watchdog checks the container state again after a short wait. It sends a recovery notification only when the container is observed running. Recovery policy is independent for every container.
 
-### Watchtower lifecycle coordination
-
-Docker Watchdog uses Watchtower's per-container lifecycle hooks to suppress monitoring while an image update is in progress. Enable lifecycle hooks on the Watchtower service with `WATCHTOWER_LIFECYCLE_HOOKS=true`. The updated container needs the shared maintenance directory and hook script mounted into it, and must define both lifecycle labels:
-
-```yaml
-services:
-  app:
-    container_name: app
-    labels:
-      watchdog.enable: "true"
-      watchdog.restart: "true"
-      com.centurylinklabs.watchtower.lifecycle.pre-update: "/bin/sh /usr/local/bin/docker-watchdog-watchtower-hook pre-update app"
-      com.centurylinklabs.watchtower.lifecycle.post-update: "/bin/sh /usr/local/bin/docker-watchdog-watchtower-hook post-update app"
-    volumes:
-      - /opt/docker-watchdog/var/maintenance:/run/docker-watchdog/maintenance
-      - /opt/docker-watchdog/src/integrations/watchtower/hook.sh:/usr/local/bin/docker-watchdog-watchtower-hook:ro
-
-  watchtower:
-    environment:
-      WATCHTOWER_LIFECYCLE_HOOKS: "true"
-```
-
-Replace `app` with the exact Docker container name. For every monitored service that Watchtower may update, configure matching pre-update and post-update labels and mount the same maintenance directory and hook script. Adjust the host paths if Docker Watchdog is installed somewhere other than `/opt/docker-watchdog`. The target image must provide `/bin/sh`; the hook is executed inside that container.
-
-The pre-update hook atomically creates a marker before Watchtower stops the old container. The post-update hook removes that container's marker after Watchtower starts the replacement. While a valid marker exists, Docker Watchdog suppresses down alerts and recovery attempts. If the post-update hook cannot run (for example, the container fails to start), the marker expires after `WATCHDOG_MAINTENANCE_TIMEOUT` seconds; monitoring then resumes. A stopped container cannot run lifecycle hooks, so this mechanism cannot protect updates for containers that are already stopped.
-
-Marker names use the exact Docker container name and reject path separators, avoiding collisions caused by lossy filename sanitization. The maintenance directory is a shared writable trust boundary: only mount it into containers whose lifecycle hooks you trust. A container with write access to this directory can create or remove maintenance markers; filesystem validation and the timeout limit accidental or stale markers but do not authenticate a malicious writer.
-
 ## Notifications
 
 Docker Watchdog has three independent event outputs: the local monitoring event log, ntfy over HTTP and SMTP email. The monitoring log is enabled by default and works without network services; ntfy and SMTP are optional and can be enabled independently or together. Both network transports use `curl`; no separate notification daemon is required.
@@ -144,62 +116,56 @@ For npm installations, omit `sudo`. `notify-test` tests the generic notification
 
 ## Watchtower update coordination
 
-Docker Watchdog integrates with Watchtower lifecycle hooks to distinguish an intentional image update from an unexpected container failure.
+Docker Watchdog coordinates with Watchtower through per-container lifecycle hooks. The pre-update hook creates a maintenance marker before Watchtower stops a container; the post-update hook removes it after the replacement starts. While the marker is active, Docker Watchdog suppresses down alerts and automatic recovery for that container.
 
-This is an explicit opt-in integration. Enable Watchtower lifecycle hooks and make a shared writable volume available to the watchdog and to every container that uses the hooks.
+This is an explicit opt-in integration. Enable lifecycle hooks on the Watchtower service with `WATCHTOWER_LIFECYCLE_HOOKS=true`. If Watchtower uses label filtering (`WATCHTOWER_LABEL_ENABLE=true`), each eligible service must also carry `com.centurylinklabs.watchtower.enable=true`.
 
 ### Docker Compose example
 
+The example below assumes a system installation at `/opt/docker-watchdog` and the default host maintenance directory `/opt/docker-watchdog/var/maintenance`. Adjust both host paths to match the actual Docker Watchdog installation and `WATCHDOG_MAINTENANCE_DIR` setting.
+
 ```yaml
 services:
-  watchdog:
-    image: your-watchdog-image
-    environment:
-      WATCHDOG_MAINTENANCE_DIR: /var/lib/docker-watchdog/maintenance
-      WATCHDOG_MAINTENANCE_TIMEOUT: "900"
-    volumes:
-      - watchdog-maintenance:/var/lib/docker-watchdog/maintenance
-
   app:
     image: your-app-image
+    container_name: app
     labels:
       watchdog.enable: "true"
       watchdog.restart: "true"
-      com.centurylinklabs.watchtower.lifecycle.pre-update: "touch /run/docker-watchdog-maintenance/app.pre-update"
-      com.centurylinklabs.watchtower.lifecycle.post-update: "rm -f /run/docker-watchdog-maintenance/app.pre-update"
+      com.centurylinklabs.watchtower.enable: "true"
+      com.centurylinklabs.watchtower.lifecycle.pre-update: "/bin/sh /usr/local/bin/docker-watchdog-watchtower-hook pre-update app"
+      com.centurylinklabs.watchtower.lifecycle.post-update: "/bin/sh /usr/local/bin/docker-watchdog-watchtower-hook post-update app"
     volumes:
-      - watchdog-maintenance:/run/docker-watchdog-maintenance
+      - /opt/docker-watchdog/var/maintenance:/run/docker-watchdog/maintenance
+      - /opt/docker-watchdog/src/integrations/watchtower/hook.sh:/usr/local/bin/docker-watchdog-watchtower-hook:ro
 
   watchtower:
     image: containrrr/watchtower
     environment:
       WATCHTOWER_LIFECYCLE_HOOKS: "true"
-
-volumes:
-  watchdog-maintenance:
+      WATCHTOWER_LABEL_ENABLE: "true"
 ```
 
-The watchdog service and the monitored service mount the same named volume at different paths. The path in `WATCHDOG_MAINTENANCE_DIR` must match the watchdog mount path. The lifecycle hook commands use the monitored container's mount path.
+The `container_name` must match the name passed to both hook commands exactly. Repeat the two lifecycle labels and both volume mounts for every monitored service that Watchtower may update. The maintenance directory is mounted read-write; the hook script is mounted read-only. The target image must provide `/bin/sh`. Watchtower executes the hook inside the target container, not inside the Watchtower container.
 
-The marker filename must be a filesystem-safe version of the container name, followed by `.pre-update`. Docker Watchdog replaces unsupported characters (including slash) with underscores. In the example, `app` is the container name key; adjust it to the actual Docker container name.
+### Lifecycle and failure handling
 
-### Lifecycle
+1. Watchtower runs the pre-update hook inside the running container immediately before stopping it. The hook atomically writes a marker containing the exact container name.
+2. While the marker exists and is within `WATCHDOG_MAINTENANCE_TIMEOUT`, Docker Watchdog skips normal state evaluation, down alerts and automatic recovery for that container.
+3. Watchtower runs the post-update hook after the replacement container starts. The hook removes only that container's marker.
+4. If the post-update hook cannot run (for example, the replacement fails to start), the marker expires after `WATCHDOG_MAINTENANCE_TIMEOUT` seconds (default: 900). The next watchdog check removes the stale marker and resumes normal monitoring.
 
-1. Watchtower runs the pre-update hook inside the monitored container immediately before replacing it. The hook creates the marker file.
-2. While the marker exists and is not expired, Docker Watchdog suppresses down alerts and automatic recovery for that container.
-3. Watchtower runs the post-update hook after the replacement starts. The hook removes the marker.
-4. If the post-update hook never runs, the marker expires after `WATCHDOG_MAINTENANCE_TIMEOUT` seconds (default: 900). The next watchdog check removes the stale marker and resumes normal monitoring.
-
-The watchdog treats a marker as active only while its age is within the configured timeout. If marker metadata cannot be validated, it suppresses recovery as a safety measure and logs the problem.
+Docker container names are validated and used verbatim as marker filenames. This avoids collisions caused by replacing unsupported characters with underscores. Invalid names and symlinked maintenance paths or marker files fail closed: recovery is suppressed rather than risking a false restart.
 
 ### Requirements and limitations
 
 - Watchtower lifecycle hooks must be enabled with `WATCHTOWER_LIFECYCLE_HOOKS=true`.
-- The monitored container must have a working `/bin/sh` for the hook command.
-- The hook process must be able to write to the shared volume; the watchdog must be able to read and remove markers.
+- The monitored container must provide `/bin/sh` and have the hook script mounted at the path used by its labels.
+- The hook process must be able to write to the shared maintenance directory; the watchdog must be able to read and remove markers.
 - Stopped containers cannot execute lifecycle hooks. This integration therefore cannot protect updates for containers that are already stopped.
-- If the shared volume or hook labels are missing or misconfigured, the watchdog cannot confirm that an update is in progress and normal monitoring applies.
-- The Watchtower enable label (`com.centurylabs.watchtower.enable`) is separate from the Docker Watchdog monitoring label (`watchdog.enable`).
+- If the shared directory or hook labels are missing or misconfigured, Watchtower cannot create or clear markers and normal monitoring applies.
+- The maintenance directory is a shared writable trust boundary. Mount it only into containers whose lifecycle hooks you trust. A container with write access can create or remove markers; validation and expiry limit accidental or stale markers but do not authenticate a malicious writer.
+- The Watchtower enable label (`com.centurylinklabs.watchtower.enable`) is separate from the Docker Watchdog monitoring label (`watchdog.enable`).
 
 ## CLI reference
 
