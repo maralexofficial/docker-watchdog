@@ -10,7 +10,7 @@
 
 # Preface
 
-Docker Watchdog is a lightweight, Bash-based monitoring and recovery tool for Docker containers. It helps detect stopped or unhealthy containers, optionally attempts bounded recovery, coordinates with Watchtower updates and sends notifications through ntfy.
+Docker Watchdog is a lightweight, Bash-based monitoring and recovery tool for Docker containers. It helps detect stopped or unhealthy containers, optionally attempts bounded recovery, coordinates with Watchtower updates and sends notifications through ntfy and SMTP email.
 
 The project is designed for Linux servers and keeps configuration and runtime data in a clearly defined project directory.
 
@@ -21,7 +21,7 @@ This repository contains the complete Docker Watchdog implementation, including:
 * A modular Bash runtime and command-line interface.
 * Docker integration for container discovery, health checks and restart operations.
 * Watchtower lifecycle-hook coordination to prevent false alerts and recovery attempts during image updates.
-* Generic ntfy HTTP notifications using `curl`, including a daily status report and a manual notification test.
+* Independent ntfy HTTP and SMTP email notification channels, including daily status reports and a generic manual delivery test.
 * A guided system installer and confirmation-protected uninstaller.
 * An optional npm distribution wrapper around the existing Bash implementation.
 
@@ -35,15 +35,15 @@ The project does not replace Docker or Watchtower. It complements them with moni
 | Automatic recovery | Restarts containers only when `watchdog.restart=true` is also set. |
 | Recovery protection | Limits consecutive attempts and applies a per-container cooldown. |
 | Watchtower coordination | Suppresses alerts and recovery while a valid lifecycle maintenance marker exists. |
-| ntfy notifications | Sends down, recovery and daily report notifications. |
+| Notifications | Sends down, recovery and daily report notifications through ntfy, SMTP email or both. |
 | Notification test | Sends a test message with `docker-watchdog notify-test`. |
 | Scheduling | Supports systemd timer, cron or manual checks with the system installer. |
 | Configuration | Reads `.env` directly from the Docker Watchdog project root. |
 
 Detailed documentation:
 
-* [Configuration reference](docs/CONFIGURATION.md) — every supported `.env` setting, defaults, paths and ntfy authentication.
-* [Features and operating guide](docs/FEATURES.md) — monitoring behavior, Docker labels, recovery, Watchtower, ntfy, CLI and troubleshooting.
+* [Configuration reference](docs/CONFIGURATION.md) — every supported `.env` setting, defaults, paths, ntfy and SMTP authentication.
+* [Features and operating guide](docs/FEATURES.md) — monitoring behavior, Docker labels, recovery, Watchtower, notifications, CLI and troubleshooting.
 
 # Installation
 
@@ -70,11 +70,11 @@ sudo nano /opt/docker-watchdog/.env
 sudo docker-watchdog status
 ```
 
-The `.env` file always resides directly in the project root. Keep it private; it may contain ntfy credentials.
+The `.env` file always resides directly in the project root. Keep it private; it may contain ntfy and SMTP credentials.
 
 ## Alternative: npm
 
-Requirements: Linux, Node.js 22 or newer, Bash, Docker CLI and `curl` when ntfy notifications are enabled.
+Requirements: Linux, Node.js 22 or newer, Bash, Docker CLI and `curl` when ntfy or SMTP notifications are enabled.
 
 ```bash
 npm install --global @maralexofficial/docker-watchdog
@@ -180,6 +180,39 @@ sudo docker-watchdog notify-test
 For npm, run `docker-watchdog notify-test` without `sudo`. The command sends a real message to the configured server and topic. It requires `NTFY_ENABLED=true`; a successful result confirms that the configured transport accepted the message. It does not require a Docker monitoring check.
 
 See the [ntfy configuration and troubleshooting guide](docs/CONFIGURATION.md#ntfy-notifications) for all settings, authentication details and troubleshooting.
+
+## Configure SMTP email
+
+SMTP is configured independently from ntfy. Both channels can be enabled at the same time. Add the following to the project-root `.env` and replace the example values:
+
+```dotenv
+SMTP_ENABLED=true
+SMTP_HOST=mail.example.net
+SMTP_PORT=587
+SMTP_SECURITY=starttls
+SMTP_USERNAME=watchdog@example.net
+SMTP_PASSWORD=replace-with-your-mailbox-password
+SMTP_FROM=watchdog@example.net
+SMTP_TO=admin@example.net
+SMTP_TIMEOUT=15
+```
+
+Use `SMTP_SECURITY=starttls` for STARTTLS (normally port 587), `ssl` for implicit TLS (normally port 465), or `none` only on a trusted network. Multiple recipients can be separated with commas. Keep SMTP credentials private and do not commit them.
+
+## Test notification delivery
+
+The generic test command tests every enabled channel by default:
+
+```bash
+sudo docker-watchdog notify-test
+sudo docker-watchdog notify-test ntfy
+sudo docker-watchdog notify-test smtp
+sudo docker-watchdog notify-test all
+```
+
+For npm installations, omit `sudo`. An explicitly requested but disabled channel is reported as an error. When no channel is enabled, the default command fails clearly. The command returns a non-zero exit status if any requested delivery fails.
+
+See the [complete notification configuration guide](docs/CONFIGURATION.md#smtp-email-notifications) for all SMTP options and TLS details.
 
 ## Watchtower integration
 
