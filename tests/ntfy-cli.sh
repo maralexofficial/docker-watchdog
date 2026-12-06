@@ -35,7 +35,8 @@ output="$(watchdog_command notify-test)"
 printf 'PASS: ntfy test command uses configured transport settings\n'
 
 NOTIFY_CALLED=false
-output="$(watchdog_cli ntfy-test)"
+watchdog_cli ntfy-test > "$TEMP_DIR/alias-output"
+output="$(<"$TEMP_DIR/alias-output")"
 [[ "$NOTIFY_CALLED" == true && "$output" == *"SUCCESS: Test notification sent"* ]] || { printf 'FAIL: ntfy-test alias was not routed by the CLI\n' >&2; exit 1; }
 printf 'PASS: ntfy-test CLI alias\n'
 
