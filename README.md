@@ -176,7 +176,7 @@ Send a test message:
 sudo docker-watchdog notify-test
 ```
 
-For npm, omit `sudo`. The generic command tests all enabled channels by default; append `log`, `ntfy`, `smtp` or `all` to select the output(s). It returns a non-zero exit status if a delivery fails and does not require a Docker monitoring check.
+For npm, omit `sudo`. The generic command tests all enabled outputs by default; append `log`, `ntfy`, `smtp` or `all` to select the output(s). It returns a non-zero exit status if a delivery fails and does not require a Docker monitoring check.
 
 See the [ntfy configuration and troubleshooting guide](docs/CONFIGURATION.md#ntfy-notifications) for all settings, authentication details and troubleshooting.
 
@@ -200,7 +200,7 @@ Use `SMTP_SECURITY=starttls` for STARTTLS (normally port 587), `ssl` for implici
 
 ## Test notification delivery
 
-The generic test command tests every enabled channel by default:
+The generic test command tests every enabled output by default:
 
 ```bash
 sudo docker-watchdog notify-test
@@ -210,7 +210,7 @@ sudo docker-watchdog notify-test log
 sudo docker-watchdog notify-test all
 ```
 
-For npm installations, omit `sudo`. An explicitly requested but disabled channel is reported as an error. When all three outputs are disabled, the default command fails clearly. The command returns a non-zero exit status if any requested delivery fails.
+For npm installations, omit `sudo`. An explicitly requested but disabled output is reported as an error. When all three outputs are disabled, the default command fails clearly. The command returns a non-zero exit status if any requested delivery fails.
 
 See the [complete notification configuration guide](docs/CONFIGURATION.md#smtp-email-notifications) for all SMTP options and TLS details.
 
