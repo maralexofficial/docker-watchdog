@@ -30,7 +30,7 @@ nano ~/.local/share/docker-watchdog/.env
 chmod 600 ~/.local/share/docker-watchdog/.env
 ```
 
-The configuration is sourced by Bash, so use shell-compatible assignments. Keep secrets private, do not commit `.env`, and do not put spaces around the equals sign. Quote values when shell syntax requires it. The system installer and npm bootstrap create the file with restrictive permissions; preserve those permissions.
+The configuration is parsed as data by the watchdog's strict environment-file parser; it is never executed as Bash code. Use KEY=VALUE assignments and do not put spaces around the equals sign. Keep secrets private, do not commit `.env`, and preserve the restrictive file permissions created by the installer or npm bootstrap.
 
 ## Automatic npm configuration migration
 
@@ -218,19 +218,7 @@ sudo docker-watchdog notify-test all
 
 For npm, omit `sudo`. With no argument, the command tests every enabled output. Use `log`, `ntfy` or `smtp` to test one output, or `all` to test every enabled output. A requested disabled channel is an error. The command does not require a Docker monitoring check and returns a non-zero exit status if any delivery fails.
 
-You can also test the ntfy server independently with curl, without exposing your token in the command line:
-
-```bash
-read -rsp "ntfy token: " NTFY_TOKEN; echo
-curl --fail --silent --show-error \
-  -H "Authorization: Bearer ${NTFY_TOKEN}" \
-  -d "Docker Watchdog test message" \
-  "https://ntfy.example.net/docker-monitoring"
-unset NTFY_TOKEN
-```
-
-Replace the example server and topic with your own values. Be aware that passing a token in a curl header may be visible to privileged local process inspection on some systems; for a production test, prefer the application's configured transport.
-
+Prefer `docker-watchdog notify-test ntfy` for a delivery test. This uses the configured transport and avoids placing the ntfy token in a curl command-line argument.
 ## Path handling
 
 Relative paths for state, lock, maintenance and log files are resolved against the project root, not the current working directory. Both logs default to the project's `log/` directory for system, npm and development installations. Legacy defaults under `var/` and the briefly used `/var/log/docker-watchdog/` defaults are normalized to `log/` at runtime. Explicit custom paths remain supported. The log directory is created automatically on first write; the executing account must be able to write to the project root.
@@ -239,7 +227,7 @@ Relative paths for state, lock, maintenance and log files are resolved against t
 
 The watchdog rejects invalid values before running a command. Among other checks:
 
-- `MONITORING_LOG_ENABLED`, `MONITORING_LOG_ENABLED`, `NTFY_ENABLED` and `SMTP_ENABLED` must be `true` or `false`.
+- `WATCHDOG_LOG_ENABLED`, `MONITORING_LOG_ENABLED`, `NTFY_ENABLED` and `SMTP_ENABLED` must be `true` or `false`.
 - `NTFY_PRIORITY` must be from `1` to `5`.
 - `NTFY_TIMEOUT`, restart limits, cooldown and maintenance timeout must be positive integers.
 - `NTFY_SERVER` must be an HTTP(S) origin without a path.

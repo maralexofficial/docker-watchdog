@@ -2,6 +2,34 @@
 
 All notable changes to Docker Watchdog are documented here.
 
+## [0.14.0] - 2026-12-06
+
+### Security
+- Parse the project-root .env as configuration data instead of executing it as Bash code.
+- Keep ntfy bearer tokens and SMTP credentials out of curl process arguments.
+- Harden SMTP temporary-file handling and cleanup.
+- Add ownership and path validation to system and npm uninstall operations.
+- Reject unsafe Watchtower maintenance markers and writable maintenance paths.
+
+### Added
+- Modular monitoring, recovery workflow and daily-report orchestration.
+- Watchtower pre-/post-update lifecycle hooks with per-container maintenance markers, stale-marker expiry and transition suppression.
+- Independent monitoring event and technical application logs with configurable size limits and rotation retention.
+- Historical daily event journals and per-container report summaries, including downtime and maintenance duration accounting.
+- docker-watchdog report-test for placeholder daily-report delivery testing.
+- SMTP, Docker lifecycle, security regression and release-policy test coverage.
+- Tag-driven GitHub release workflow with npm Trusted Publishing, provenance, source/npm archives and SHA-256 checksums.
+
+### Changed
+- Centralize monitoring event templates so the monitoring log, ntfy and SMTP receive the same rendered event body.
+- Include Docker container names in container-specific event messages.
+- Pin GitHub Actions dependencies to immutable commit SHAs.
+- Support installer source selection by branch, tag or commit; document full-SHA installation for reproducible deployments.
+- Overhaul README and align configuration, feature and release documentation with implemented behavior.
+
+### Compatibility
+- No configuration migration is required. Existing project-root .env values are preserved; the npm launcher appends missing settings from the packaged template.
+
 ## [0.13.1] - 2026-12-06
 
 ### Added

@@ -1,124 +1,110 @@
-# Table of contents
+# Docker Watchdog
 
-* [Preface](#preface)
-* [About this repo](#about-this-repo)
-* [Quick Overview](#quick-overview)
-* [Installation](#installation)
-* [Usage](#usage)
-* [Authors](#authors)
-* [License](#license)
+A lightweight, modular Bash application that monitors Docker containers, reports state changes and performs bounded automatic recovery. Docker Watchdog coordinates with Watchtower lifecycle updates and provides local event logging, ntfy notifications and SMTP email.
 
-# Preface
+It is designed for Linux hosts and complements Docker and Watchtower; it does not replace either service.
 
-Docker Watchdog is a lightweight, Bash-based monitoring and recovery tool for Docker containers. It helps detect stopped or unhealthy containers, optionally attempts bounded recovery, coordinates with Watchtower updates and writes monitoring events to its own log and can additionally send notifications through ntfy and SMTP email.
+## Contents
+- [Features](#features)
+- [Requirements](#requirements)
+- [Installation](#installation)
+- [Configuration](#configuration)
+- [Docker labels](#docker-labels)
+- [Notifications and reports](#notifications-and-reports)
+- [Logging](#logging)
+- [Watchtower integration](#watchtower-integration)
+- [CLI reference](#cli-reference)
+- [Scheduling](#scheduling)
+- [Uninstallation](#uninstallation)
+- [Development and releases](#development-and-releases)
+- [Documentation](#documentation)
 
-The project is designed for Linux servers. Configuration, runtime state and logs are kept inside the project directory; both logs are stored in its dedicated `log/` folder.
+## Features
+- Label-based monitoring: selects only containers with watchdog.enable=true.
+- Opt-in recovery: restarts a failed container only when watchdog.restart=true is also set.
+- Bounded recovery with per-container attempt limits and cooldowns.
+- Health-aware Docker lifecycle handling; uncertain inspections do not trigger recovery.
+- Watchtower lifecycle hooks and per-container maintenance markers.
+- Three independent event outputs: monitoring log, ntfy and SMTP.
+- Shared message templates; container-specific event messages include the Docker container name.
+- Historical daily reports with event journals, per-container summaries and downtime accounting.
+- Separate technical and monitoring logs with independent size limits and rotation.
+- Guided system installer and optional global npm package.
+- Safer configuration parsing, protected credentials, atomic npm config migration and guarded uninstall operations.
 
-# About this repo
+## Requirements
+- Linux, Bash and Docker CLI access to the Docker daemon.
+- curl when ntfy or SMTP delivery is enabled.
+- Node.js 22 or newer for the npm distribution.
 
-This repository contains the complete Docker Watchdog implementation, including:
+Docker Watchdog does not install Docker, configure Docker permissions or create a scheduler for npm installations.
 
-* A modular Bash runtime and command-line interface.
-* Docker integration for container discovery, health checks and restart operations.
-* Watchtower lifecycle-hook coordination to prevent false alerts and recovery attempts during image updates.
-* An independent monitoring event log plus optional ntfy HTTP and SMTP email channels, including daily status reports and a generic manual delivery test.
-* A guided system installer and confirmation-protected uninstaller.
-* An optional npm distribution wrapper around the existing Bash implementation.
+## Installation
 
-The project does not replace Docker or Watchtower. It complements them with monitoring and controlled recovery.
-
-# Quick Overview
-
-| Feature | Description |
-|---|---|
-| Container monitoring | Monitors containers labelled `watchdog.enable=true`. |
-| Automatic recovery | Restarts containers only when `watchdog.restart=true` is also set. |
-| Recovery protection | Limits consecutive attempts and applies a per-container cooldown. |
-| Watchtower coordination | Suppresses alerts and recovery while a valid lifecycle maintenance marker exists. |
-| Notifications | Writes down, recovery and daily report events to the monitoring log and optionally sends them through ntfy, SMTP email or both. |
-| Notification test | Sends a test message with `docker-watchdog notify-test`. |
-| Daily report test | Sends a clearly marked placeholder daily report with `docker-watchdog report-test`. |
-| Scheduling | Supports systemd timer, cron or manual checks with the system installer. |
-| Configuration | Reads `.env` directly from the Docker Watchdog project root. |
-
-Detailed documentation:
-
-* [Configuration reference](docs/CONFIGURATION.md) — every supported `.env` setting, defaults, paths, ntfy and SMTP authentication.
-* [Features and operating guide](docs/FEATURES.md) — monitoring behavior, Docker labels, recovery, Watchtower, notifications, CLI and troubleshooting.
-
-# Installation
-
-## Recommended: system installer
-
-The primary installation method is the official Bash installer. One command downloads the project, creates the installation directory, prepares a secure `.env` file and registers the CLI:
+### Recommended: system installer
+The installer downloads the project, creates the project root, prepares a private .env file and registers the CLI:
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/maralexofficial/docker-watchdog/main/install.sh | sudo bash
 ```
 
-The default project root is `/opt/docker-watchdog`; the command is installed as `/usr/local/bin/docker-watchdog`. Git is not required. During installation, choose one scheduling method:
+The default project root is /opt/docker-watchdog and the command is /usr/local/bin/docker-watchdog. During setup, choose one scheduling mode:
+- systemd timer (recommended): starts after boot and runs a check every minute.
+- Cron: installs /etc/cron.d/docker-watchdog.
+- Manual: installs the command without recurring execution.
 
-* **systemd timer (recommended):** runs a check every minute and starts automatically after boot.
-* **Cron:** installs a one-minute schedule in `/etc/cron.d/docker-watchdog`.
-* **Manual:** does not configure an automatic schedule.
+Git is not required. Existing .env configuration and runtime data are preserved during reinstallation.
 
-The installer preserves an existing `.env` and runtime data when run again.
-
-After installation, review the configuration:
+After installation:
 
 ```bash
-sudo nano /opt/docker-watchdog/.env
 sudo docker-watchdog status
+sudo nano /opt/docker-watchdog/.env
+sudo docker-watchdog check
 ```
 
-The `.env` file always resides directly in the project root. Keep it private; it may contain ntfy and SMTP credentials.
+For reproducible deployments, pin the installer to a full commit SHA rather than mutable main. See [reproducible installer source selection](docs/RELEASING.md#reproducible-installer-source-selection).
 
-## Alternative: npm
-
-Requirements: Linux, Node.js 22 or newer, Bash, Docker CLI and `curl` when ntfy or SMTP notifications are enabled.
-
+### Alternative: npm
 ```bash
 npm install --global @maralexofficial/docker-watchdog
 docker-watchdog help
 ```
 
-On first launch, npm creates a private project root at `~/.local/share/docker-watchdog` and creates `.env` directly inside it. If `XDG_DATA_HOME` is set, the root is `$XDG_DATA_HOME/docker-watchdog`. For an intentional custom project root, set `DOCKER_WATCHDOG_HOME`; `.env` still remains directly inside that root.
+On first launch, npm creates a private project root and .env directly inside it:
+- Default: ~/.local/share/docker-watchdog
+- If set: $XDG_DATA_HOME/docker-watchdog
+- Custom: set DOCKER_WATCHDOG_HOME
 
-The generated default configuration is valid and can be used without editing. Notifications are disabled by default; both log outputs are enabled. Edit the file only when you want to change these defaults or configure optional integrations:
+The npm launcher does not install systemd or cron scheduling. Run npm commands as the installing user; each user has a separate project root. Node.js 22 or newer is required.
+
+On startup, the launcher appends missing settings from the packaged .env.example without overwriting existing values or unknown legacy settings. Before migration, it creates a private backup and replaces the file atomically. The .env and backup use mode 0600.
+
+### Installation paths
+| Installation | Project root | Configuration |
+|---|---|---|
+| System | /opt/docker-watchdog | /opt/docker-watchdog/.env |
+| npm (default) | ~/.local/share/docker-watchdog | ~/.local/share/docker-watchdog/.env |
+| Development checkout | Repository directory | .env in repository root |
+
+The .env file always resides directly inside the project root. Keep it private; it may contain notification credentials.
+
+## Configuration
+The default configuration enables monitoring and both local log outputs. ntfy and SMTP are disabled.
+
+For a development checkout:
 
 ```bash
-nano ~/.local/share/docker-watchdog/.env
-chmod 600 ~/.local/share/docker-watchdog/.env
-docker-watchdog status
+cp .env.example .env
+chmod 600 .env
 ```
 
-On every npm launcher start, Docker Watchdog compares the existing `.env` with the packaged `.env.example` and appends missing settings automatically. Existing values and unknown legacy settings are preserved. Before changing the file, it creates a private `.env.backup-*` copy; the migrated `.env` and backup are kept at permission mode `0600`. No manual `.env` repair is normally required after an npm update.
+Edit the project-root .env to configure monitoring, recovery, logging and notification integrations. Configuration is parsed as data; it is not executed as shell code.
 
-The npm installation does not create a systemd timer or cron schedule. Run it manually or configure an external scheduler. The [npm scheduling guide](#scheduling-an-npm-installation) below explains how to set up a systemd timer (recommended) or cron. Run npm commands as the installing user, without `sudo`.
-
-## Complete removal
-
-System installation:
-
-```bash
-sudo docker-watchdog-uninstall
-```
-
-npm installation:
-
-```bash
-docker-watchdog-uninstall
-```
-
-Both uninstallers display the affected paths and require the exact confirmation `REMOVE`. The system uninstaller removes its scheduler, command links, project directory, `.env` and runtime data. The npm uninstaller removes the global npm package and its per-user project root, including configuration and runtime data.
-
-Neither uninstaller removes or modifies Docker containers, images, volumes or Docker daemon configuration. If both installation methods are present, remove each separately.
-
-# Usage
+See the [configuration reference](docs/CONFIGURATION.md) for all settings, defaults, validation rules and authentication options.
 
 ## Docker labels
-
-Add the labels to each Compose service that should be monitored:
+Add labels to each Compose service that should be monitored:
 
 ```yaml
 services:
@@ -129,65 +115,30 @@ services:
       watchdog.restart: "true"
 ```
 
-* `watchdog.enable=true` includes the container in monitoring.
-* `watchdog.restart=true` opts the container into automatic recovery.
-* Omit the restart label or set it to `false` to monitor and notify without automatic restarts.
+- watchdog.enable=true includes the container in monitoring.
+- watchdog.restart=true opts it into automatic recovery.
+- Omit watchdog.restart or set it to false to monitor and notify without automatic restarts.
 
-Apply the labels by recreating the relevant container.
+Label names can be changed with WATCHDOG_LABEL and WATCHDOG_RESTART_LABEL. Recreate containers after changing labels.
 
-## CLI commands
+## Notifications and reports
+The three independent event outputs are:
+1. Monitoring event log (enabled by default).
+2. ntfy over HTTP (optional).
+3. SMTP email (optional).
 
-The command name is always `docker-watchdog`, regardless of installation method.
+ntfy and SMTP can be enabled independently or together. Configure credentials only in the project-root .env.
 
-| Command | Description |
-|---|---|
-| `docker-watchdog help` | Display CLI help. |
-| `docker-watchdog status` | Show the project root and configuration status. |
-| `docker-watchdog version` | Display the installed version. |
-| `docker-watchdog check` | Run one monitoring and recovery check. |
-| `docker-watchdog notify-test` | Test all enabled outputs, or select `log`, `ntfy`, `smtp` or `all`. |
-| `docker-watchdog report-test` | Send a placeholder daily report to all enabled outputs, or select one output. |
-
-For a system installation:
-
-```bash
-sudo docker-watchdog status
-sudo docker-watchdog check
-sudo docker-watchdog notify-test
-sudo docker-watchdog report-test
-```
-
-For npm, run the commands as the installing user and omit `sudo`.
-
-## Configure ntfy
-
-Edit the `.env` file directly inside the project root. A token-based configuration looks like this:
+Example ntfy configuration:
 
 ```dotenv
 NTFY_ENABLED=true
 NTFY_SERVER=https://ntfy.example.net
 NTFY_TOPIC=docker-monitoring
 NTFY_TOKEN=tk_replace_with_your_token
-NTFY_PRIORITY=4
-NTFY_TAGS=warning
-NTFY_TIMEOUT=10
 ```
 
-Alternatively, use Basic Auth by setting both `NTFY_USERNAME` and `NTFY_PASSWORD`, and leave `NTFY_TOKEN` empty. Do not configure both authentication methods.
-
-Send a test message:
-
-```bash
-sudo docker-watchdog notify-test
-```
-
-For npm, omit `sudo`. The generic command tests all enabled outputs by default; append `log`, `ntfy`, `smtp` or `all` to select the output(s). It returns a non-zero exit status if a delivery fails and does not require a Docker monitoring check.
-
-See the [ntfy configuration and troubleshooting guide](docs/CONFIGURATION.md#ntfy-notifications) for all settings, authentication details and troubleshooting.
-
-## Configure SMTP email
-
-SMTP is configured independently from ntfy. Both channels can be enabled at the same time. Add the following to the project-root `.env` and replace the example values:
+Example SMTP configuration:
 
 ```dotenv
 SMTP_ENABLED=true
@@ -198,112 +149,92 @@ SMTP_USERNAME=watchdog@example.net
 SMTP_PASSWORD=replace-with-your-mailbox-password
 SMTP_FROM=watchdog@example.net
 SMTP_TO=admin@example.net
-SMTP_TIMEOUT=15
 ```
 
-Use `SMTP_SECURITY=starttls` for STARTTLS (normally port 587), `ssl` for implicit TLS (normally port 465), or `none` only on a trusted network. Multiple recipients can be separated with commas. Keep SMTP credentials private and do not commit them.
+ntfy supports either a bearer token or Basic Auth (username and password). SMTP supports STARTTLS, implicit TLS or unencrypted transport for trusted networks only.
 
-## Test notification delivery
+### Daily reports
+The daily report aggregates persisted events and durations for the report day, includes per-container totals and a current status snapshot, and is sent after WATCHDOG_DAILY_REPORT_TIME in WATCHDOG_TIMEZONE. The report is marked sent only after all enabled outputs succeed; a later check retries failed delivery. Event journals are retained for 90 days and cleaned after successful report delivery.
 
-The generic test command tests every enabled output by default:
-
+### Test delivery
 ```bash
 sudo docker-watchdog notify-test
+sudo docker-watchdog notify-test log
 sudo docker-watchdog notify-test ntfy
 sudo docker-watchdog notify-test smtp
-sudo docker-watchdog notify-test log
 sudo docker-watchdog notify-test all
-```
 
-For npm installations, omit `sudo`. An explicitly requested but disabled output is reported as an error. When all three outputs are disabled, the default command fails clearly. The command returns a non-zero exit status if any requested delivery fails.
-
-See the [complete notification configuration guide](docs/CONFIGURATION.md#smtp-email-notifications) for all SMTP options and TLS details.
-
-## Test daily report delivery
-
-Send a complete sample daily report containing clearly marked placeholder values:
-
-```bash
 sudo docker-watchdog report-test
+sudo docker-watchdog report-test log
 sudo docker-watchdog report-test ntfy
 sudo docker-watchdog report-test smtp
-sudo docker-watchdog report-test log
 sudo docker-watchdog report-test all
 ```
 
-For npm installations, omit `sudo`. With no argument, the command sends the sample report through every enabled output. Select `log`, `ntfy` or `smtp` to test one output; `all` tests every enabled output. A requested disabled output is an error. The report is explicitly marked as test data and does not query Docker, write event history, or mark the real daily report as sent.
+For npm, omit sudo. Without an argument, each command tests all enabled outputs. A selected disabled output is an error. Both commands return non-zero if any requested delivery fails. report-test uses clearly marked placeholder data and does not alter real report history or sent state.
 
 ## Logging
+Two logs are maintained independently inside the project root:
 
-Docker Watchdog maintains two independent logs:
+| Log | Default path | Purpose |
+|---|---|---|
+| Monitoring event log | log/monitoring.log | Same rendered event message body sent to ntfy and SMTP; container events include the container name. |
+| Application log | log/watchdog.log | Technical diagnostics with DEBUG, INFO, WARN and ERROR levels. |
 
-- **Monitoring event log** (`log/monitoring.log`): contains the same rendered event message body sent to ntfy, SMTP or another notification integration. Container-related events always include the Docker container name. This log can be enabled without enabling any notification service.
-- **Application log** (`log/watchdog.log`): technical diagnostics from the watchdog runtime. Configure its level with `WATCHDOG_LOG_LEVEL=DEBUG|INFO|WARN|ERROR`; disable its console and file output with `WATCHDOG_LOG_ENABLED=false`.
-
-Both outputs can be disabled independently. The defaults enable both logs and disable ntfy/SMTP.
+Both are enabled by default and can be disabled independently. Each has separate size and retention settings; defaults are 10 MiB and five rotated files, in addition to the active file.
 
 ```dotenv
 MONITORING_LOG_ENABLED=true
 MONITORING_LOG_FILE=./log/monitoring.log
+MONITORING_LOG_MAX_SIZE_MB=10
+MONITORING_LOG_ROTATIONS=5
+
 WATCHDOG_LOG_ENABLED=true
 WATCHDOG_LOG_FILE=./log/watchdog.log
 WATCHDOG_LOG_LEVEL=INFO
+WATCHDOG_LOG_MAX_SIZE_MB=10
+WATCHDOG_LOG_ROTATIONS=5
 ```
-
-View them separately:
-
-```bash
-tail -f /opt/docker-watchdog/log/monitoring.log
-tail -f /opt/docker-watchdog/log/watchdog.log
-```
-## Watchtower integration
-
-To suppress false down alerts and restart attempts during Watchtower updates, enable lifecycle hooks and configure the shared maintenance volume and pre-/post-update labels. Follow the [Watchtower integration guide](docs/FEATURES.md#watchtower-update-coordination) for the complete Docker Compose example and requirements.
-
-## Logs and scheduling
-
-System installation:
 
 ```bash
 sudo tail -f /opt/docker-watchdog/log/monitoring.log
 sudo tail -f /opt/docker-watchdog/log/watchdog.log
-sudo systemctl status docker-watchdog.timer
-sudo journalctl -u docker-watchdog.service
 ```
 
-npm installation (default project root):
+See [logging architecture and configuration](docs/CONFIGURATION.md#logging-architecture).
+
+## Watchtower integration
+Docker Watchdog coordinates with Watchtower lifecycle hooks. The pre-update hook creates a per-container maintenance marker; the post-update hook removes it. While a valid marker exists, down alerts and automatic recovery are suppressed for that container.
+
+Enable WATCHTOWER_LIFECYCLE_HOOKS=true. Each target container needs the lifecycle labels, hook script and shared maintenance directory described in the [Watchtower integration guide](docs/FEATURES.md#watchtower-update-coordination).
+
+**Trust boundary:** the maintenance directory is shared writable state. Mount it only into trusted containers. A container with write access can create or remove markers; validation and expiry reduce stale or accidental state but do not authenticate a malicious writer.
+
+## CLI reference
+| Command | Description |
+|---|---|
+| docker-watchdog help | Display CLI help. |
+| docker-watchdog status | Show project root, configuration and output status. |
+| docker-watchdog version | Display installed version. |
+| docker-watchdog check | Run one monitoring and recovery check. |
+| docker-watchdog notify-test [log\|ntfy\|smtp\|all] | Test event-message delivery. |
+| docker-watchdog report-test [log\|ntfy\|smtp\|all] | Test placeholder daily-report delivery. |
+
+For a system installation, commands generally require root because the scheduler needs Docker daemon access:
 
 ```bash
-tail -f ~/.local/share/docker-watchdog/log/monitoring.log
-tail -f ~/.local/share/docker-watchdog/log/watchdog.log
+sudo docker-watchdog status
+sudo docker-watchdog check
 ```
 
-The system installer configures systemd, cron or manual mode. npm does not install a scheduler. For npm installations, configure one external scheduler if you want recurring checks; do not enable both systemd and cron for the same installation.
+For npm, run as the installing user without sudo.
 
-### Scheduling an npm installation
+## Scheduling
+The system installer configures either systemd or cron. Do not enable both for one installation.
 
-The examples below assume that the global npm package was installed by `root`, so the npm project root is `/root/.local/share/docker-watchdog` and the scheduler runs as `root`. This is a common setup on Docker hosts because the watchdog needs permission to inspect and restart containers. If you installed npm as another user, run the scheduler as that same user, use that user's home directory, and ensure the account has the required Docker permissions. Do not mix a root npm installation with a non-root scheduler (or the reverse): each user has a separate npm project root and `.env`.
+For npm, configure an external scheduler if recurring checks are required. The following systemd example assumes the package was installed globally by root.
 
-First, verify the command path and initialize the project root by running a harmless command as the installation user:
-
-```bash
-command -v docker-watchdog
-docker-watchdog status
-```
-
-Keep the absolute path printed by `command -v`; use it in the `ExecStart=` or cron command below. The first launch creates the private project root and `.env`. Review the configuration before enabling scheduled checks:
-
-```bash
-nano /root/.local/share/docker-watchdog/.env
-chmod 600 /root/.local/share/docker-watchdog/.env
-docker-watchdog check
-```
-
-The manual check confirms that the configuration and Docker access work before automation is enabled.
-
-#### Option 1: systemd timer (recommended)
-
-Create `/etc/systemd/system/docker-watchdog.service`:
+Create /etc/systemd/system/docker-watchdog.service:
 
 ```ini
 [Unit]
@@ -318,15 +249,9 @@ Environment=HOME=/root
 ExecStart=/usr/local/bin/docker-watchdog check
 ```
 
-Replace `/usr/local/bin/docker-watchdog` with the exact absolute path returned by `command -v docker-watchdog`. If your installation deliberately uses `XDG_DATA_HOME` or `DOCKER_WATCHDOG_HOME`, add the corresponding `Environment=` line(s) to this service so systemd uses the same project root as your interactive shell. For example:
+Use the actual absolute path returned by command -v docker-watchdog. If XDG_DATA_HOME or DOCKER_WATCHDOG_HOME is set, pass the same value to the service.
 
-```ini
-Environment=XDG_DATA_HOME=/root/.local/share
-# Or, instead, use a custom project root:
-# Environment=DOCKER_WATCHDOG_HOME=/srv/docker-watchdog
-```
-
-Create `/etc/systemd/system/docker-watchdog.timer`:
+Create /etc/systemd/system/docker-watchdog.timer:
 
 ```ini
 [Unit]
@@ -342,32 +267,16 @@ Unit=docker-watchdog.service
 WantedBy=timers.target
 ```
 
-Load and enable the timer:
+Enable it:
 
 ```bash
 sudo systemctl daemon-reload
 sudo systemctl enable --now docker-watchdog.timer
-```
-
-Check its state and execution logs:
-
-```bash
 sudo systemctl status docker-watchdog.timer
-sudo systemctl list-timers docker-watchdog.timer
 sudo journalctl -u docker-watchdog.service -f
 ```
 
-The timer starts one minute after boot and schedules a check every minute. The service is a oneshot process; it exits after each check. Docker Watchdog's process lock prevents overlapping checks.
-
-To stop automatic checks, disable the timer:
-
-```bash
-sudo systemctl disable --now docker-watchdog.timer
-```
-
-#### Option 2: cron
-
-Use cron instead of systemd, not alongside it. Create `/etc/cron.d/docker-watchdog` and replace the executable path with the absolute path returned by `command -v docker-watchdog`:
+Alternatively, create /etc/cron.d/docker-watchdog (do not use cron alongside the systemd timer):
 
 ```cron
 SHELL=/bin/bash
@@ -377,64 +286,43 @@ HOME=/root
 * * * * * root /usr/local/bin/docker-watchdog check
 ```
 
-If you use `XDG_DATA_HOME` or `DOCKER_WATCHDOG_HOME`, add the same values to this cron file, for example:
+The scheduler must run as the npm installation user and use the same project-root environment as the interactive installation.
 
-```cron
-DOCKER_WATCHDOG_HOME=/srv/docker-watchdog
-```
+## Uninstallation
+Stop any external npm scheduler first; the npm uninstaller does not manage systemd units or cron files.
 
-Cron runs the check once per minute. Watchdog output and errors are recorded in its project-root log file; cron's own mail behavior depends on the host's cron configuration.
-
-To disable cron scheduling, remove the file:
-
+System installation:
 ```bash
-sudo rm /etc/cron.d/docker-watchdog
+sudo docker-watchdog-uninstall
 ```
 
-#### Updating or uninstalling an npm installation
-
-Updating the global package does not remove the npm project root, `.env`, logs or state. The scheduler continues to call the same global command after an npm update:
-
+npm installation:
 ```bash
-npm install --global @maralexofficial/docker-watchdog@latest
+docker-watchdog-uninstall
 ```
 
-Before removing the npm installation, stop and remove the external scheduler first. The npm uninstaller does not manage systemd units or cron files:
+Both uninstallers show affected paths and require the exact confirmation REMOVE. Uninstallation permanently deletes local configuration and runtime data. Back up anything needed before confirming. Neither uninstaller removes or modifies Docker containers, images, volumes or Docker daemon configuration.
 
-```bash
-sudo systemctl disable --now docker-watchdog.timer
-sudo rm -f /etc/systemd/system/docker-watchdog.timer /etc/systemd/system/docker-watchdog.service
-sudo systemctl daemon-reload
-# If you used cron instead:
-sudo rm -f /etc/cron.d/docker-watchdog
-```
-
-Then run `docker-watchdog-uninstall` as the same user who installed the global npm package. The uninstaller removes that user's npm project root, including `.env` and runtime data.
-
-## Development and package publication
-
+## Development and releases
 Run the test suite:
 
 ```bash
-bash tests/run.sh
+./tests/run.sh
 bash tests/npm-cli.sh
 npm pack --dry-run
 ```
 
-The public npm package is scoped as `@maralexofficial/docker-watchdog`. Maintainers can publish after authenticating with an authorized npm account:
+CI validates Bash syntax, ShellCheck, smoke and integration tests, security regressions, Docker and Watchtower lifecycle mocks, SMTP delivery mocks, installer behavior and npm package contents.
 
-```bash
-npm login
-npm whoami
-npm publish --access public
-```
+Releases are tag-driven. The release workflow validates versions, reruns tests, builds source and npm archives, generates SHA-256 checksums, publishes npm with provenance through Trusted Publishing and creates a GitHub Release. It does not publish on ordinary pushes to main.
 
-Do not commit npm tokens or credentials. npm publishing may require two-factor authentication or an appropriately configured granular access token.
+Do not publish manually with a long-lived npm token. Follow [docs/RELEASING.md](docs/RELEASING.md) to configure npm Trusted Publishing, the protected GitHub environment and version-tag rules.
 
-# Authors
+## Documentation
+- [Configuration reference](docs/CONFIGURATION.md) — settings, validation, ntfy, SMTP and log rotation.
+- [Features and operating guide](docs/FEATURES.md) — monitoring, recovery, reports, Watchtower, CLI, scheduling and troubleshooting.
+- [Release and supply-chain process](docs/RELEASING.md) — trusted publishing, tag protection and reproducible installation.
+- [Repository audit](docs/REPOSITORY-AUDIT.md) — security and architecture audit.
 
-* [maralexofficial](https://github.com/maralexofficial)
-
-# License
-
-This project is licensed under the MIT License - see the [LICENSE](LICENSE) file for details.
+## License
+MIT. See [LICENSE](LICENSE).
