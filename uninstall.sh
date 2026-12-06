@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
 set -Eeuo pipefail
 
-INSTALL_DIR="\${DOCKER_WATCHDOG_INSTALL_DIR:-/opt/docker-watchdog}"
-BIN_DIR="\${DOCKER_WATCHDOG_BIN_DIR:-/usr/local/bin}"
-SYSTEMD_DIR="\${DOCKER_WATCHDOG_SYSTEMD_DIR:-/etc/systemd/system}"
-CRON_FILE="\${DOCKER_WATCHDOG_CRON_FILE:-/etc/cron.d/docker-watchdog}"
-SYSTEMCTL_BIN="\${DOCKER_WATCHDOG_SYSTEMCTL_BIN:-systemctl}"
+INSTALL_DIR="${DOCKER_WATCHDOG_INSTALL_DIR:-/opt/docker-watchdog}"
+BIN_DIR="${DOCKER_WATCHDOG_BIN_DIR:-/usr/local/bin}"
+SYSTEMD_DIR="${DOCKER_WATCHDOG_SYSTEMD_DIR:-/etc/systemd/system}"
+CRON_FILE="${DOCKER_WATCHDOG_CRON_FILE:-/etc/cron.d/docker-watchdog}"
+SYSTEMCTL_BIN="${DOCKER_WATCHDOG_SYSTEMCTL_BIN:-systemctl}"
 CLI_LINK="$BIN_DIR/docker-watchdog"
 UNINSTALL_LINK="$BIN_DIR/docker-watchdog-uninstall"
 
