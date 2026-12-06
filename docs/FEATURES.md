@@ -54,7 +54,7 @@ For ntfy, set `NTFY_ENABLED=true` and configure `NTFY_SERVER`, `NTFY_TOPIC` and 
 
 ### Notification events
 
-| Event | When it is sent | Default priority / tags |
+| Event | When it is sent | ntfy priority / tags |
 |---|---|---|
 | Container down | When a monitored container transitions into the down state | `NTFY_PRIORITY` / `NTFY_TAGS` |
 | Container recovered | When a previously down container is observed running again, including after a successful automatic restart | `3` / `white_check_mark` |
@@ -93,12 +93,14 @@ For npm installations, omit `sudo`. With no argument, the command tests every en
 
 ### Troubleshooting notifications
 
-- Confirm `NTFY_ENABLED=true`.
+- Confirm that at least one channel is enabled: `NTFY_ENABLED=true` or `SMTP_ENABLED=true`.
+- For ntfy, confirm `NTFY_ENABLED=true`.
 - Verify that `NTFY_SERVER` is an HTTP(S) origin without a path and that the topic is correct.
 - Confirm the client is subscribed to the same server and topic.
 - Use either a Bearer token or complete Basic Auth credentials, not both.
 - Ensure `curl` is installed and the host can reach the ntfy server.
-- Check the watchdog log for HTTP errors. The transport uses curl's fail mode, so non-success HTTP responses are treated as delivery failures.
+- For SMTP, verify `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURITY`, sender/recipient addresses and credentials. Confirm that outbound SMTP is allowed by the host firewall and mail provider.
+- Check the watchdog log for ntfy HTTP errors or SMTP connection/authentication failures. Delivery errors are returned by curl.
 - A notification may not be sent for every check: down alerts are transition-based, and the daily report is sent at most once per local date.
 
 ## Watchtower update coordination
