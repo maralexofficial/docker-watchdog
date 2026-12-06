@@ -12,7 +12,7 @@
 
 Docker Watchdog is a lightweight, Bash-based monitoring and recovery tool for Docker containers. It helps detect stopped or unhealthy containers, optionally attempts bounded recovery, coordinates with Watchtower updates and writes monitoring events to its own log and can additionally send notifications through ntfy and SMTP email.
 
-The project is designed for Linux servers. Configuration and runtime state remain in the project directory; log files use the standard `/var/log/docker-watchdog/` directory for all installation types.
+The project is designed for Linux servers. Configuration, runtime state and logs are kept inside the project directory; both logs are stored in its dedicated `log/` folder.
 
 # About this repo
 
@@ -220,24 +220,24 @@ See the [complete notification configuration guide](docs/CONFIGURATION.md#smtp-e
 
 Docker Watchdog maintains two independent logs:
 
-- **Monitoring event log** (`var/monitoring.log`): contains the same rendered event message body sent to ntfy, SMTP or another notification integration. Container-related events always include the Docker container name. This log can be enabled without enabling any notification service.
-- **Application log** (`var/watchdog.log`): technical diagnostics from the watchdog runtime. Configure its level with `WATCHDOG_LOG_LEVEL=DEBUG|INFO|WARN|ERROR`; disable its console and file output with `WATCHDOG_LOG_ENABLED=false`.
+- **Monitoring event log** (`log/monitoring.log`): contains the same rendered event message body sent to ntfy, SMTP or another notification integration. Container-related events always include the Docker container name. This log can be enabled without enabling any notification service.
+- **Application log** (`log/watchdog.log`): technical diagnostics from the watchdog runtime. Configure its level with `WATCHDOG_LOG_LEVEL=DEBUG|INFO|WARN|ERROR`; disable its console and file output with `WATCHDOG_LOG_ENABLED=false`.
 
 Both outputs can be disabled independently. The defaults enable both logs and disable ntfy/SMTP.
 
 ```dotenv
 MONITORING_LOG_ENABLED=true
-MONITORING_LOG_FILE=/var/log/docker-watchdog/monitoring.log
+MONITORING_LOG_FILE=./log/monitoring.log
 WATCHDOG_LOG_ENABLED=true
-WATCHDOG_LOG_FILE=/var/log/docker-watchdog/watchdog.log
+WATCHDOG_LOG_FILE=./log/watchdog.log
 WATCHDOG_LOG_LEVEL=INFO
 ```
 
 View them separately:
 
 ```bash
-tail -f /opt/docker-watchdog/var/monitoring.log
-tail -f /opt/docker-watchdog/var/watchdog.log
+tail -f /opt/docker-watchdog/log/monitoring.log
+tail -f /opt/docker-watchdog/log/watchdog.log
 ```
 ## Watchtower integration
 
@@ -257,8 +257,8 @@ sudo journalctl -u docker-watchdog.service
 npm installation (default project root):
 
 ```bash
-tail -f ~/.local/share/docker-watchdog/var/monitoring.log
-tail -f ~/.local/share/docker-watchdog/var/watchdog.log
+tail -f ~/.local/share/docker-watchdog/log/monitoring.log
+tail -f ~/.local/share/docker-watchdog/log/watchdog.log
 ```
 
 The system installer configures systemd, cron or manual mode. npm does not install a scheduler. For npm installations, configure one external scheduler if you want recurring checks; do not enable both systemd and cron for the same installation.
