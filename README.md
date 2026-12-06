@@ -22,12 +22,20 @@ The installer automatically:
 2. Creates `/opt/docker-watchdog`.
 3. Creates `.env` from `.env.example` if no configuration exists.
 4. Restricts the configuration permissions to `0600`.
-5. Registers the global `docker-watchdog` command.
-6. Checks for the Docker CLI and prints the next steps.
+5. Registers `docker-watchdog` and `docker-watchdog-uninstall`.
+6. Configures the selected scheduler and checks for the Docker CLI.
 
-Existing `.env` configuration is preserved when the installer is run again. Existing runtime data in `var/` is also preserved. The installer refuses to overwrite an unrelated command already present at `/usr/local/bin/docker-watchdog`.
+Existing `.env` configuration and runtime data in `var/` are preserved when the installer is run again. The installer refuses to overwrite unrelated commands already present in `/usr/local/bin`.
 
-After installation, review the generated configuration before running checks:
+During installation, choose one scheduling method:
+
+- **systemd timer (recommended):** a `Type=oneshot` service runs every minute. The timer starts automatically after boot and is persistent across downtime. Check it with `sudo systemctl status docker-watchdog.timer`; inspect runs with `sudo journalctl -u docker-watchdog.service`.
+- **Cron:** installs `/etc/cron.d/docker-watchdog` and runs one check per minute.
+- **No schedule:** monitoring can be started manually with `sudo docker-watchdog check`.
+
+On systems with systemd, it is the default selection. In non-interactive installations, the installer selects systemd when active, otherwise cron when available, otherwise no schedule. Only one scheduler is configured.
+
+After installation, review the generated configuration:
 
 ```bash
 sudo nano /opt/docker-watchdog/.env
@@ -35,9 +43,17 @@ sudo docker-watchdog status
 sudo docker-watchdog help
 ```
 
-The configuration file is always `.env` directly in the project root. Its location is fixed and cannot be overridden. Runtime state, lock, maintenance markers and logs are stored under `var/` by default.
+The configuration file is always `.env` directly in the project root. Runtime state, lock, maintenance markers and logs are stored under `var/` by default.
 
-The installer does not start monitoring, create a systemd service, cron job or schedule, or change Docker configuration. Run `sudo docker-watchdog check` only after reviewing the configuration and deciding how you want to schedule monitoring.
+### Complete removal
+
+The uninstaller removes the complete system installation, including the project directory, `.env` credentials, runtime state, logs, systemd units or cron entry, and command links. It does not modify Docker containers, images, volumes or Docker configuration.
+
+```bash
+sudo docker-watchdog-uninstall
+```
+
+**Destructive confirmation is mandatory:** you must type `REMOVE` before anything is deleted. If the confirmation does not match, no files are removed. This operation is irreversible; back up `.env` first if you may need it later.
 
 ### Run the installer from an existing checkout
 
