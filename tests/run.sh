@@ -147,3 +147,5 @@ printf '\nAll CI smoke tests passed.\n'
 bash "$ROOT/tests/recovery.sh"
 
 bash "$ROOT/tests/reports.sh"
+
+bash "$ROOT/tests/install.sh"
