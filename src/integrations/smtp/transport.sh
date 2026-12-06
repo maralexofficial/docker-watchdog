@@ -34,7 +34,10 @@ watchdog_smtp_publish() {
     printf 'MIME-Version: 1.0\r\n'
     printf 'Content-Type: text/plain; charset=UTF-8\r\n'
     printf 'Content-Transfer-Encoding: 8bit\r\n'
-    printf '\r\n%s\r\n' "$message"
+    printf '\r\n'
+    while IFS= read -r line || [[ -n "$line" ]]; do
+      printf '%s\r\n' "$line"
+    done <<< "$message"
   } > "$mail_file" || { rm -f "$mail_file"; return 1; }
 
   curl_args+=(--fail --silent --show-error --max-time "$SMTP_TIMEOUT"
