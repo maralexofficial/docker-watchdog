@@ -11,6 +11,7 @@ watchdog_log_level_value() {
 }
 
 watchdog_log() {
+  [[ "${WATCHDOG_LOG_ENABLED:-true}" == true ]] || return 0
   local level="INFO"
   if [[ "${1:-}" =~ ^(DEBUG|INFO|WARN|ERROR)$ ]]; then level="$1"; shift; fi
   local configured_value message_value message timestamp log_dir
@@ -22,7 +23,7 @@ watchdog_log() {
   timestamp="$(TZ="${WATCHDOG_TIMEZONE:-Europe/Berlin}" date '+%Y-%m-%d %H:%M:%S')" || return 1
   message="[$timestamp] [$level] $*"
   case "$level" in ERROR|WARN) printf '%s\n' "$message" >&2 ;; *) printf '%s\n' "$message" ;; esac
-  [[ "${WATCHDOG_LOG_ENABLED:-true}" == true && -n "${WATCHDOG_LOG_FILE:-}" ]] || return 0
+  [[ -n "${WATCHDOG_LOG_FILE:-}" ]] || return 0
   log_dir="$(dirname -- "$WATCHDOG_LOG_FILE")" || return 1
   mkdir -p -- "$log_dir" || { printf '[WARN] Cannot create log directory: %s\n' "$log_dir" >&2; return 1; }
   printf '%s\n' "$message" >> "$WATCHDOG_LOG_FILE" || { printf '[WARN] Cannot write to log file: %s\n' "$WATCHDOG_LOG_FILE" >&2; return 1; }
