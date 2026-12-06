@@ -1,6 +1,6 @@
 # Release and supply-chain process
 
-A release is created only by pushing a version tag. The release workflow does not run from ordinary branch pushes or manual dispatch.
+A release is normally started by pushing a version tag. An existing immutable tag can also be processed through the manual workflow dispatch; this is used to safely resume a release after a failed workflow without moving or recreating its tag.
 
 ## Release prerequisites
 
@@ -12,14 +12,20 @@ A release is created only by pushing a version tag. The release workflow does no
    - Repository: docker-watchdog
    - Workflow filename: release.yml (npm expects the filename only, not the directory path)
    - Environment: npm-production
+   - Allowed action: npm stage publish only; direct npm publish and npm dist-tag are not enabled.
 4. Configure the GitHub environment npm-production with required protection/reviewer rules before enabling production publishing.
 5. Protect version tags (v*) with a repository ruleset: restrict creation to authorized maintainers and prohibit tag updates/deletion.
 
-No long-lived npm token is stored in GitHub Secrets. The release job requests a short-lived OIDC identity and publishes with npm provenance. The npm trusted-publisher configuration must match the workflow filename and environment exactly. A newly configured publisher must complete its first successful publish within two days or the configuration expires.
+No long-lived npm token is stored in GitHub Secrets. The release job requests a short-lived OIDC identity and stages the npm package. Staged publishing requires npm CLI 11.15.0 or newer and Node.js 22.14.0 or newer. The npm trusted-publisher configuration must match the workflow filename and environment exactly.
 
 ## Release trigger and validation
 
-The only release trigger is a pushed tag matching v*. Before publishing, the workflow:
+The workflow supports two triggers:
+
+- A pushed tag matching v*.
+- A manual workflow dispatch from main with the exact existing tag supplied as release_tag. This path checks out the tag itself, not the current main branch, so the released source remains immutable.
+
+Before staging, the workflow:
 
 - Verifies strict vMAJOR.MINOR.PATCH syntax.
 - Requires the tag version to match VERSION and package.json.
@@ -28,9 +34,22 @@ The only release trigger is a pushed tag matching v*. Before publishing, the wor
 - Runs the complete Bash, Docker/Watchtower mock, SMTP, installer, npm migration and CLI regression suite.
 - Builds the npm package and a source archive from the tagged commit.
 - Generates SHA256SUMS for both artifacts.
-- Publishes the npm archive with provenance, then creates the GitHub Release and attaches both archives and the checksum manifest.
+- Runs npm stage publish using the GitHub Actions OIDC identity.
+- Creates the GitHub Release only after staging succeeds, and attaches both archives and the checksum manifest. The release notes explicitly state that npm approval is still pending.
+
+The npm stage is not publicly installable as the requested version until a maintainer reviews and approves it with 2FA. A successful GitHub Actions run therefore means "staged", not "published".
 
 The workflow uses full commit SHAs for GitHub Actions dependencies and disables setup-node package-manager caching in the publishing job. It does not update project version files, create tags, or publish anything on a normal push to main.
+
+## Review and approve the npm stage
+
+After the workflow succeeds:
+
+1. Open npmjs.com and navigate to the package's Staged Packages tab.
+2. Inspect the staged package name, version, contents and provenance.
+3. Approve the stage with the npm account's required 2FA, or reject it if anything is incorrect.
+
+The approval is an explicit maintainer action and is not performed by GitHub Actions. npm stage list/view/approve/reject require interactive authentication; they cannot be performed by the workflow's OIDC identity.
 
 ## Verify release artifacts
 
@@ -38,7 +57,7 @@ Download all three GitHub Release assets into the same directory, then run:
 
     sha256sum -c SHA256SUMS
 
-To inspect npm package signatures after publication, use the npm CLI:
+To inspect npm package signatures after approval, use the npm CLI:
 
     npm audit signatures @maralexofficial/docker-watchdog@VERSION
 
@@ -60,4 +79,6 @@ The installer downloads the matching GitHub archive for that same ref. The defau
 - Do not publish from a developer workstation using a long-lived npm token.
 - Do not overwrite or move an existing version tag.
 - Verify SHA256SUMS before distributing downloaded release artifacts.
-- A failed npm publish stops the workflow before GitHub Release creation; a failed GitHub Release creation leaves the npm version published. Recovery must resume from the same immutable tag and must never republish a version already present on npm.
+- A failed staging operation stops the workflow before GitHub Release creation.
+- A successful staging operation still requires explicit npm approval with 2FA before the package version becomes public.
+- Resume a failed release from the same immutable tag using workflow_dispatch; never create or move a second tag for the same version.

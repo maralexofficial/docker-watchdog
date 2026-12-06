@@ -13,13 +13,18 @@ fi
 workflow="$ROOT/.github/workflows/release.yml"
 docs="$ROOT/docs/RELEASING.md"
 grep -Fq 'tags:' "$workflow" || { echo "FAIL: release workflow is not tag-triggered" >&2; exit 1; }
+grep -Fq 'workflow_dispatch:' "$workflow" || { echo "FAIL: release workflow cannot resume an existing immutable tag" >&2; exit 1; }
+grep -Fq 'release_tag:' "$workflow" || { echo "FAIL: manual release tag input is missing" >&2; exit 1; }
 grep -Fq 'id-token: write' "$workflow" || { echo "FAIL: release workflow lacks OIDC permission" >&2; exit 1; }
-grep -Fq 'npm publish' "$workflow" || { echo "FAIL: release workflow does not publish npm package" >&2; exit 1; }
-grep -Fq -- '--provenance' "$workflow" || { echo "FAIL: release workflow does not request provenance" >&2; exit 1; }
+grep -Fq 'npm stage publish' "$workflow" || { echo "FAIL: release workflow does not use staged npm publishing" >&2; exit 1; }
+if grep -Fq 'npm publish' "$workflow"; then echo "FAIL: direct npm publishing is forbidden in the release workflow" >&2; exit 1; fi
+grep -Fq 'npm@11.21.3' "$workflow" || { echo "FAIL: staged-publishing npm CLI version is not pinned" >&2; exit 1; }
 grep -Fq 'SHA256SUMS' "$workflow" || { echo "FAIL: release workflow does not create checksums" >&2; exit 1; }
 grep -Fq 'npm-production' "$workflow" || { echo "FAIL: release workflow is missing the protected publishing environment" >&2; exit 1; }
+grep -Fq 'STAGED' "$workflow" || { echo "FAIL: GitHub release does not disclose pending npm approval" >&2; exit 1; }
 if grep -Eq 'NPM_TOKEN|secrets\.[A-Z_]*NPM' "$workflow"; then echo "FAIL: release workflow references a long-lived npm token" >&2; exit 1; fi
 if grep -Eq 'uses: actions/(checkout|setup-node)@v[0-9]+' "$workflow"; then echo "FAIL: release workflow contains a mutable action version tag" >&2; exit 1; fi
 grep -Fq 'DOCKER_WATCHDOG_REF' "$docs" || { echo "FAIL: immutable installer ref guidance is missing" >&2; exit 1; }
+grep -Fq 'npm stage approve' "$docs" || { echo "FAIL: staged npm approval instructions are missing" >&2; exit 1; }
 grep -Fq 'archive/$REF.tar.gz' "$ROOT/install.sh" || { echo "FAIL: installer does not support immutable archive refs" >&2; exit 1; }
-printf 'PASS: release tag, metadata, OIDC, provenance, checksum and immutable-source checks\n'
+printf 'PASS: release tag, metadata, OIDC staged publishing, checksum and immutable-source checks\n'
