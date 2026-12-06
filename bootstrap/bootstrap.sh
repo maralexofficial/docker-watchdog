@@ -23,7 +23,7 @@ watchdog_bootstrap() {
 
   for component in "${components[@]}"; do
     if ! source "$WATCHDOG_ROOT/$component"; then
-      printf '[ERROR] Failed to load runtime component: %s\\n' "$component" >&2
+      printf '[ERROR] Failed to load runtime component: %s\n' "$component" >&2
       return 1
     fi
   done
