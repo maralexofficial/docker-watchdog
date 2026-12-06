@@ -248,8 +248,8 @@ To suppress false down alerts and restart attempts during Watchtower updates, en
 System installation:
 
 ```bash
-sudo tail -f /opt/docker-watchdog/var/monitoring.log
-sudo tail -f /opt/docker-watchdog/var/watchdog.log
+sudo tail -f /opt/docker-watchdog/log/monitoring.log
+sudo tail -f /opt/docker-watchdog/log/watchdog.log
 sudo systemctl status docker-watchdog.timer
 sudo journalctl -u docker-watchdog.service
 ```
