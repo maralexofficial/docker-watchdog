@@ -91,6 +91,8 @@ chmod 600 ~/.local/share/docker-watchdog/.env
 docker-watchdog status
 ```
 
+On every npm launcher start, Docker Watchdog compares the existing `.env` with the packaged `.env.example` and appends missing settings automatically. Existing values and unknown legacy settings are preserved. Before changing the file, it creates a private `.env.backup-*` copy; the migrated `.env` and backup are kept at permission mode `0600`. No manual `.env` repair is normally required after an npm update.
+
 The npm installation does not create a systemd timer or cron schedule. Run it manually or configure an external scheduler. The [npm scheduling guide](#scheduling-an-npm-installation) below explains how to set up a systemd timer (recommended) or cron. Run npm commands as the installing user, without `sudo`.
 
 ## Complete removal
