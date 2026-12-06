@@ -13,39 +13,39 @@ watchdog_load_config() {
   set +a
 }
 watchdog_validate_config() {
-  : "\${WATCHDOG_DATA_DIR:=$WATCHDOG_ROOT}"
-  : "\${WATCHDOG_LABEL:=watchdog.enable}"
-  : "\${WATCHDOG_RESTART_LABEL:=watchdog.restart}"
-  : "\${WATCHDOG_STATE_DIR:=$WATCHDOG_DATA_DIR/var/states}"
-  : "\${WATCHDOG_LOG_FILE:=$WATCHDOG_DATA_DIR/var/watchdog.log}"
-  : "\${WATCHDOG_TIMEZONE:=Europe/Berlin}"
-  : "\${WATCHDOG_MAINTENANCE_DIR:=$WATCHDOG_DATA_DIR/var/maintenance}"
-  : "\${WATCHDOG_MAINTENANCE_TIMEOUT:=900}"
-  : "\${WATCHDOG_RESTART_MAX_ATTEMPTS:=3}"
-  : "\${WATCHDOG_RESTART_COOLDOWN:=300}"
-  : "\${NTFY_ENABLED:=false}"
-  : "\${NTFY_SERVER:=https://ntfy.sh}"
-  : "\${NTFY_TOPIC:=docker-monitoring}"
-  : "\${NTFY_TOKEN:=}"
-  : "\${NTFY_USERNAME:=}"
-  : "\${NTFY_PASSWORD:=}"
-  : "\${NTFY_PRIORITY:=4}"
-  : "\${NTFY_TAGS:=warning}"
-  : "\${NTFY_TIMEOUT:=10}"
-  : "\${SMTP_ENABLED:=false}"
-  : "\${SMTP_HOST:=}"
-  : "\${SMTP_PORT:=587}"
-  : "\${SMTP_SECURITY:=starttls}"
-  : "\${SMTP_USERNAME:=}"
-  : "\${SMTP_PASSWORD:=}"
-  : "\${SMTP_FROM:=}"
-  : "\${SMTP_TO:=}"
-  : "\${SMTP_TIMEOUT:=15}"
-  : "\${WATCHDOG_DAILY_REPORT_TIME:=20:00}"
+  : "${WATCHDOG_DATA_DIR:=$WATCHDOG_ROOT}"
+  : "${WATCHDOG_LABEL:=watchdog.enable}"
+  : "${WATCHDOG_RESTART_LABEL:=watchdog.restart}"
+  : "${WATCHDOG_STATE_DIR:=$WATCHDOG_DATA_DIR/var/states}"
+  : "${WATCHDOG_LOG_FILE:=$WATCHDOG_DATA_DIR/var/watchdog.log}"
+  : "${WATCHDOG_TIMEZONE:=Europe/Berlin}"
+  : "${WATCHDOG_MAINTENANCE_DIR:=$WATCHDOG_DATA_DIR/var/maintenance}"
+  : "${WATCHDOG_MAINTENANCE_TIMEOUT:=900}"
+  : "${WATCHDOG_RESTART_MAX_ATTEMPTS:=3}"
+  : "${WATCHDOG_RESTART_COOLDOWN:=300}"
+  : "${NTFY_ENABLED:=false}"
+  : "${NTFY_SERVER:=https://ntfy.sh}"
+  : "${NTFY_TOPIC:=docker-monitoring}"
+  : "${NTFY_TOKEN:=}"
+  : "${NTFY_USERNAME:=}"
+  : "${NTFY_PASSWORD:=}"
+  : "${NTFY_PRIORITY:=4}"
+  : "${NTFY_TAGS:=warning}"
+  : "${NTFY_TIMEOUT:=10}"
+  : "${SMTP_ENABLED:=false}"
+  : "${SMTP_HOST:=}"
+  : "${SMTP_PORT:=587}"
+  : "${SMTP_SECURITY:=starttls}"
+  : "${SMTP_USERNAME:=}"
+  : "${SMTP_PASSWORD:=}"
+  : "${SMTP_FROM:=}"
+  : "${SMTP_TO:=}"
+  : "${SMTP_TIMEOUT:=15}"
+  : "${WATCHDOG_DAILY_REPORT_TIME:=20:00}"
   case "$WATCHDOG_STATE_DIR" in /*) ;; *) WATCHDOG_STATE_DIR="$WATCHDOG_DATA_DIR/$WATCHDOG_STATE_DIR" ;; esac
   case "$WATCHDOG_LOG_FILE" in /*) ;; *) WATCHDOG_LOG_FILE="$WATCHDOG_DATA_DIR/$WATCHDOG_LOG_FILE" ;; esac
   case "$WATCHDOG_MAINTENANCE_DIR" in /*) ;; *) WATCHDOG_MAINTENANCE_DIR="$WATCHDOG_DATA_DIR/$WATCHDOG_MAINTENANCE_DIR" ;; esac
-  : "\${WATCHDOG_LOCK_FILE:=$WATCHDOG_DATA_DIR/var/watchdog.lock}"
+  : "${WATCHDOG_LOCK_FILE:=$WATCHDOG_DATA_DIR/var/watchdog.lock}"
   case "$WATCHDOG_LOCK_FILE" in /*) ;; *) WATCHDOG_LOCK_FILE="$WATCHDOG_DATA_DIR/$WATCHDOG_LOCK_FILE" ;; esac
   export WATCHDOG_DATA_DIR WATCHDOG_LABEL WATCHDOG_RESTART_LABEL WATCHDOG_STATE_DIR WATCHDOG_LOG_FILE WATCHDOG_LOCK_FILE WATCHDOG_TIMEZONE
   export WATCHDOG_MAINTENANCE_DIR WATCHDOG_MAINTENANCE_TIMEOUT
@@ -71,9 +71,9 @@ watchdog_validate_config() {
     [[ "$SMTP_FROM" =~ ^[^[:space:]<>@,]+@[^[:space:]<>@,]+$ ]] || { printf 'ERROR: SMTP_FROM must be a valid email address.\n' >&2; return 1; }
     [[ -n "$SMTP_TO" && "$SMTP_TO" != *$'\r'* && "$SMTP_TO" != *$'\n'* ]] || { printf 'ERROR: SMTP_TO must contain one or more email addresses without line breaks.\n' >&2; return 1; }
     IFS=',' read -r -a smtp_recipients <<< "$SMTP_TO"
-    for smtp_recipient in "\${smtp_recipients[@]}"; do
-      smtp_trimmed="\${smtp_recipient#"\${smtp_recipient%%[![:space:]]*}"}"
-      smtp_trimmed="\${smtp_trimmed%"\${smtp_trimmed##*[![:space:]]}"}"
+    for smtp_recipient in "${smtp_recipients[@]}"; do
+      smtp_trimmed="${smtp_recipient#"${smtp_recipient%%[![:space:]]*}"}"
+      smtp_trimmed="${smtp_trimmed%"${smtp_trimmed##*[![:space:]]}"}"
       [[ "$smtp_trimmed" =~ ^[^[:space:]<>@,]+@[^[:space:]<>@,]+$ ]] || { printf 'ERROR: SMTP_TO contains an invalid email address.\n' >&2; return 1; }
     done
   fi
