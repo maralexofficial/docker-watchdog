@@ -35,7 +35,7 @@ watchdog_application_check() {
   }
 
   if watchdog_lock_acquire; then
-    trap watchdog_lock_release RETURN
+    trap watchdog_lock_release EXIT
   else
     lock_status=$?
     if [[ "$lock_status" -eq 75 ]]; then
