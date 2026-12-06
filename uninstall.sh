@@ -1,0 +1,71 @@
+#!/usr/bin/env bash
+set -Eeuo pipefail
+
+INSTALL_DIR="\${DOCKER_WATCHDOG_INSTALL_DIR:-/opt/docker-watchdog}"
+BIN_DIR="\${DOCKER_WATCHDOG_BIN_DIR:-/usr/local/bin}"
+SYSTEMD_DIR="\${DOCKER_WATCHDOG_SYSTEMD_DIR:-/etc/systemd/system}"
+CRON_FILE="\${DOCKER_WATCHDOG_CRON_FILE:-/etc/cron.d/docker-watchdog}"
+SYSTEMCTL_BIN="\${DOCKER_WATCHDOG_SYSTEMCTL_BIN:-systemctl}"
+CLI_LINK="$BIN_DIR/docker-watchdog"
+UNINSTALL_LINK="$BIN_DIR/docker-watchdog-uninstall"
+
+info() { printf '[INFO] %s\n' "$*"; }
+success() { printf '[ OK ] %s\n' "$*"; }
+warn() { printf '[WARN] %s\n' "$*" >&2; }
+fail() { printf '[FAIL] %s\n' "$*" >&2; exit 1; }
+
+if [[ "$(uname -s)" != "Linux" ]]; then fail "Docker Watchdog currently supports Linux only."; fi
+if [[ "$(id -u)" -ne 0 && ( "$INSTALL_DIR" == "/opt/docker-watchdog" || "$BIN_DIR" == "/usr/local/bin" || "$SYSTEMD_DIR" == "/etc/systemd/system" || "$CRON_FILE" == "/etc/cron.d/docker-watchdog" ) ]]; then
+  fail "Run the uninstaller as root: sudo docker-watchdog-uninstall"
+fi
+
+printf 'This permanently removes the Docker Watchdog system installation:\n'
+printf '  Project and ALL local data: %s\n' "$INSTALL_DIR"
+printf '  CLI command:                %s\n' "$CLI_LINK"
+printf '  Uninstaller command:        %s\n' "$UNINSTALL_LINK"
+printf '  systemd units:              %s/docker-watchdog.{service,timer}\n' "$SYSTEMD_DIR"
+printf '  Cron schedule:              %s\n' "$CRON_FILE"
+printf '\nThis includes .env credentials, logs, state, lock files and maintenance markers.\n'
+printf 'Docker containers, images, volumes and Docker configuration are NOT modified.\n'
+printf '\nType REMOVE to confirm permanent deletion: '
+confirmation=""
+if ! IFS= read -r confirmation; then fail "No confirmation received; nothing was removed."; fi
+[[ "$confirmation" == "REMOVE" ]] || { info "Confirmation did not match. Nothing was removed."; exit 0; }
+
+if [[ -x "$SYSTEMCTL_BIN" || "$(command -v "$SYSTEMCTL_BIN" 2>/dev/null || true)" != "" ]]; then
+  "$SYSTEMCTL_BIN" disable --now docker-watchdog.timer >/dev/null 2>&1 || true
+  "$SYSTEMCTL_BIN" stop docker-watchdog.service >/dev/null 2>&1 || true
+fi
+
+rm -f -- "$SYSTEMD_DIR/docker-watchdog.timer" "$SYSTEMD_DIR/docker-watchdog.service"
+if [[ -x "$SYSTEMCTL_BIN" || "$(command -v "$SYSTEMCTL_BIN" 2>/dev/null || true)" != "" ]]; then
+  "$SYSTEMCTL_BIN" daemon-reload >/dev/null 2>&1 || true
+  "$SYSTEMCTL_BIN" reset-failed docker-watchdog.service >/dev/null 2>&1 || true
+fi
+success "Removed systemd timer and service files."
+
+if [[ -f "$CRON_FILE" ]]; then
+  rm -f -- "$CRON_FILE"
+  success "Removed cron schedule."
+fi
+
+for link in "$CLI_LINK" "$UNINSTALL_LINK"; do
+  if [[ -L "$link" ]]; then
+    resolved="$(readlink -f -- "$link" 2>/dev/null || true)"
+    case "$resolved" in
+      "$INSTALL_DIR"/*) rm -f -- "$link"; success "Removed command link: $link" ;;
+      *) warn "Kept unrelated symlink: $link" ;;
+    esac
+  elif [[ -e "$link" ]]; then
+    warn "Kept unrelated file: $link"
+  fi
+done
+
+if [[ -d "$INSTALL_DIR" ]]; then
+  rm -rf -- "$INSTALL_DIR"
+  success "Removed project directory and all configuration/runtime data."
+else
+  info "Project directory did not exist."
+fi
+
+success "Docker Watchdog system installation completely removed."
