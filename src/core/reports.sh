@@ -64,7 +64,8 @@ watchdog_report_maintenance_observe() {
 }
 
 watchdog_report_container_summary() {
-  local report_date="$1" report_file="$WATCHDOG_STATE_DIR/reports/$report_date.tsv" summary
+  local report_date="$1" report_file summary
+  report_file="$WATCHDOG_STATE_DIR/reports/$report_date.tsv"
   if [[ ! -f "$report_file" ]]; then
     printf '(no container events recorded)'
     return 0
@@ -103,8 +104,9 @@ watchdog_report_format_duration() {
 }
 
 watchdog_report_daily_metrics() {
-  local report_date="$1" now report_file="$WATCHDOG_STATE_DIR/reports/$report_date.tsv"
+  local report_date="$1" now report_file
   now="${2:-$(date +%s)}"
+  report_file="$WATCHDOG_STATE_DIR/reports/$report_date.tsv"
   local ongoing_seconds=0 ongoing_maintenance=0 metrics
   if [[ -f "$report_file" ]]; then
     metrics="$(awk -F '\t' '
