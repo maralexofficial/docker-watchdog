@@ -12,7 +12,7 @@
 
 Docker Watchdog is a lightweight, Bash-based monitoring and recovery tool for Docker containers. It helps detect stopped or unhealthy containers, optionally attempts bounded recovery, coordinates with Watchtower updates and writes monitoring events to its own log and can additionally send notifications through ntfy and SMTP email.
 
-The project is designed for Linux servers and keeps configuration and runtime data in a clearly defined project directory.
+The project is designed for Linux servers. Configuration and runtime state remain in the project directory; log files use the standard `/var/log/docker-watchdog/` directory for all installation types.
 
 # About this repo
 
@@ -227,9 +227,9 @@ Both outputs can be disabled independently. The defaults enable both logs and di
 
 ```dotenv
 MONITORING_LOG_ENABLED=true
-MONITORING_LOG_FILE=./var/monitoring.log
+MONITORING_LOG_FILE=/var/log/docker-watchdog/monitoring.log
 WATCHDOG_LOG_ENABLED=true
-WATCHDOG_LOG_FILE=./var/watchdog.log
+WATCHDOG_LOG_FILE=/var/log/docker-watchdog/watchdog.log
 WATCHDOG_LOG_LEVEL=INFO
 ```
 
