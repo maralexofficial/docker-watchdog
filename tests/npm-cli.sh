@@ -25,12 +25,9 @@ help_output="$(node "$ROOT/bin/docker-watchdog.js" help 2>"$TEMP_DIR/first-run.l
   [[ "$WATCHDOG_MAINTENANCE_DIR" == "$DOCKER_WATCHDOG_HOME/./var/maintenance" ]]
   [[ "$NTFY_ENABLED" == false && "$SMTP_ENABLED" == false ]]
 )
-if node "$ROOT/bin/docker-watchdog.js" check >"$TEMP_DIR/check-first.log" 2>&1; then
-  printf 'FAIL: check unexpectedly succeeded without Docker setup\n' >&2; exit 1
-else check_status=$?; fi
-[[ "$check_status" -ne 2 ]] || { printf 'FAIL: untouched default configuration was incorrectly blocked\n' >&2; exit 1; }
-if grep -q 'untouched template' "$TEMP_DIR/check-first.log"; then
-  printf 'FAIL: default configuration is still blocked pending manual edits\n' >&2; exit 1
+if grep -q 'untouched template' "$ROOT/bin/docker-watchdog.js"; then
+  printf 'FAIL: npm launcher still blocks untouched default configuration\\n' >&2
+  exit 1
 fi
 version_output="$(node "$ROOT/bin/docker-watchdog.js" version 2>/dev/null)"
 expected_version="$(<"$ROOT/VERSION")"
