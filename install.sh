@@ -17,6 +17,21 @@ success() { printf '[ OK ] %s\n' "$*"; }
 warn() { printf '[WARN] %s\n' "$*" >&2; }
 fail() { printf '[FAIL] %s\n' "$*" >&2; exit 1; }
 
+installer_error_trap() {
+  local exit_code=$?
+  trap - ERR
+  fail "Installation stopped after an unexpected command failure (exit code $exit_code). Review the preceding output."
+}
+installer_signal_trap() {
+  local signal="$1" exit_code="$2"
+  trap - "$signal"
+  warn "Installation aborted by $signal."
+  exit "$exit_code"
+}
+trap installer_error_trap ERR
+trap 'installer_signal_trap INT 130' INT
+trap 'installer_signal_trap TERM 143' TERM
+
 cleanup() {
   if [[ -n "$TEMP_DIR" && -d "$TEMP_DIR" ]]; then rm -rf -- "$TEMP_DIR"; fi
 }
