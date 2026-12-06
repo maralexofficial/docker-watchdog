@@ -2,6 +2,13 @@
 
 All notable changes to Docker Watchdog are documented here.
 
+## [0.12.0] - 2026-12-06
+
+### Changed
+- Standardize monitoring and technical application log locations at `/var/log/docker-watchdog/` for system, npm and development installations.
+- Normalize the previous built-in relative log defaults to the standard directory while preserving custom log paths.
+- Create the shared log directory with restrictive permissions when the first log is written.
+
 ## [0.11.0] - 2026-12-06
 
 ### Added
