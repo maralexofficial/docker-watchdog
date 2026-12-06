@@ -85,12 +85,12 @@ for command_target in "$TARGET" "$UNINSTALL_TARGET"; do
   fi
 done
 
+systemctl_available=false
+if [[ -x "$SYSTEMCTL_BIN" || "$(command -v "$SYSTEMCTL_BIN" 2>/dev/null || true)" != "" ]]; then systemctl_available=true; fi
 systemd_available=false
-if [[ -x "$SYSTEMCTL_BIN" || "$(command -v "$SYSTEMCTL_BIN" 2>/dev/null || true)" != "" ]]; then
-  if [[ -d /run/systemd/system || "\${DOCKER_WATCHDOG_TEST_SYSTEMD:-false}" == "true" ]]; then systemd_available=true; fi
-fi
+if [[ "$systemctl_available" == true && ( -d /run/systemd/system || "${DOCKER_WATCHDOG_TEST_SYSTEMD:-false}" == "true" ) ]]; then systemd_available=true; fi
 cron_available=false
-if command -v crontab >/dev/null 2>&1 || command -v cron >/dev/null 2>&1 || command -v crond >/dev/null 2>&1 || [[ "\${DOCKER_WATCHDOG_TEST_CRON:-false}" == "true" ]]; then cron_available=true; fi
+if command -v crontab >/dev/null 2>&1 || command -v cron >/dev/null 2>&1 || command -v crond >/dev/null 2>&1 || [[ "${DOCKER_WATCHDOG_TEST_CRON:-false}" == "true" ]]; then cron_available=true; fi
 
 scheduler="\${DOCKER_WATCHDOG_SCHEDULER:-}"
 if [[ -z "$scheduler" ]]; then
