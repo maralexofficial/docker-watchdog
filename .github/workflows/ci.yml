@@ -58,6 +58,7 @@ jobs:
             "src/core/lock.sh"
             "src/core/state.sh"
             "src/core/recovery.sh"
+            "src/core/recovery_workflow.sh"
             "src/core/reports.sh"
             "src/core/message_templates.sh"
             "src/core/notifications.sh"

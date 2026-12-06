@@ -4,7 +4,7 @@ watchdog_bootstrap() {
   local -a components=(
     bootstrap/dependencies.sh bootstrap/config.sh
     src/core/logger.sh src/core/errors.sh src/core/lock.sh src/core/state.sh
-    src/core/recovery.sh src/core/reports.sh src/core/message_templates.sh
+    src/core/recovery.sh src/core/recovery_workflow.sh src/core/reports.sh src/core/message_templates.sh
     src/core/container_monitor.sh src/core/daily_report.sh
     src/integrations/ntfy/ntfy.sh src/integrations/smtp/smtp.sh
     src/core/notifications.sh src/integrations/docker/docker.sh

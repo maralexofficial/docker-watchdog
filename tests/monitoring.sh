@@ -8,6 +8,7 @@ source "$ROOT/src/core/logger.sh"
 source "$ROOT/src/core/errors.sh"
 source "$ROOT/src/core/state.sh"
 source "$ROOT/src/core/recovery.sh"
+source "$ROOT/src/core/recovery_workflow.sh"
 source "$ROOT/src/core/container_monitor.sh"
 source "$ROOT/src/core/daily_report.sh"
 
