@@ -165,7 +165,7 @@ For npm, omit `sudo` and use the npm installation's project root. Test all enabl
 sudo docker-watchdog notify-test
 ```
 
-For npm, run `docker-watchdog notify-test` without `sudo`. The command requires `NTFY_ENABLED=true`, uses the configured topic, authentication, priority and tags, and does not require a Docker monitoring check. It prints success only after the HTTP request succeeds. The alias `docker-watchdog ntfy-test` is also available.
+For npm, omit `sudo`. With no argument, the command tests every enabled channel. Use `ntfy` or `smtp` to test one channel, or `all` to test both. A requested disabled channel is an error. The command does not require a Docker monitoring check and returns a non-zero exit status if any delivery fails.
 
 You can also test the ntfy server independently with curl, without exposing your token in the command line:
 
