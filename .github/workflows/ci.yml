@@ -59,6 +59,7 @@ jobs:
             "src/core/state.sh"
             "src/core/recovery.sh"
             "src/core/reports.sh"
+            "src/core/message_templates.sh"
             "src/core/notifications.sh"
             "src/core/logger.sh"
             "src/integrations/ntfy/ntfy.sh"
@@ -73,6 +74,7 @@ jobs:
             "tests/run.sh"
             "tests/recovery.sh"
             "tests/reports.sh"
+            "tests/events.sh"
           )
 
           for file in "${required_files[@]}"; do
