@@ -60,9 +60,16 @@ printf 'PASS: generic test propagates channel delivery failures\n'
 (
   source "$ROOT/src/integrations/ntfy/transport.sh"
   NTFY_SERVER="https://ntfy.example.test" NTFY_TOPIC="docker-watchdog-test" NTFY_TIMEOUT=5 NTFY_TOKEN="ci-test-token"
-  CURL_ARGS=(); curl() { CURL_ARGS=("$@"); return 0; }
+  CURL_ARGS=(); NTFY_AUTH_CONFIG=
+  curl() {
+    CURL_ARGS=("$@"); local i
+    for ((i=0; i<${#CURL_ARGS[@]}; i++)); do
+      if [[ "${CURL_ARGS[$i]}" == --config ]]; then NTFY_AUTH_CONFIG="$(<"${CURL_ARGS[$((i+1))]}")"; fi
+    done
+    return 0
+  }
   watchdog_ntfy_publish "CI title" "CI message" "3" "white_check_mark"
-  [[ "${CURL_ARGS[*]}" == *"Authorization: Bearer ci-test-token"* ]] || { printf 'FAIL: ntfy bearer token header\n' >&2; exit 1; }
+  [[ "$NTFY_AUTH_CONFIG" == *"Authorization: Bearer ci-test-token"* && "${CURL_ARGS[*]}" != *"ci-test-token"* ]] || { printf 'FAIL: ntfy bearer token must be supplied through curl config, not argv\n' >&2; exit 1; }
 )
 printf 'PASS: ntfy bearer token transport\n'
 (
