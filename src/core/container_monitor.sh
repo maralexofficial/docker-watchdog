@@ -79,7 +79,10 @@ watchdog_monitor_containers() {
   DOWN_COUNT=0
   UNKNOWN_COUNT=0
   MAINTENANCE_COUNT=0
+  # These counters are consumed by the application summary and daily report modules.
+  # shellcheck disable=SC2034
   RESTART_ATTEMPT_COUNT=0
+  # shellcheck disable=SC2034
   RESTART_EXHAUSTED_COUNT=0
   CONTAINER_NAMES=""
 
