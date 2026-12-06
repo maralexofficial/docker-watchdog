@@ -29,6 +29,18 @@ if (projectRoot === path.parse(projectRoot).root || projectRoot === home) {
 }
 
 const rl = readline.createInterface({ input: process.stdin, output: process.stdout });
+let finished = false;
+for (const [signal, code] of [['SIGINT', 130], ['SIGTERM', 143]]) {
+  process.on(signal, () => {
+    if (finished) return;
+    finished = true;
+    process.stderr.write(signal === 'SIGINT'
+      ? '[ABORT] Uninstallation interrupted by Ctrl+C. No further files will be removed.\\n'
+      : '[ABORT] Uninstallation terminated (SIGTERM). No further files will be removed.\\n');
+    rl.close();
+    process.exitCode = code;
+  });
+}
 rl.question(
   'This permanently removes the npm installation and all Docker Watchdog data:\n' +
   '  Project root, including .env, logs and runtime state: ' + projectRoot + '\n' +
@@ -36,6 +48,8 @@ rl.question(
   '\nDocker containers, images, volumes and Docker configuration are NOT modified.\n' +
   'Type REMOVE to confirm permanent deletion: ',
   answer => {
+    if (finished) return;
+    finished = true;
     rl.close();
     if (answer !== 'REMOVE') {
       process.stdout.write('Confirmation did not match. Nothing was removed.\n');
