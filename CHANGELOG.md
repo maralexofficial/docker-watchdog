@@ -2,6 +2,16 @@
 
 All notable changes to Docker Watchdog are documented here.
 
+## [0.13.1] - 2026-12-06
+
+### Added
+- CLI command `docker-watchdog report-test` to send a complete daily-report-shaped test message with clearly marked placeholder data.
+- Optional output selection for `log`, `ntfy`, `smtp` or `all`, matching the `notify-test` command behavior.
+- Automated tests for report-test delivery routing, disabled channels, transport failures and non-modification of persistent report history.
+
+### Changed
+- CLI help, README and feature documentation now include the daily report delivery test.
+
 ## [0.13.0] - 2026-12-06
 
 ### Added
