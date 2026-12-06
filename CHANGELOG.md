@@ -1,3 +1,23 @@
+## [0.7.0] - 2026-12-06
+
+### Added
+- Interactive scheduler selection during system installation: systemd timer, cron or manual-only mode.
+- Recommended systemd `Type=oneshot` service with a persistent one-minute timer.
+- Cron fallback through `/etc/cron.d/docker-watchdog`.
+- Dedicated `docker-watchdog-uninstall` command.
+- Mandatory typed `REMOVE` confirmation before destructive uninstallation.
+- Complete system uninstallation of scheduler units/cron entry, command links, project files, credentials and runtime data.
+- Integration tests for scheduler installation, reinstall preservation, confirmation handling and complete cleanup.
+
+### Changed
+- The primary installer now configures automatic monitoring by default when systemd or cron is available.
+- `VERSION` and npm package metadata are synchronized at `0.7.0`.
+
+### Security
+- Uninstallation explicitly warns that local `.env` credentials and runtime data will be permanently deleted.
+- A mismatched or missing confirmation leaves the installation untouched.
+- Docker containers, images, volumes and Docker daemon configuration are never removed or modified by the uninstaller.
+
 # Changelog
 
 All notable changes to Docker Watchdog are documented here.
