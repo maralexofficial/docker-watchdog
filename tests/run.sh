@@ -142,7 +142,7 @@ DOCKER
   [[ ! -e "$marker" ]] || fail "expired Watchtower marker was not removed"
   pass "Watchtower maintenance marker lifecycle and timeout"
 )
-printf '\n(
+(
   source "$ROOT/src/core/logger.sh"
   source "$ROOT/src/core/errors.sh"
   export WATCHDOG_TIMEZONE=UTC
@@ -150,8 +150,8 @@ printf '\n(
   mkdir -p "$TEMP_DIR/error-handling"
   error_output="$TEMP_DIR/error-handling/stderr"
   watchdog_error "visible test error" 2>"$error_output"
-  grep -q '\\[ERROR\\].*visible test error' "$error_output" || fail "errors must be visible on stderr"
-  grep -q '\\[ERROR\\].*visible test error' "$WATCHDOG_LOG_FILE" || fail "errors must be persisted in the log"
+  grep -q '\[ERROR\].*visible test error' "$error_output" || fail "errors must be visible on stderr"
+  grep -q '\[ERROR\].*visible test error' "$WATCHDOG_LOG_FILE" || fail "errors must be persisted in the log"
   pass "errors are visible on stderr and persisted"
 )
 set +e
@@ -172,7 +172,7 @@ grep -q 'Unexpected command failure' "$TEMP_DIR/error-handling/trap.stderr" || f
 if grep -q 'false' "$TEMP_DIR/error-handling/trap.stderr"; then fail "error trap must not expose raw command text"; fi
 pass "unexpected command failures are reported without exposing command text"
 
-All CI smoke tests passed.\n'
+printf '\nAll CI smoke tests passed.\n'
 
 bash "$ROOT/tests/recovery.sh"
 
