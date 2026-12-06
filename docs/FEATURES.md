@@ -227,5 +227,5 @@ Common checks:
 
 ## Related documentation
 
-- [Complete .env reference and ntfy setup](CONFIGURATION.md)
+- [Complete .env reference, ntfy and SMTP setup](CONFIGURATION.md)
 - [Installation and removal](../README.md#installation)
