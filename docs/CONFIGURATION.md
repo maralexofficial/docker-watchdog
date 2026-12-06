@@ -163,9 +163,12 @@ For npm, omit `sudo` and use the npm installation's project root. Test all enabl
 
 ```bash
 sudo docker-watchdog notify-test
+sudo docker-watchdog notify-test ntfy
+sudo docker-watchdog notify-test smtp
+sudo docker-watchdog notify-test all
 ```
 
-For npm, omit `sudo`. With no argument, the command tests every enabled channel. Use `ntfy` or `smtp` to test one channel, or `all` to test both. A requested disabled channel is an error. The command does not require a Docker monitoring check and returns a non-zero exit status if any delivery fails.
+For npm, omit `sudo`. With no argument, the command tests every enabled channel. Use `ntfy` or `smtp` to test one channel, or `all` to test every enabled channel. A requested disabled channel is an error. The command does not require a Docker monitoring check and returns a non-zero exit status if any delivery fails.
 
 You can also test the ntfy server independently with curl, without exposing your token in the command line:
 
