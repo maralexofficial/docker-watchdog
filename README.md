@@ -1,152 +1,232 @@
-# Docker Watchdog
+# Table of contents
 
-A modular Bash-based Docker container watchdog with Docker, Watchtower and generic ntfy HTTP integrations.
+* [Preface](#preface)
+* [About this repo](#about-this-repo)
+* [Quick Overview](#quick-overview)
+* [Installation](#installation)
+* [Usage](#usage)
+* [Authors](#authors)
+* [License](#license)
 
-## Installation
+# Preface
 
-The primary and recommended installation method is the official Bash installer (`install.sh`). The npm package is an alternative for users who prefer managing command-line tools through npm.
+Docker Watchdog is a lightweight, Bash-based monitoring and recovery tool for Docker containers. It helps detect stopped or unhealthy containers, optionally attempts bounded recovery, coordinates with Watchtower updates and sends notifications through ntfy.
 
-### Primary installation: install.sh
+The project is designed for Linux servers and keeps configuration and runtime data in a clearly defined project directory.
 
-The recommended installer needs only one command. It downloads Docker Watchdog, creates the installation directory, prepares a secure configuration file and registers the `docker-watchdog` command.
+# About this repo
+
+This repository contains the complete Docker Watchdog implementation, including:
+
+* A modular Bash runtime and command-line interface.
+* Docker integration for container discovery, health checks and restart operations.
+* Watchtower lifecycle-hook coordination to prevent false alerts and recovery attempts during image updates.
+* Generic ntfy HTTP notifications using `curl`, including a daily status report and a manual notification test.
+* A guided system installer and confirmation-protected uninstaller.
+* An optional npm distribution wrapper around the existing Bash implementation.
+
+The project does not replace Docker or Watchtower. It complements them with monitoring and controlled recovery.
+
+# Quick Overview
+
+| Feature | Description |
+|---|---|
+| Container monitoring | Monitors containers labelled `watchdog.enable=true`. |
+| Automatic recovery | Restarts containers only when `watchdog.restart=true` is also set. |
+| Recovery protection | Limits consecutive attempts and applies a per-container cooldown. |
+| Watchtower coordination | Suppresses alerts and recovery while a valid lifecycle maintenance marker exists. |
+| ntfy notifications | Sends down, recovery and daily report notifications. |
+| Notification test | Sends a test message with `docker-watchdog notify-test`. |
+| Scheduling | Supports systemd timer, cron or manual checks with the system installer. |
+| Configuration | Reads `.env` directly from the Docker Watchdog project root. |
+
+Detailed documentation:
+
+* [Configuration reference](docs/CONFIGURATION.md) — every supported `.env` setting, defaults, paths and ntfy authentication.
+* [Features and operating guide](docs/FEATURES.md) — monitoring behavior, Docker labels, recovery, Watchtower, ntfy, CLI and troubleshooting.
+
+# Installation
+
+## Recommended: system installer
+
+The primary installation method is the official Bash installer. One command downloads the project, creates the installation directory, prepares a secure `.env` file and registers the CLI:
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/maralexofficial/docker-watchdog/main/install.sh | sudo bash
 ```
 
-The installer uses `/opt/docker-watchdog` for the project and `/usr/local/bin/docker-watchdog` for the command. It requires Linux, Bash, curl and tar. Git is not required.
+The default project root is `/opt/docker-watchdog`; the command is installed as `/usr/local/bin/docker-watchdog`. Git is not required. During installation, choose one scheduling method:
 
-The installer automatically:
+* **systemd timer (recommended):** runs a check every minute and starts automatically after boot.
+* **Cron:** installs a one-minute schedule in `/etc/cron.d/docker-watchdog`.
+* **Manual:** does not configure an automatic schedule.
 
-1. Downloads the latest code from the repository's `main` branch.
-2. Creates `/opt/docker-watchdog`.
-3. Creates `.env` from `.env.example` if no configuration exists.
-4. Restricts the configuration permissions to `0600`.
-5. Registers `docker-watchdog` and `docker-watchdog-uninstall`.
-6. Configures the selected scheduler and checks for the Docker CLI.
+The installer preserves an existing `.env` and runtime data when run again.
 
-Existing `.env` configuration and runtime data in `var/` are preserved when the installer is run again. The installer refuses to overwrite unrelated commands already present in `/usr/local/bin`.
-
-During installation, choose one scheduling method:
-
-- **systemd timer (recommended):** a `Type=oneshot` service runs every minute. The timer starts automatically after boot and is persistent across downtime. Check it with `sudo systemctl status docker-watchdog.timer`; inspect runs with `sudo journalctl -u docker-watchdog.service`.
-- **Cron:** installs `/etc/cron.d/docker-watchdog` and runs one check per minute.
-- **No schedule:** monitoring can be started manually with `sudo docker-watchdog check`.
-
-On systems with systemd, it is the default selection. In non-interactive installations, the installer selects systemd when active, otherwise cron when available, otherwise no schedule. Only one scheduler is configured.
-
-After installation, review the generated configuration:
+After installation, review the configuration:
 
 ```bash
 sudo nano /opt/docker-watchdog/.env
 sudo docker-watchdog status
-sudo docker-watchdog help
 ```
 
-The configuration file is always `.env` directly in the project root. Runtime state, lock, maintenance markers and logs are stored under `var/` by default.
+The `.env` file always resides directly in the project root. Keep it private; it may contain ntfy credentials.
 
-### Complete removal
+## Alternative: npm
 
-The uninstaller removes the complete system installation, including the project directory, `.env` credentials, runtime state, logs, systemd units or cron entry, and command links. It does not modify Docker containers, images, volumes or Docker configuration.
-
-```bash
-sudo docker-watchdog-uninstall
-```
-
-**Destructive confirmation is mandatory:** you must type `REMOVE` before anything is deleted. If the confirmation does not match, no files are removed. This operation is irreversible; back up `.env` first if you may need it later.
-
-### Run the installer from an existing checkout
-
-If you have already cloned the repository, you can run the same installer locally:
-
-```bash
-sudo ./install.sh
-```
-
-Optional environment variables for maintainers and advanced installations:
-
-- `DOCKER_WATCHDOG_INSTALL_DIR`: project installation directory (default: `/opt/docker-watchdog`).
-- `DOCKER_WATCHDOG_BIN_DIR`: command directory (default: `/usr/local/bin`).
-- `DOCKER_WATCHDOG_REF`: GitHub branch used by the online installer (default: `main`).
-
-## Alternative installation: npm
-
-The npm package uses a small Node.js launcher to invoke the existing Bash implementation. It does not reimplement Docker operations in Node.js.
-
-Requirements:
-- Linux
-- Node.js 22 or newer
-- Bash
-- Docker CLI and access to the Docker daemon for monitoring
-- `curl` when ntfy notifications are enabled
-
-Install globally:
+Requirements: Linux, Node.js 22 or newer, Bash, Docker CLI and `curl` when ntfy notifications are enabled.
 
 ```bash
 npm install --global @maralexofficial/docker-watchdog
 docker-watchdog help
 ```
 
-On first launch, the CLI creates a private npm project root at `~/.local/share/docker-watchdog` (directory mode `0700`). The Bash runtime components, `.env.example` and `VERSION` are linked into this directory from the npm package. The configuration is always `~/.local/share/docker-watchdog/.env` (mode `0600`) — directly in this npm project root. A first-run `docker-watchdog check` is deliberately stopped with exit code `2` so you can review the generated configuration before any container recovery can run. Edit that file before enabling ntfy or automatic recovery:
+On first launch, npm creates a private project root at `~/.local/share/docker-watchdog` and creates `.env` directly inside it. If `XDG_DATA_HOME` is set, the root is `$XDG_DATA_HOME/docker-watchdog`. For an intentional custom project root, set `DOCKER_WATCHDOG_HOME`; `.env` still remains directly inside that root.
+
+Review the generated configuration before running checks:
 
 ```bash
 nano ~/.local/share/docker-watchdog/.env
 chmod 600 ~/.local/share/docker-watchdog/.env
 docker-watchdog status
-docker-watchdog check
 ```
 
-Runtime state, lock files, maintenance markers and logs are stored below the same npm project root. The npm package itself remains in the global npm directory and is not used for mutable state. If `XDG_DATA_HOME` is set, the npm project root becomes `$XDG_DATA_HOME/docker-watchdog`. For isolated tests or a deliberate alternative project location, `DOCKER_WATCHDOG_HOME` selects the project root; `.env` still always lives directly inside that root.
+The npm installation does not create a systemd timer or cron schedule. Run it manually or configure an external scheduler. Run npm commands as the installing user, without `sudo`.
 
-The npm installation does not create a systemd service, cron job, or monitoring schedule. It does not start the watchdog or change Docker configuration. It runs under the installing user's account; do not use `sudo` for the npm uninstaller.
+## Complete removal
 
-### Complete npm removal
+System installation:
 
-Use the dedicated uninstaller:
+```bash
+sudo docker-watchdog-uninstall
+```
+
+npm installation:
 
 ```bash
 docker-watchdog-uninstall
 ```
 
-It displays the npm project root and asks you to type `REMOVE`. Only after the exact confirmation does it uninstall the global npm package and delete the npm project root, including `.env`, logs and runtime state. If npm cannot uninstall the package, the project data is kept. A missing or incorrect confirmation removes nothing.
+Both uninstallers display the affected paths and require the exact confirmation `REMOVE`. The system uninstaller removes its scheduler, command links, project directory, `.env` and runtime data. The npm uninstaller removes the global npm package and its per-user project root, including configuration and runtime data.
 
-The uninstaller must be run as the same user who installed the global npm package, so it targets the correct home directory and npm global prefix. If you only run `npm uninstall --global @maralexofficial/docker-watchdog`, npm removes the package but intentionally leaves the project data behind.
+Neither uninstaller removes or modifies Docker containers, images, volumes or Docker daemon configuration. If both installation methods are present, remove each separately.
 
-The npm installation does not configure or remove the system-wide `install.sh` installation. If both installation methods were used, remove each one separately with its corresponding uninstaller.
+# Usage
 
-After installation, the operational command is always `docker-watchdog`, regardless of whether it was installed from the Git checkout or npm.
+## Docker labels
 
-## Documentation
+Add the labels to each Compose service that should be monitored:
 
-The README covers installation and removal. Detailed usage and configuration are maintained in the documentation:
+```yaml
+services:
+  app:
+    image: your-image:latest
+    labels:
+      watchdog.enable: "true"
+      watchdog.restart: "true"
+```
 
-- **[Configuration reference](docs/CONFIGURATION.md):** every supported `.env` setting, defaults, paths, validation and secure configuration.
-- **[Features and operating guide](docs/FEATURES.md):** monitoring behavior, Docker labels, bounded recovery, ntfy events and daily reports, Watchtower lifecycle integration, CLI, scheduling, logs and troubleshooting.
+* `watchdog.enable=true` includes the container in monitoring.
+* `watchdog.restart=true` opts the container into automatic recovery.
+* Omit the restart label or set it to `false` to monitor and notify without automatic restarts.
 
-Start with the configuration reference after installation. The `.env` file always lives directly in the Docker Watchdog project root; credentials must remain private and must never be committed to Git.
+Apply the labels by recreating the relevant container.
 
-## npm package publication
+## CLI commands
 
-The package is scoped as `@maralexofficial/docker-watchdog` and is configured for public publication. The npm account must own the `@maralexofficial` scope (or be authorized to publish to it).
+The command name is always `docker-watchdog`, regardless of installation method.
 
-Maintainers should validate the package before publishing:
+| Command | Description |
+|---|---|
+| `docker-watchdog help` | Display CLI help. |
+| `docker-watchdog status` | Show the project root and configuration status. |
+| `docker-watchdog version` | Display the installed version. |
+| `docker-watchdog check` | Run one monitoring and recovery check. |
+| `docker-watchdog notify-test` | Send a test notification using the configured ntfy settings. |
+| `docker-watchdog ntfy-test` | Alias for `notify-test`. |
+
+For a system installation:
+
+```bash
+sudo docker-watchdog status
+sudo docker-watchdog check
+sudo docker-watchdog notify-test
+```
+
+For npm, run the commands as the installing user and omit `sudo`.
+
+## Configure ntfy
+
+Edit the `.env` file directly inside the project root. A token-based configuration looks like this:
+
+```dotenv
+NTFY_ENABLED=true
+NTFY_SERVER=https://ntfy.example.net
+NTFY_TOPIC=docker-monitoring
+NTFY_TOKEN=tk_replace_with_your_token
+NTFY_PRIORITY=4
+NTFY_TAGS=warning
+NTFY_TIMEOUT=10
+```
+
+Alternatively, use Basic Auth by setting both `NTFY_USERNAME` and `NTFY_PASSWORD`, and leave `NTFY_TOKEN` empty. Do not configure both authentication methods.
+
+Send a test message:
+
+```bash
+sudo docker-watchdog notify-test
+```
+
+For npm, run `docker-watchdog notify-test` without `sudo`. The command sends a real message to the configured server and topic. It requires `NTFY_ENABLED=true`; a successful result confirms that the configured transport accepted the message. It does not require a Docker monitoring check.
+
+See the [ntfy configuration and troubleshooting guide](docs/CONFIGURATION.md#ntfy-notifications) for all settings, authentication details and troubleshooting.
+
+## Watchtower integration
+
+To suppress false down alerts and restart attempts during Watchtower updates, enable lifecycle hooks and configure the shared maintenance volume and pre-/post-update labels. Follow the [Watchtower integration guide](docs/FEATURES.md#watchtower-update-coordination) for the complete Docker Compose example and requirements.
+
+## Logs and scheduling
+
+System installation:
+
+```bash
+sudo tail -f /opt/docker-watchdog/var/watchdog.log
+sudo systemctl status docker-watchdog.timer
+sudo journalctl -u docker-watchdog.service
+```
+
+npm installation (default project root):
+
+```bash
+tail -f ~/.local/share/docker-watchdog/var/watchdog.log
+```
+
+The system installer configures systemd, cron or manual mode. npm does not install a scheduler.
+
+## Development and package publication
+
+Run the test suite:
+
+```bash
+bash tests/run.sh
+bash tests/npm-cli.sh
+npm pack --dry-run
+```
+
+The public npm package is scoped as `@maralexofficial/docker-watchdog`. Maintainers can publish after authenticating with an authorized npm account:
 
 ```bash
 npm login
 npm whoami
-bash tests/run.sh && bash tests/npm-cli.sh
-npm pack --dry-run
 npm publish --access public
 ```
 
-npm requires two-factor authentication for publishing, or an appropriately configured granular access token. Do not commit npm tokens or credentials. See the [npm scoped-package publishing guide](https://docs.npmjs.com/creating-and-publishing-scoped-public-packages/).
+Do not commit npm tokens or credentials. npm publishing may require two-factor authentication or an appropriately configured granular access token.
 
-## Development
+# Authors
 
-Run the complete test suite with `bash tests/run.sh && bash tests/npm-cli.sh` (Bash smoke, recovery, report and Node.js launcher tests). `npm pack --dry-run` validates the distributable package contents before release.
+* [maralexofficial](https://github.com/maralexofficial)
 
-P1 introduced project-local configuration, bootstrap and CLI. P1.1 added GitHub Actions CI. P2 extracts shared core services. P3 isolates Docker communication behind a tested integration adapter. P4 adds explicit Watchtower lifecycle coordination. P5 adds bounded monitoring and recovery. P6 hardens ntfy delivery, adds reliable daily reports and standardizes the global `docker-watchdog` command. P7 adds npm distribution and release QA. P8 adds a guided one-command Linux installer.
+# License
 
-## License
-
-MIT. See [LICENSE](LICENSE).
+This project is licensed under the MIT License - see the [LICENSE](LICENSE) file for details.
