@@ -149,3 +149,5 @@ bash "$ROOT/tests/recovery.sh"
 bash "$ROOT/tests/reports.sh"
 
 bash "$ROOT/tests/install.sh"
+
+bash "$ROOT/tests/ntfy-cli.sh"
