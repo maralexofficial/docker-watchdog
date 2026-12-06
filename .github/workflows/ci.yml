@@ -43,6 +43,7 @@ jobs:
           required_files=(
             "docker-watchdog"
             "install.sh"
+            "uninstall.sh"
             "package.json"
             "bin/docker-watchdog.js"
             "tests/npm-cli.sh"
@@ -94,11 +95,12 @@ jobs:
           done < <(find bootstrap src tests -type f -name '*.sh' -print0)
           bash -n docker-watchdog
           bash -n install.sh
+          bash -n uninstall.sh
 
       - name: Run ShellCheck
         run: |
           mapfile -d '' shell_files < <(find bootstrap src tests -type f -name '*.sh' -print0)
-          shell_files+=(docker-watchdog install.sh)
+          shell_files+=(docker-watchdog install.sh uninstall.sh)
           shellcheck --severity=warning "${shell_files[@]}"
 
       - name: Run smoke and integration tests
