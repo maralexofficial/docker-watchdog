@@ -181,5 +181,6 @@ bash "$ROOT/tests/reports.sh"
 bash "$ROOT/tests/install.sh"
 
 bash "$ROOT/tests/ntfy-cli.sh"
+bash "$ROOT/tests/report-cli.sh"
 
 bash "$ROOT/tests/events.sh"
