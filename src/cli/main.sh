@@ -6,6 +6,6 @@ watchdog_cli() {
     check|notify-test|status|version|help|-h|--help)
       watchdog_check_dependencies "$command_name" || return 1
       watchdog_command "$command_name" "$@" ;;
-    *) printf 'Unknown command: %s\n' "$command_name" >&2; watchdog_command help; return 2 ;;
+    *) watchdog_cli_error "Unknown command: $command_name"; watchdog_command help; return 2 ;;
   esac
 }
