@@ -1,14 +1,14 @@
 #!/usr/bin/env bash
 
 watchdog_event_output_enabled() {
-  [[ "${MONITORING_LOG_ENABLED:-true}" == true || "${NTFY_ENABLED:-false}" == true || "${SMTP_ENABLED:-false}" == true ]]
+  [[ "\${MONITORING_LOG_ENABLED:-true}" == true || "\${NTFY_ENABLED:-false}" == true || "\${SMTP_ENABLED:-false}" == true ]]
 }
 watchdog_notifications_enabled() { watchdog_event_output_enabled; }
 
 watchdog_report_day_bounds() {
   local report_date="$1" start end
-  start="$(TZ="${WATCHDOG_TIMEZONE:-Europe/Berlin}" date -d "$report_date 00:00:00" +%s)" || return 1
-  end="$(TZ="${WATCHDOG_TIMEZONE:-Europe/Berlin}" date -d "$report_date 00:00:00 tomorrow" +%s)" || return 1
+  start="$(TZ="\${WATCHDOG_TIMEZONE:-Europe/Berlin}" date -d "$report_date 00:00:00" +%s)" || return 1
+  end="$(TZ="\${WATCHDOG_TIMEZONE:-Europe/Berlin}" date -d "$report_date 00:00:00 tomorrow" +%s)" || return 1
   printf '%s %s\n' "$start" "$end"
 }
 
@@ -22,10 +22,10 @@ watchdog_report_overlap_seconds() {
 }
 
 watchdog_report_record() {
-  local event="$1" container="${2:-system}" timestamp="${3:-$(date +%s)}" duration="${4:-0}"
+  local event="$1" container="\${2:-system}" timestamp="\${3:-$(date +%s)}" duration="\${4:-0}"
   local report_date report_dir report_file
   [[ "$timestamp" =~ ^[0-9]+$ && "$duration" =~ ^[0-9]+$ ]] || return 1
-  report_date="$(TZ="${WATCHDOG_TIMEZONE:-Europe/Berlin}" date -d "@$timestamp" '+%Y-%m-%d')" || return 1
+  report_date="$(TZ="\${WATCHDOG_TIMEZONE:-Europe/Berlin}" date -d "@$timestamp" '+%Y-%m-%d')" || return 1
   report_dir="$WATCHDOG_STATE_DIR/reports"
   mkdir -p -- "$report_dir" && chmod 0700 -- "$report_dir" || return 1
   report_file="$report_dir/$report_date.tsv"
@@ -33,19 +33,20 @@ watchdog_report_record() {
 }
 
 watchdog_report_record_recovery() {
-  local container="$1" timestamp="${2:-$(date +%s)}" started duration
+  local container="$1" timestamp="\${2:-$(date +%s)}" started duration report_date
   started="$(watchdog_state_get "report-down:$container" 2>/dev/null || true)"
+  report_date="$(TZ="\${WATCHDOG_TIMEZONE:-Europe/Berlin}" date -d "@$timestamp" '+%Y-%m-%d')" || return 1
   duration=0
   if [[ "$started" =~ ^[0-9]+$ ]]; then
-    duration="$(watchdog_report_overlap_seconds "$started" "$timestamp" "$(TZ="${WATCHDOG_TIMEZONE:-Europe/Berlin}" date -d "@$timestamp" '+%Y-%m-%d')")" || duration=0
+    duration="$(watchdog_report_overlap_seconds "$started" "$timestamp" "$report_date")" || duration=0
     watchdog_state_remove "report-down:$container" || true
   fi
   watchdog_report_record recovered "$container" "$timestamp" "$duration"
 }
 
 watchdog_report_maintenance_observe() {
-  local container="$1" active="$2" timestamp="${3:-$(date +%s)}" started duration report_date
-  report_date="$(TZ="${WATCHDOG_TIMEZONE:-Europe/Berlin}" date -d "@$timestamp" '+%Y-%m-%d')" || return 1
+  local container="$1" active="$2" timestamp="\${3:-$(date +%s)}" started duration report_date
+  report_date="$(TZ="\${WATCHDOG_TIMEZONE:-Europe/Berlin}" date -d "@$timestamp" '+%Y-%m-%d')" || return 1
   started="$(watchdog_state_get "report-maintenance:$container" 2>/dev/null || true)"
   if [[ "$active" == true ]]; then
     if [[ ! "$started" =~ ^[0-9]+$ ]]; then
@@ -60,7 +61,7 @@ watchdog_report_maintenance_observe() {
 }
 
 watchdog_report_format_duration() {
-  local seconds="${1:-0}" hours minutes remainder
+  local seconds="\${1:-0}" hours minutes remainder
   [[ "$seconds" =~ ^[0-9]+$ ]] || seconds=0
   hours=$((seconds / 3600)); minutes=$(((seconds % 3600) / 60)); remainder=$((seconds % 60))
   if (( hours > 0 )); then printf '%dh %02dm' "$hours" "$minutes"
@@ -69,12 +70,10 @@ watchdog_report_format_duration() {
 }
 
 watchdog_report_daily_metrics() {
-  local report_date="$1" now="${2:-$(date +%s)}" report_file="$WATCHDOG_STATE_DIR/reports/$report_date.tsv"
-  local bounds day_start day_end ongoing_seconds=0 ongoing_maintenance=0 metrics
-  bounds="$(watchdog_report_day_bounds "$report_date")" || return 1
-  read -r day_start day_end <<< "$bounds"
+  local report_date="$1" now="\${2:-$(date +%s)}" report_file="$WATCHDOG_STATE_DIR/reports/$report_date.tsv"
+  local ongoing_seconds=0 ongoing_maintenance=0 metrics
   if [[ -f "$report_file" ]]; then
-    metrics="$(awk -F '\\t' '
+    metrics="$(awk -F '\t' '
       $1 == "down" { down++ }
       $1 == "recovered" { recovered++; downtime += $4 }
       $1 == "restart_attempt" { attempts++ }
@@ -82,12 +81,12 @@ watchdog_report_daily_metrics() {
       $1 == "recovery_exhausted" { exhausted++ }
       $1 == "maintenance_started" { maintenance++ }
       $1 == "maintenance_ended" { maintenance_seconds += $4 }
-      END { printf "%d\\t%d\\t%d\\t%d\\t%d\\t%d\\t%d\\t%d\\n", down, recovered, attempts, failed, exhausted, maintenance, downtime, maintenance_seconds }' "$report_file")"
+      END { printf "%d|%d|%d|%d|%d|%d|%d|%d\n", down, recovered, attempts, failed, exhausted, maintenance, downtime, maintenance_seconds }' "$report_file")"
   else
-    metrics=$'0\\t0\\t0\\t0\\t0\\t0\\t0\\t0'
+    metrics="0|0|0|0|0|0|0|0"
   fi
   local down recovered attempts failed exhausted maintenance downtime maintenance_seconds
-  IFS=$'\\t' read -r down recovered attempts failed exhausted maintenance downtime maintenance_seconds <<< "$metrics"
+  IFS='|' read -r down recovered attempts failed exhausted maintenance downtime maintenance_seconds <<< "$metrics"
   local state_file state_value
   shopt -s nullglob
   for state_file in "$WATCHDOG_STATE_DIR"/report-down_*.state; do
@@ -103,28 +102,28 @@ watchdog_report_daily_metrics() {
     fi
   done
   shopt -u nullglob
-  printf '%s\\t%s\\t%s\\t%s\\t%s\\t%s\\t%s\\t%s\\t%s\\t%s\\n' "$down" "$recovered" "$attempts" "$failed" "$exhausted" "$maintenance" "$downtime" "$maintenance_seconds" "$ongoing_seconds" "$ongoing_maintenance"
+  printf '%s|%s|%s|%s|%s|%s|%s|%s|%s|%s\n' "$down" "$recovered" "$attempts" "$failed" "$exhausted" "$maintenance" "$downtime" "$maintenance_seconds" "$ongoing_seconds" "$ongoing_maintenance"
 }
 
 watchdog_report_build_message() {
   local report_date="$1" monitored_names="$2" monitored="$3" running="$4" down_now="$5" unknown="$6" maintenance_now="$7" attempts_now="$8" exhausted_now="$9"
   local metrics down_events recovered attempts failed exhausted maintenance downtime maintenance_seconds ongoing ongoing_maintenance
   metrics="$(watchdog_report_daily_metrics "$report_date")" || return 1
-  IFS=$'\\t' read -r down_events recovered attempts failed exhausted maintenance downtime maintenance_seconds ongoing ongoing_maintenance <<< "$metrics"
+  IFS='|' read -r down_events recovered attempts failed exhausted maintenance downtime maintenance_seconds ongoing ongoing_maintenance <<< "$metrics"
   [[ -n "$monitored_names" ]] || monitored_names="(none)"
-  printf 'Docker Watchdog daily report\\nHost: %s\\nDate: %s\\n\\nCURRENT STATUS\\nMonitored containers: %s\\n%s\\nRunning: %s\\nDown: %s\\nUnknown or starting: %s\\nWatchtower maintenance now: %s\\n\\nDAILY HISTORY\\nContainer down events: %s\\nContainer recoveries: %s\\nAutomatic restart attempts: %s\\nFailed restart attempts: %s\\nRecovery limits reached: %s\\nWatchtower maintenance sessions: %s\\nRecorded downtime: %s\\nOngoing downtime today: %s\\nRecorded Watchtower maintenance: %s\\nOngoing Watchtower maintenance today: %s\\n' \\
-    "$(hostname)" "$report_date" "$monitored" "$monitored_names" "$running" "$down_now" "$unknown" "$maintenance_now" \\
-    "$down_events" "$recovered" "$attempts" "$failed" "$exhausted" "$maintenance" \\
-    "$(watchdog_report_format_duration "$downtime")" "$(watchdog_report_format_duration "$ongoing")" \\
+  printf 'Docker Watchdog daily report\nHost: %s\nDate: %s\n\nCURRENT STATUS\nMonitored containers: %s\n%s\nRunning: %s\nDown: %s\nUnknown or starting: %s\nWatchtower maintenance now: %s\n\nDAILY HISTORY\nContainer down events: %s\nContainer recoveries: %s\nAutomatic restart attempts: %s\nFailed restart attempts: %s\nRecovery limits reached: %s\nWatchtower maintenance sessions: %s\nRecorded downtime: %s\nOngoing downtime today: %s\nRecorded Watchtower maintenance: %s\nOngoing Watchtower maintenance today: %s\n' \
+    "$(hostname)" "$report_date" "$monitored" "$monitored_names" "$running" "$down_now" "$unknown" "$maintenance_now" \
+    "$down_events" "$recovered" "$attempts" "$failed" "$exhausted" "$maintenance" \
+    "$(watchdog_report_format_duration "$downtime")" "$(watchdog_report_format_duration "$ongoing")" \
     "$(watchdog_report_format_duration "$maintenance_seconds")" "$(watchdog_report_format_duration "$ongoing_maintenance")"
 }
 
 watchdog_report_is_due() {
-  local report_date="${1:-}" report_time="${2:-}" threshold
+  local report_date="\${1:-}" report_time="\${2:-}" threshold
   watchdog_event_output_enabled || return 1
-  [[ -n "$report_date" ]] || report_date="$(TZ="${WATCHDOG_TIMEZONE:-Europe/Berlin}" date '+%Y-%m-%d')" || return 1
-  [[ -n "$report_time" ]] || report_time="$(TZ="${WATCHDOG_TIMEZONE:-Europe/Berlin}" date '+%H%M')" || return 1
-  threshold="${WATCHDOG_DAILY_REPORT_TIME//:/}"
+  [[ -n "$report_date" ]] || report_date="$(TZ="\${WATCHDOG_TIMEZONE:-Europe/Berlin}" date '+%Y-%m-%d')" || return 1
+  [[ -n "$report_time" ]] || report_time="$(TZ="\${WATCHDOG_TIMEZONE:-Europe/Berlin}" date '+%H%M')" || return 1
+  threshold="\${WATCHDOG_DAILY_REPORT_TIME//:/}"
   [[ "$report_time" =~ ^[0-9]{4}$ && "$threshold" =~ ^[0-9]{4}$ ]] || return 1
   (( 10#$report_time >= 10#$threshold )) || return 1
   local last_report_date
