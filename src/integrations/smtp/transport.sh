@@ -12,7 +12,7 @@ watchdog_smtp_publish() {
   for recipient in "${recipients[@]}"; do
     trimmed="${recipient#"${recipient%%[![:space:]]*}"}"
     trimmed="${trimmed%"${trimmed##*[![:space:]]}"}"
-    [[ "$trimmed" =~ ^[^[:space:]<>@,]+@[^[:space:]<>@,]+$ ]] || {
+    [[ "$trimmed" =~ ^[^[:space:]@,]+@[^[:space:]@,]+$ ]] || {
       printf 'ERROR: SMTP_TO contains an invalid email address.\n' >&2
       return 2
     }
