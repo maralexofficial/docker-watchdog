@@ -212,6 +212,7 @@ bash "$ROOT/tests/monitoring.sh"
 bash "$ROOT/tests/watchtower.sh"
 
 bash "$ROOT/tests/reports.sh"
+bash "$ROOT/tests/logging.sh"
 
 bash "$ROOT/tests/install.sh"
 

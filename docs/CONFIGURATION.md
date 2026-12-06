@@ -61,8 +61,12 @@ The migration runs automatically before the Bash runtime starts. You do not need
 | `WATCHDOG_LOG_ENABLED` | `true` | Enables the technical application logger. Set to `false` to disable its console and file output. |
 | `WATCHDOG_LOG_FILE` | `./log/watchdog.log` | Technical application log. The default resolves to the project root's `log/` directory for every installation type. |
 | `WATCHDOG_LOG_LEVEL` | `INFO` | Minimum technical log level: `DEBUG`, `INFO`, `WARN` or `ERROR`. |
+| `WATCHDOG_LOG_MAX_SIZE_MB` | `10` | Maximum size of the technical log before rotation, in MiB (1–1024). |
+| `WATCHDOG_LOG_ROTATIONS` | `5` | Number of rotated technical log files to retain (1–20), in addition to the active log. |
 | `MONITORING_LOG_ENABLED` | `true` | Enables the independent monitoring event log. It can operate without ntfy or SMTP. |
 | `MONITORING_LOG_FILE` | `./log/monitoring.log` | Monitoring event log containing the same rendered event message body as notification integrations. The default resolves to the project root's `log/` directory for every installation type. |
+| `MONITORING_LOG_MAX_SIZE_MB` | `10` | Maximum size of the monitoring event log before rotation, in MiB (1–1024). |
+| `MONITORING_LOG_ROTATIONS` | `5` | Number of rotated monitoring log files to retain (1–20), in addition to the active log. |
 | `WATCHDOG_LOCK_FILE` | `./var/watchdog.lock` | Lock file preventing overlapping checks. Relative paths are resolved from the project root. |
 | `WATCHDOG_TIMEZONE` | `Europe/Berlin` | Time zone used for log timestamps and daily-report scheduling. Use a valid system time-zone name, such as `UTC` or `Europe/Berlin`. |
 
@@ -81,9 +85,13 @@ MONITORING_LOG_FILE=./log/monitoring.log
 WATCHDOG_LOG_ENABLED=true
 WATCHDOG_LOG_FILE=./log/watchdog.log
 WATCHDOG_LOG_LEVEL=INFO
+WATCHDOG_LOG_MAX_SIZE_MB=10
+WATCHDOG_LOG_ROTATIONS=5
+MONITORING_LOG_MAX_SIZE_MB=10
+MONITORING_LOG_ROTATIONS=5
 ```
 
-Set either enable flag to `false` to disable that output independently. The technical log levels are inclusive: `WARN` includes warnings and errors; `ERROR` records errors only.
+Set either enable flag to `false` to disable that output independently. Each log rotates independently when the next line would exceed its configured size. The active file is renamed to `.1`, older files shift up to the configured rotation count, and the oldest file is removed. Defaults retain five rotated files plus the active file for each log. Log files are written with mode `0640`; the log directory is created with mode `0750` when it does not exist. A failed write (including a full filesystem) is reported to standard error and returns a failure without recursively invoking the logger. The technical log levels are inclusive: `WARN` includes warnings and errors; `ERROR` records errors only.
 
 ### Automatic recovery
 

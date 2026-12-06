@@ -80,3 +80,16 @@ watchdog_report_cleanup() { return 0; }
 watchdog_send_daily_report_if_due || { printf 'FAIL: due daily report failed\n' >&2; exit 1; }
 [[ "$REPORT_SENT" == true && " ${MOCK_EVENTS[*]} " == *" daily_report: "* ]] || { printf 'FAIL: daily report was not delivered and marked\n' >&2; exit 1; }
 printf 'PASS: daily report orchestration\n'
+
+# Failed delivery must not mark the daily report as sent; a later check retries it.
+REPORT_SENT=false
+watchdog_emit_event() { return 1; }
+if watchdog_send_daily_report_if_due >/dev/null 2>&1; then
+  printf 'FAIL: failed daily report delivery returned success\n' >&2
+  exit 1
+fi
+[[ "$REPORT_SENT" == false ]] || { printf 'FAIL: failed report delivery was marked as sent\n' >&2; exit 1; }
+watchdog_emit_event() { MOCK_EVENTS+=("$1:$2"); return 0; }
+watchdog_send_daily_report_if_due || { printf 'FAIL: daily report retry did not succeed\n' >&2; exit 1; }
+[[ "$REPORT_SENT" == true ]] || { printf 'FAIL: successful report retry was not marked as sent\n' >&2; exit 1; }
+printf 'PASS: failed daily report delivery remains retryable\n'

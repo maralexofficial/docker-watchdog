@@ -79,6 +79,7 @@ jobs:
             "tests/run.sh"
             "tests/recovery.sh"
             "tests/reports.sh"
+            "tests/logging.sh"
             "tests/events.sh"
           )
 

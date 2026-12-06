@@ -55,4 +55,19 @@ SMTP_ENABLED=false MONITORING_LOG_ENABLED=true
 if ! watchdog_report_is_due 2026-12-08 2200; then printf 'FAIL: monitoring-log-only daily report was not due\n' >&2; exit 1; fi
 MONITORING_LOG_ENABLED=false
 if watchdog_report_is_due 2026-12-09 2200; then printf 'FAIL: report was due with every output disabled\n' >&2; exit 1; fi
-printf 'Daily report scheduling and history tests passed.\n'
+# Local calendar days must account for daylight-saving transitions.
+export WATCHDOG_TIMEZONE=Europe/Berlin
+spring_bounds="$(watchdog_report_day_bounds 2026-03-29)"
+read -r spring_start spring_end <<< "$spring_bounds"
+[[ "$((spring_end - spring_start))" -eq 82800 ]] || {
+  printf 'FAIL: spring DST day must contain 23 hours, got %s\n' "$((spring_end - spring_start))" >&2; exit 1;
+}
+autumn_bounds="$(watchdog_report_day_bounds 2026-10-25)"
+read -r autumn_start autumn_end <<< "$autumn_bounds"
+[[ "$((autumn_end - autumn_start))" -eq 90000 ]] || {
+  printf 'FAIL: autumn DST day must contain 25 hours, got %s\n' "$((autumn_end - autumn_start))" >&2; exit 1;
+}
+spring_overlap="$(watchdog_report_overlap_seconds "$((spring_start + 1800))" "$((spring_end - 1800))" 2026-03-29)"
+[[ "$spring_overlap" -eq 79200 ]] || { printf 'FAIL: spring DST overlap duration mismatch\n' >&2; exit 1; }
+export WATCHDOG_TIMEZONE=UTC
+printf 'Daily report scheduling, DST boundaries and history tests passed.\n'
