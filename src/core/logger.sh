@@ -25,7 +25,7 @@ watchdog_log() {
   case "$level" in ERROR|WARN) printf '%s\n' "$message" >&2 ;; *) printf '%s\n' "$message" ;; esac
   [[ -n "${WATCHDOG_LOG_FILE:-}" ]] || return 0
   log_dir="$(dirname -- "$WATCHDOG_LOG_FILE")" || return 1
-  mkdir -p -m 0750 -- "$log_dir" || { printf '[WARN] Cannot create log directory: %s\n' "$log_dir" >&2; return 1; }
+  mkdir -p -- "$log_dir" && chmod 0750 -- "$log_dir" || { printf '[WARN] Cannot prepare log directory: %s\n' "$log_dir" >&2; return 1; }
   printf '%s\n' "$message" >> "$WATCHDOG_LOG_FILE" || { printf '[WARN] Cannot write to log file: %s\n' "$WATCHDOG_LOG_FILE" >&2; return 1; }
 }
 watchdog_log_debug() { watchdog_log DEBUG "$@"; }
@@ -38,6 +38,6 @@ watchdog_monitoring_log() {
   [[ "${MONITORING_LOG_ENABLED:-true}" == true && -n "${MONITORING_LOG_FILE:-}" ]] || return 0
   timestamp="$(TZ="${WATCHDOG_TIMEZONE:-Europe/Berlin}" date '+%Y-%m-%d %H:%M:%S')" || return 1
   log_dir="$(dirname -- "$MONITORING_LOG_FILE")" || return 1
-  mkdir -p -m 0750 -- "$log_dir" || return 1
+  mkdir -p -- "$log_dir" && chmod 0750 -- "$log_dir" || return 1
   printf '[%s] [%s] %s\n' "$timestamp" "$level" "$message" >> "$MONITORING_LOG_FILE"
 }
