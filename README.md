@@ -100,7 +100,21 @@ docker-watchdog check
 
 Runtime state, lock files, maintenance markers and logs are stored below the same npm project root. The npm package itself remains in the global npm directory and is not used for mutable state. If `XDG_DATA_HOME` is set, the npm project root becomes `$XDG_DATA_HOME/docker-watchdog`. For isolated tests or a deliberate alternative project location, `DOCKER_WATCHDOG_HOME` selects the project root; `.env` still always lives directly inside that root.
 
-The npm installer does not create a systemd service, cron job, or monitoring schedule. It does not start the watchdog or change Docker configuration. Uninstalling the npm package does not delete your configuration or runtime data.
+The npm installation does not create a systemd service, cron job, or monitoring schedule. It does not start the watchdog or change Docker configuration. It runs under the installing user's account; do not use `sudo` for the npm uninstaller.
+
+### Complete npm removal
+
+Use the dedicated uninstaller:
+
+```bash
+docker-watchdog-uninstall
+```
+
+It displays the npm project root and asks you to type `REMOVE`. Only after the exact confirmation does it uninstall the global npm package and delete the npm project root, including `.env`, logs and runtime state. If npm cannot uninstall the package, the project data is kept. A missing or incorrect confirmation removes nothing.
+
+The uninstaller must be run as the same user who installed the global npm package, so it targets the correct home directory and npm global prefix. If you only run `npm uninstall --global @maralexofficial/docker-watchdog`, npm removes the package but intentionally leaves the project data behind.
+
+The npm installation does not configure or remove the system-wide `install.sh` installation. If both installation methods were used, remove each one separately with its corresponding uninstaller.
 
 After installation, the operational command is always `docker-watchdog`, regardless of whether it was installed from the Git checkout or npm.
 
