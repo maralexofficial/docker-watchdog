@@ -48,7 +48,7 @@ A successful Docker restart command is not by itself considered recovery: the wa
 
 ## Notifications
 
-Docker Watchdog supports two independent delivery channels: ntfy over HTTP and SMTP email. Either channel can be enabled by itself, or both can be enabled together. Both transports use `curl`; no separate notification daemon is required.
+Docker Watchdog has three independent event outputs: the local monitoring event log, ntfy over HTTP and SMTP email. The monitoring log is enabled by default and works without network services; ntfy and SMTP are optional and can be enabled independently or together. Both network transports use `curl`; no separate notification daemon is required.
 
 For ntfy, set `NTFY_ENABLED=true` and configure `NTFY_SERVER`, `NTFY_TOPIC` and one authentication method. For SMTP, set `SMTP_ENABLED=true` and configure the server, sender, recipient and optional authentication. All settings live in the project-root `.env`. See the [complete configuration reference](CONFIGURATION.md) for every option.
 
@@ -86,14 +86,15 @@ After saving the project-root `.env`, run:
 sudo docker-watchdog notify-test
 sudo docker-watchdog notify-test ntfy
 sudo docker-watchdog notify-test smtp
+sudo docker-watchdog notify-test log
 sudo docker-watchdog notify-test all
 ```
 
-For npm installations, omit `sudo`. With no argument, the command tests every enabled channel. You can select one channel with `ntfy` or `smtp`; `all` explicitly tests both. A requested disabled channel is an error. Success is reported separately for each channel, and the command returns a non-zero status if any delivery fails. It does not need a Docker monitoring check.
+For npm installations, omit `sudo`. With no argument, the command tests every enabled output. Select `log`, `ntfy` or `smtp` to test one output; `all` tests every enabled output. A requested disabled channel is an error. Success is reported separately for each channel, and the command returns a non-zero status if any delivery fails. It does not need a Docker monitoring check.
 
 ### Troubleshooting notifications
 
-- Confirm that at least one channel is enabled: `NTFY_ENABLED=true` or `SMTP_ENABLED=true`.
+- Confirm that at least one event output is enabled: `MONITORING_LOG_ENABLED=true`, `NTFY_ENABLED=true` or `SMTP_ENABLED=true`.
 - For ntfy, confirm `NTFY_ENABLED=true`.
 - Verify that `NTFY_SERVER` is an HTTP(S) origin without a path and that the topic is correct.
 - Confirm the client is subscribed to the same server and topic.
@@ -172,10 +173,11 @@ The CLI command is `docker-watchdog` for both installation methods.
 | `docker-watchdog status` | Show the project root and whether the root `.env` file exists. |
 | `docker-watchdog version` | Print the installed version. |
 | `docker-watchdog check` | Run one monitoring and recovery check. |
-| `docker-watchdog notify-test` | Test all enabled notification channels. |
+| `docker-watchdog notify-test` | Test all enabled event outputs. |
 | `docker-watchdog notify-test ntfy` | Test ntfy only. |
 | `docker-watchdog notify-test smtp` | Test SMTP only. |
-| `docker-watchdog notify-test all` | Test both channels. |
+| `docker-watchdog notify-test log` | Write the shared test message to the monitoring event log only. |
+| `docker-watchdog notify-test all` | Test every enabled output. |
 
 System installation commands generally require root because the system scheduler runs the watchdog as root and needs Docker daemon access:
 
