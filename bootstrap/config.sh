@@ -50,6 +50,7 @@ watchdog_load_config() {
       value="${value%"${value##*[![:space:]]}"}"
     fi
     printf -v "$key" '%s' "$value"
+    # shellcheck disable=SC2163 # Dynamic export of the validated configuration key.
     export "$key"
   done < "$config_file"
 }
