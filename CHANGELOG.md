@@ -2,6 +2,18 @@
 
 All notable changes to Docker Watchdog are documented here.
 
+## [0.10.0] - 2026-12-06
+
+### Added
+- Independent monitoring event log and technical application log.
+- Centralized event templates shared by monitoring log, ntfy and SMTP.
+- Docker container names in container-specific notification messages.
+- Daily reports with monitored container names.
+
+### Changed
+- The default .env template is valid without manual edits.
+- ntfy and SMTP remain optional; both log outputs can be disabled independently.
+
 ## [0.9.2] - 2026-12-06
 
 ### Documentation
