@@ -153,18 +153,25 @@ class BrokerProtocolTests(unittest.TestCase):
         ], "read-only actions must never issue a mutating Docker API request")
 
     def test_restart_requires_live_restart_label_before_api_mutation(self):
-        class RecordingDocker:
+        class RecordingDocker(BROKER.DockerAPI):
             def __init__(self):
                 self.calls = []
-            def restart(self, container_id):
-                self.calls.append(("POST", "restart", container_id))
-                return {"restarted": True}
+            def inspect(self, container_id):
+                self.calls.append(("GET", "inspect", container_id))
+                return {"id": container_id, "restart_allowed": False}
+            def versioned(self, method, path):
+                self.calls.append((method, path))
+                return b""
 
-        docker = RecordingDocker()
+        docker = RecordingDocker("/unused", "watchdog.enable", "watchdog.restart")
         self.broker.docker = docker
         with self.assertRaises(BROKER.BrokerError):
             self.broker.dispatch({"action": "restart", "id": "d" * 64})
-        self.assertEqual(docker.calls, [], "restart must be denied before a Docker mutation is attempted")
+        self.assertEqual(
+            docker.calls,
+            [("GET", "inspect", "d" * 64)],
+            "restart must re-read live labels and deny the mutating endpoint",
+        )
 
 
 if __name__ == "__main__":
