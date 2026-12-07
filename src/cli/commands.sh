@@ -151,7 +151,8 @@ Commands:
   check        Run container monitoring
   notify-test  Test all enabled outputs or one: log, ntfy, smtp, all
   report-test  Send a placeholder daily report to enabled outputs or one channel
-  broker-install  Install or update the restricted privileged Docker broker (root)\n  broker-uninstall  Remove the restricted Docker broker (root)
+  broker-install  Install or update the restricted privileged Docker broker (root)
+  broker-uninstall  Remove the restricted Docker broker (root)
   version      Show version
   help         Show this help
 The default .env file is stored in the watchdog project directory.
