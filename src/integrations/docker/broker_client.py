@@ -48,7 +48,8 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--socket", default="/run/docker-watchdog/broker.sock")
     sub = parser.add_subparsers(dest="action", required=True)
-    sub.add_parser("list")
+    list_parser = sub.add_parser("list")
+    list_parser.add_argument("--ids-only", action="store_true")
     inspect = sub.add_parser("inspect")
     inspect.add_argument("container_id")
     inspect.add_argument("--field", choices=("name", "status", "health", "restart_allowed"), default="")
@@ -61,7 +62,11 @@ def main():
     try:
         result = call(args.socket, request)
         if args.action == "list":
-            print("\n".join(result["containers"]))
+            if args.ids_only:
+                print("\n".join(container["id"] for container in result["containers"]))
+            else:
+                for container in result["containers"]:
+                    print(f'{container["name"]}\t{container["id"]}')
         elif args.action == "inspect" and args.field:
             value = result[args.field]
             print(str(value).lower() if isinstance(value, bool) else value)
