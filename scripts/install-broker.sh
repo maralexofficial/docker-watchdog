@@ -6,7 +6,7 @@ ENV_FILE="$ROOT/.env"
 BROKER="$ROOT/src/integrations/docker/broker.py"
 UNIT_DIR="${DOCKER_WATCHDOG_SYSTEMD_DIR:-/etc/systemd/system}"
 GROUP="docker-watchdog"
-CLIENT_USER="${DOCKER_WATCHDOG_CLIENT_USER:-docker-watchdog}"
+CLIENT_USER="${DOCKER_WATCHDOG_CLIENT_USER:-docker-watchdog}"\nSOCKET_PATH="${WATCHDOG_BROKER_SOCKET:-/run/docker-watchdog/broker.sock}"\nMARKER_DIR="/usr/libexec/docker-watchdog"\nMARKER="$MARKER_DIR/.docker-watchdog-broker"\nGROUP_CREATED=false\nUSER_CREATED=false\nGROUP_ADDED=false
 SYSTEM_ACCOUNT=true
 if [[ "$CLIENT_USER" != "docker-watchdog" ]]; then SYSTEM_ACCOUNT=false; fi
 
@@ -34,22 +34,22 @@ RESTART_LABEL="$(read_config_value WATCHDOG_RESTART_LABEL)"
 ENABLE_LABEL="${ENABLE_LABEL:-watchdog.enable}"
 RESTART_LABEL="${RESTART_LABEL:-watchdog.restart}"
 label_re='^[A-Za-z0-9][A-Za-z0-9_.-]{0,127}$'
-[[ "$ENABLE_LABEL" =~ $label_re && "$RESTART_LABEL" =~ $label_re && "$ENABLE_LABEL" != "$RESTART_LABEL" ]] || fail "Invalid or conflicting Docker label configuration."
+[[ "$ENABLE_LABEL" =~ $label_re && "$RESTART_LABEL" =~ $label_re && "$ENABLE_LABEL" != "$RESTART_LABEL" ]] || fail "Invalid or conflicting Docker label configuration."\n[[ "$SOCKET_PATH" =~ ^/run/docker-watchdog/[A-Za-z0-9_.-]+\\.sock$ ]] || fail "WATCHDOG_BROKER_SOCKET must be directly inside /run/docker-watchdog."\nif [[ -e "$MARKER" ]]; then\n  [[ -f "$MARKER" && ! -L "$MARKER" && "$(head -n 1 "$MARKER")" == "docker-watchdog:broker:v1" ]] || fail "Existing broker ownership marker is invalid."\n  while IFS='=' read -r key value; do\n    case "$key:$value" in user_created:true) USER_CREATED=true ;; group_created:true) GROUP_CREATED=true ;; group_added:true) GROUP_ADDED=true ;; esac\n  done < "$MARKER"\nfi
 
-getent group "$GROUP" >/dev/null || groupadd --system "$GROUP"
+if ! getent group "$GROUP" >/dev/null; then groupadd --system "$GROUP"; GROUP_CREATED=true; fi
 if [[ "$SYSTEM_ACCOUNT" == true ]]; then
   if ! id "$CLIENT_USER" >/dev/null 2>&1; then
-    useradd --system --gid "$GROUP" --home-dir /nonexistent --shell /usr/sbin/nologin "$CLIENT_USER"
+    useradd --system --gid "$GROUP" --home-dir /nonexistent --shell /usr/sbin/nologin "$CLIENT_USER"; USER_CREATED=true
   fi
 else
   id "$CLIENT_USER" >/dev/null 2>&1 || fail "Requested npm client account does not exist: $CLIENT_USER"
 fi
-usermod -a -G "$GROUP" "$CLIENT_USER"
+if ! id -nG "$CLIENT_USER" | tr ' ' '\\n' | grep -Fxq "$GROUP"; then usermod -a -G "$GROUP" "$CLIENT_USER"; GROUP_ADDED=true; fi
 CLIENT_UID="$(id -u "$CLIENT_USER")"
 SOCKET_GID="$(getent group "$GROUP" | cut -d: -f3)"
 [[ "$CLIENT_UID" =~ ^[0-9]+$ && "$SOCKET_GID" =~ ^[0-9]+$ ]] || fail "Could not resolve broker account IDs."
 
-install -d -o root -g root -m 0755 /usr/libexec/docker-watchdog
+install -d -o root -g root -m 0755 "$MARKER_DIR"
 install -o root -g root -m 0755 "$BROKER" /usr/libexec/docker-watchdog/broker.py
 printf "docker-watchdog:broker:v1\\n" > /usr/libexec/docker-watchdog/.docker-watchdog-broker
 chmod 0600 /usr/libexec/docker-watchdog/.docker-watchdog-broker
@@ -66,7 +66,7 @@ User=root
 Group=root
 RuntimeDirectory=docker-watchdog
 RuntimeDirectoryMode=0755
-ExecStart=/usr/bin/python3 /usr/libexec/docker-watchdog/broker.py --client-uid $CLIENT_UID --socket-group $SOCKET_GID --enable-label $ENABLE_LABEL --restart-label $RESTART_LABEL
+ExecStart=/usr/bin/python3 /usr/libexec/docker-watchdog/broker.py --client-uid $CLIENT_UID --socket-group $SOCKET_GID --broker-socket $SOCKET_PATH --enable-label $ENABLE_LABEL --restart-label $RESTART_LABEL
 Restart=on-failure
 RestartSec=2
 NoNewPrivileges=true
