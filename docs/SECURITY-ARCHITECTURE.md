@@ -44,7 +44,7 @@ The broker accepts newline-delimited JSON requests with a strict size limit, bou
 
 | Action | Capability |
 |---|---|
-| `list_monitored` | List container IDs carrying the configured enable label with value `true`. |
+| `list_monitored` | List container IDs and Docker names carrying the configured enable label with value `true`. |
 | `inspect` | Inspect a container only when its live enable label is `true`; return a restricted status/name/health snapshot and restart eligibility. |
 | `restart` | Re-inspect the live container and its labels immediately before the operation; restart only when both enable and restart labels are `true`. |
 
