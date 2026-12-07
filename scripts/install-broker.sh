@@ -45,7 +45,7 @@ RESTART_LABEL="${RESTART_LABEL:-watchdog.restart}"
 label_re='^[A-Za-z0-9][A-Za-z0-9_.-]{0,127}$'
 [[ "$ENABLE_LABEL" =~ $label_re && "$RESTART_LABEL" =~ $label_re && "$ENABLE_LABEL" != "$RESTART_LABEL" ]] || fail "Invalid or conflicting Docker label configuration."
 [[ "$SOCKET_PATH" =~ ^/run/docker-watchdog/[A-Za-z0-9_.-]+\.sock$ ]] || fail "WATCHDOG_BROKER_SOCKET must be directly inside /run/docker-watchdog."
-[[ ! -L "$MARKER" ]] || fail "Refusing a symlinked broker ownership marker."\nif [[ -e "$MARKER" ]]; then
+[[ ! -L "$MARKER" ]] || fail "Refusing a symlinked broker ownership marker."\n[[ ! -L "$MARKER" ]] || fail "Refusing a symlinked broker ownership marker."\nif [[ -e "$MARKER" ]]; then
   [[ -f "$MARKER" && ! -L "$MARKER" && "$(head -n 1 "$MARKER")" == "docker-watchdog:broker:v1" ]] || fail "Existing broker ownership marker is invalid."
   while IFS='=' read -r key value; do
     case "$key:$value" in
