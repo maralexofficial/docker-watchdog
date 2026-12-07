@@ -115,16 +115,17 @@ Application code and Python/Bash dependencies are immutable image content. They 
 
 The system installer must preserve the existing P1 boundary. It must not add the runtime account to the Docker group or change Docker socket permissions.
 
-### 4.2 npm installation (existing)
+### 4.2 Global npm CLI distribution
 
-- Application package: global npm package
-- Per-user project/configuration root: `DOCKER_WATCHDOG_HOME` or XDG data path
-- State/logs: within that project root
-- Runtime: installing user
-- Broker: explicit, separate root operation
-- Scheduler: external and explicit
+- Application entry point: global npm package
+- Production project/configuration root: shared `/opt/docker-watchdog` (same as system installer)
+- State/logs: `/opt/docker-watchdog/var/` and `/opt/docker-watchdog/log/`
+- Runtime identity: dedicated `docker-watchdog` account created by the system installer
+- Broker: root-owned systemd service at `/usr/libexec/docker-watchdog/broker.py`
+- Broker socket: `/run/docker-watchdog/broker.sock`
+- Scheduler: configured by the system installer, not by npm
 
-npm install/update must never execute privileged setup automatically.
+The npm package is a CLI distribution only. It must not create a parallel per-user production data root. When the system ownership marker exists, the npm launcher delegates to the system-owned runtime. npm install/update must never execute privileged setup automatically. See [PATHS.md](PATHS.md) for the authoritative path contract.
 
 ### 4.3 Container image (target for P3)
 

@@ -58,24 +58,13 @@ Container IDs are validated before use. The broker never trusts a client-supplie
 
 The system installer creates the dedicated account/group, installs the root-owned broker and service, and configures the Watchdog runtime to run without Docker socket access. It does not change Docker socket permissions and does not add the Watchdog account to the Docker group.
 
-### npm installation
+### Global npm CLI distribution
 
-Installing or updating the npm package does not run privileged commands. After the first npm launch, the operator explicitly installs the broker:
+Installing or updating the npm package does not run privileged commands and does not create a separate production project root. The system installer remains responsible for `/opt/docker-watchdog`, the dedicated runtime account, broker, socket and scheduler. The npm launcher delegates to the system-owned runtime when the installation marker exists.
 
-```bash
-sudo env DOCKER_WATCHDOG_HOME="$HOME/.local/share/docker-watchdog" DOCKER_WATCHDOG_CLIENT_USER="$USER" docker-watchdog broker-install
-```
+Use the common system installer and uninstaller for either CLI distribution. Do not use a per-user `DOCKER_WATCHDOG_HOME` or XDG data directory for a production host deployment. Broker installation/removal remains an explicit root operation owned by the system installer. Broker removal requires the exact confirmation `REMOVE`; cleanup removes an account, group or group membership only when the root-owned broker marker records that the installer created or added it. Pre-existing accounts and groups are preserved.
 
-The account is added to the dedicated broker socket group; a new login session is required for the group membership to take effect.
-
-To remove the broker before removing the npm package:
-
-```bash
-sudo docker-watchdog broker-uninstall
-docker-watchdog-uninstall
-```
-
-Broker removal requires the exact confirmation `REMOVE`. The uninstaller removes an account, group or group membership only when the root-owned broker marker records that the installer created or added it. Pre-existing accounts and groups are preserved.
+See [PATHS.md](PATHS.md) for the canonical path and migration contract.
 
 ## Verification and limitations
 

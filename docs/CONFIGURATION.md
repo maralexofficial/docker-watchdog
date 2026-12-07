@@ -3,11 +3,10 @@
 
 Docker Watchdog reads one configuration file: `.env` directly in the project root. It does not support a separate env-file path.
 
-- System installation: `/opt/docker-watchdog/.env`
-- npm installation: `~/.local/share/docker-watchdog/.env` (or `$XDG_DATA_HOME/docker-watchdog/.env` when `XDG_DATA_HOME` is set)
-- Development checkout: `.env` beside the `docker-watchdog` executable
+ - Production host installation (system installer or global npm CLI): `/opt/docker-watchdog/.env`
+- Development checkout: `.env` in the checkout/project root
 
-For npm installations, `DOCKER_WATCHDOG_HOME` can select a different project root; the file must still be named `.env` and be directly inside that root.
+The global npm package is a CLI distribution, not a separate per-user production installation. It defaults to `/opt/docker-watchdog` and delegates to the system-owned runtime when the system installation marker exists. Do not use `~/.local/share/docker-watchdog`, `$XDG_DATA_HOME/docker-watchdog` or a custom `DOCKER_WATCHDOG_HOME` as a parallel production data root. See [the canonical path contract](PATHS.md).
 
 ## First-time setup
 
@@ -24,11 +23,11 @@ Edit the file using your preferred editor. For a system installation:
 sudo nano /opt/docker-watchdog/.env
 ```
 
-For npm:
+For the production host installation (including when invoking the global npm CLI):
 
 ```bash
-nano ~/.local/share/docker-watchdog/.env
-chmod 600 ~/.local/share/docker-watchdog/.env
+sudo nano /opt/docker-watchdog/.env
+sudo chmod 600 /opt/docker-watchdog/.env
 ```
 
 The configuration is parsed as data by the watchdog's strict environment-file parser; it is never executed as Bash code. Use KEY=VALUE assignments and do not put spaces around the equals sign. Keep secrets private, do not commit `.env`, and preserve the restrictive file permissions created by the installer or npm bootstrap.
@@ -207,7 +206,7 @@ sudo tail -n 100 /opt/docker-watchdog/log/watchdog.log
 
 The monitoring log is enabled by default and does not require ntfy or SMTP. To test it directly, run `docker-watchdog notify-test log`; to test every enabled output, run `docker-watchdog notify-test`. The command writes the shared test-message template to `MONITORING_LOG_FILE`.
 
-For npm, omit `sudo` and use the npm installation's project root. Test all enabled outputs, or select one:
+For the production system installation, run the command with the normal administrative/runtime permissions. The global npm CLI delegates to the same project root; it does not create a separate per-user data directory. Test all enabled outputs, or select one:
 
 ```bash
 sudo docker-watchdog notify-test
@@ -217,7 +216,7 @@ sudo docker-watchdog notify-test log
 sudo docker-watchdog notify-test all
 ```
 
-For npm, omit `sudo`. With no argument, the command tests every enabled output. Use `log`, `ntfy` or `smtp` to test one output, or `all` to test every enabled output. A requested disabled channel is an error. The command does not require a Docker monitoring check and returns a non-zero exit status if any delivery fails.
+For a development checkout, run as the account that owns the checkout. With no argument, the command tests every enabled output. Use `log`, `ntfy` or `smtp` to test one output, or `all` to test every enabled output. A requested disabled channel is an error. The command does not require a Docker monitoring check and returns a non-zero exit status if any delivery fails.
 
 Prefer `docker-watchdog notify-test ntfy` for a delivery test. This uses the configured transport and avoids placing the ntfy token in a curl command-line argument.
 ## Path handling
