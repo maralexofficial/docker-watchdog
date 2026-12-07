@@ -13,6 +13,7 @@ BROKER_MARKER_VALID=false
 BROKER_USER_CREATED=false
 BROKER_GROUP_CREATED=false
 BROKER_GROUP_ADDED=false
+BROKER_CLIENT_USER="docker-watchdog"
 if [[ -f "$BROKER_MARKER" && ! -L "$BROKER_MARKER" && "$(head -n 1 "$BROKER_MARKER")" == "docker-watchdog:broker:v1" ]]; then
   BROKER_MARKER_VALID=true
   while IFS='=' read -r key value; do
@@ -20,6 +21,7 @@ if [[ -f "$BROKER_MARKER" && ! -L "$BROKER_MARKER" && "$(head -n 1 "$BROKER_MARK
       user_created:true) BROKER_USER_CREATED=true ;;
       group_created:true) BROKER_GROUP_CREATED=true ;;
       group_added:true) BROKER_GROUP_ADDED=true ;;
+      client_user:*) BROKER_CLIENT_USER="$value" ;;
     esac
   done < "$BROKER_MARKER"
 fi
@@ -86,7 +88,7 @@ if [[ "$BROKER_MARKER_VALID" == true ]]; then
   if [[ "$BROKER_USER_CREATED" == true ]] && id docker-watchdog >/dev/null 2>&1; then
     userdel docker-watchdog >/dev/null 2>&1 || warn "Could not remove installer-created docker-watchdog account."
   elif [[ "$BROKER_GROUP_ADDED" == true ]] && id docker-watchdog >/dev/null 2>&1; then
-    gpasswd -d docker-watchdog docker-watchdog >/dev/null 2>&1 || warn "Could not remove installer-added broker group membership."
+    gpasswd -d "$BROKER_CLIENT_USER" docker-watchdog >/dev/null 2>&1 || warn "Could not remove installer-added broker group membership."
   fi
   if [[ "$BROKER_GROUP_CREATED" == true ]] && getent group docker-watchdog >/dev/null 2>&1; then
     groupdel docker-watchdog >/dev/null 2>&1 || warn "Could not remove installer-created docker-watchdog group."
