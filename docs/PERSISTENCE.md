@@ -1,113 +1,149 @@
-# P4 — Persistence inventory and design baseline
+# P4 — Persistence
 
 **Phase:** P4 — Persistence  
-**Status:** Inventory and design preparation; runtime implementation and acceptance tests are pending the P3 container image.  
-**Baseline:** Approved shared architecture in `docs/ARCHITECTURE.md`.
+**Status:** Runtime mount validation and host backup/restore tooling implemented; CI acceptance in progress. Live target-host validation remains separate.  
+**Baseline:** Approved shared architecture in `docs/ARCHITECTURE.md` and the P3 container mount contract.
 
 ## 1. Scope
 
-P4 defines how Docker Watchdog's mutable operational data survives container recreation, image upgrades and rollback. It covers host paths, volume/bind-mount layout, ownership, initialization, backup/restore, retention and permissions.
+P4 defines how Docker Watchdog's mutable operational data survives container recreation, image upgrades and rollback. It covers host paths, mount points, ownership, initialization, backup/restore, retention and permissions.
 
 P4 does not move application code into persistent storage. The image remains immutable; only explicitly declared data paths are writable.
 
-## 2. Existing persistence inventory
+## 2. Canonical container data contract
 
-The current system and npm profiles already keep mutable data outside packaged application code:
+The Compose profile uses these host sources (configurable in `.container.env`) and fixed in-container targets:
 
-| Data class | Current location | Contents | Current behavior |
+| Host source | Container target | Access | Contents |
 |---|---|---|---|
-| Configuration | Project-root `.env` | Labels, policies and notification credentials | Separate from package code; npm schema migration preserves existing values and writes a private backup before migration |
-| Operational state | `var/states/` (configurable via `WATCHDOG_STATE_DIR`) | Per-container state, restart counters/cooldowns and active outage/maintenance timestamps | Individual state files are written through a temporary file and rename; file mode is set to `0600` |
-| Daily event history | `var/states/reports/YYYY-MM-DD.tsv` | Down/recovery/restart/maintenance events and durations | Append-based TSV journals; retention defaults to 90 days |
-| Report metadata | State key `daily-report` under `WATCHDOG_STATE_DIR` | Last successfully reported day | Stored using the state-file mechanism; failed delivery remains eligible for retry |
-| Watchtower coordination | `var/maintenance/` (configurable via `WATCHDOG_MAINTENANCE_DIR`) | Per-container maintenance markers shared with trusted Watchtower hooks | Markers have validation and expiry handling; this is a shared trust boundary |
-| Process coordination | `var/watchdog.lock` (configurable via `WATCHDOG_LOCK_FILE`) | Prevents overlapping monitoring cycles | Runtime lock; not historical data |
-| Technical log | `log/watchdog.log` (configurable) | Diagnostics | Independent size-based rotation and retention settings |
-| Monitoring log | `log/monitoring.log` (configurable) | Rendered monitoring events also delivered to ntfy/SMTP | Independent size-based rotation and retention settings |
+| `./.env` | `/opt/docker-watchdog/.env` | Read-only | Runtime configuration and secrets |
+| `./var/` | `/opt/docker-watchdog/var/` | Read/write | State, report journals, lock and maintenance markers |
+| `./log/` | `/opt/docker-watchdog/log/` | Read/write | Technical and monitoring logs |
+| `/run/docker-watchdog/broker.sock` | Same path | Connect only | Host broker endpoint; not persistent data |
 
-The exact paths are resolved relative to the project/data root unless an absolute path is configured. System installs use the project root under `/opt/docker-watchdog`; npm installs use the user's project root (default `~/.local/share/docker-watchdog`).
+The Compose profile sets `create_host_path: false` for every bind mount. Missing host sources therefore fail container creation rather than being silently created as directories.
 
-## 3. Existing behavior and gaps
+The container entrypoint also enables `WATCHDOG_REQUIRE_PERSISTENT_MOUNTS=true`. Before the first monitoring cycle, `docker/persistence-check.py` verifies that the configuration file and both data directories are actual mount points in `/proc/self/mountinfo`. It rejects symlinks, requires readable configuration and writable log storage, and initializes only `var/states/` and `var/maintenance/` with mode `0700`. It never falls back to the image layer.
 
-### Already present
+## 3. Host directory preparation and ownership
 
-- State files are individually replaced through a temporary file and `mv`, avoiding partially written state values under normal same-filesystem operation.
-- State files are created with mode `0600`.
-- Daily report journals and report metadata live below the state directory.
-- Daily journals have a 90-day retention policy and cleanup occurs after successful report delivery.
-- Technical and monitoring logs have independent rotation and retention settings.
-- Configuration, state, logs and maintenance markers are outside the npm package payload and outside the planned container image filesystem.
+Prepare the project root on the host before starting Compose:
 
-### P4 work still required
+```bash
+install -d -m 0700 ./var ./log
+install -m 0600 /path/to/your/protected/.env ./.env
+```
 
-- Define the canonical host-side data directory layout and the corresponding container mount points.
-- Define numeric UID/GID ownership and initialization behavior; do not assume container IDs map to host IDs under every Docker/user-namespace configuration.
-- Define whether state, logs and maintenance coordination use separate bind mounts or one parent data mount with scoped subdirectories.
-- Define backup consistency, backup contents, restore order and a documented recovery procedure.
-- Define safe behavior when a required persistent mount is missing, read-only, full or has incorrect ownership. The runtime must not silently fall back to writing into the image layer.
-- Test first boot with empty directories, recreation with existing data, upgrade with existing data and rollback to the previous image.
-- Test retention boundaries, permissions, symlink/path safety and unrelated-host-data preservation.
-- Verify that the Watchtower hook and Watchdog see the same maintenance-marker directory after recreation and upgrade.
+The runtime identity defaults to UID/GID `10001:10001`. The host must make `var/` and `log/` writable by that numeric identity; do not use world-writable permissions. For a dedicated host directory, set ownership deliberately:
 
-There is currently no documented, built-in full backup/restore workflow for all of these data classes. The npm configuration migration backup is not a substitute for an operational data backup.
+```bash
+sudo chown -R 10001:10001 ./var ./log
+sudo chmod 0750 ./log
+sudo chmod 0700 ./var
+```
 
-## 4. Target container data contract
+If a different UID/GID is selected, keep the host ownership, image build arguments, Compose identity and broker-authorized UID consistent. The profile uses `userns_mode: host` for the broker's `SO_PEERCRED` identity; rootless Docker and daemon user-namespace remapping are outside this profile.
 
-The P2 architecture defines these in-container mount points:
+The runtime creates `var/states/` and `var/maintenance/` as private directories. State files are mode `0600`; log files are mode `0640`. The lock file is ephemeral process coordination and is not backup data.
 
-| Container path | Purpose | Access |
+## 4. Data inventory and upgrade behavior
+
+| Data class | Path | Contents | Upgrade behavior |
+|---|---|---|---|
+| Configuration | `.env` | Labels, policies and notification credentials | Preserve; never replace automatically |
+| Operational state | `var/states/` | Per-container state, retry counters/cooldowns and outage/maintenance timestamps | Preserve |
+| Daily event history | `var/states/reports/YYYY-MM-DD.tsv` | Down/recovery/restart/maintenance events and durations | Preserve subject to retention |
+| Report metadata | State key `daily-report` | Last successfully reported day | Preserve; failed delivery remains eligible for retry |
+| Watchtower coordination | `var/maintenance/` | Per-container maintenance markers shared with trusted hooks | Preserve and share with the same trusted participants |
+| Process coordination | `var/watchdog.lock` | Prevents overlapping monitoring cycles | Do not restore |
+| Technical log | `log/watchdog.log` and rotations | Diagnostics | Preserve and rotate independently |
+| Monitoring log | `log/monitoring.log` and rotations | Rendered monitoring events also delivered to ntfy/SMTP | Preserve and rotate independently |
+
+The existing daily journal retention remains 90 days by default. Cleanup applies only to correctly named `20??-??-??.tsv` files below the report directory. It does not recursively remove arbitrary files or directories.
+
+## 5. Backup, verification and restore
+
+The host-side utility `scripts/persistence.py` uses Python's standard library. Run it from a trusted checkout on the host; it is not part of the unprivileged container runtime.
+
+### Create a backup
+
+Stop the container or wait until no monitoring cycle is active. The utility additionally attempts a non-blocking exclusive `flock` on `var/watchdog.lock` and refuses to back up while the Watchdog holds the lock.
+
+```bash
+python3 scripts/persistence.py backup \
+  --root /opt/docker-watchdog-data \
+  --output /secure-backups/docker-watchdog-$(date +%F-%H%M%S).tar.gz
+```
+
+The archive contains `.env`, `var/` and `log/`, including report journals, state files, maintenance markers and rotated logs. It excludes `var/watchdog.lock`. A JSON manifest records the archive format, creation time, application version and SHA-256 digest for every archived regular file. The archive is created atomically and set to mode `0600`; an existing output file is never overwritten.
+
+**Confidentiality:** the archive is not encrypted. It contains `.env` and notification credentials, so store it only in access-controlled backup storage and encrypt it at rest or before off-host transfer. The utility never prints configuration values or includes secrets in the manifest.
+
+### Verify a backup
+
+```bash
+python3 scripts/persistence.py verify --archive /secure-backups/docker-watchdog-backup.tar.gz
+```
+
+Verification checks the manifest, archive paths and file checksums. Absolute paths, traversal entries, duplicate paths, links and special files are rejected.
+
+### Restore
+
+Stop the container first. Restore only into a new, existing, empty directory. The utility refuses to merge into or overwrite existing data:
+
+```bash
+install -d -m 0700 /opt/docker-watchdog-restore
+python3 scripts/persistence.py restore \
+  --archive /secure-backups/docker-watchdog-backup.tar.gz \
+  --target /opt/docker-watchdog-restore
+```
+
+The process lock is not restored. The restored files are owned by the account running the restore command; apply the deployment's numeric UID/GID ownership before activation. For the default container identity:
+
+```bash
+sudo chown -R 10001:10001 /opt/docker-watchdog-restore/var /opt/docker-watchdog-restore/log
+sudo chown 10001:10001 /opt/docker-watchdog-restore/.env
+sudo chmod 0600 /opt/docker-watchdog-restore/.env
+sudo chmod 0700 /opt/docker-watchdog-restore/var
+sudo chmod 0750 /opt/docker-watchdog-restore/log
+```
+
+Review the restored files and mount the restored paths only after validation. Keep the original data directory untouched until the restored deployment has passed its read-only/status checks.
+
+## 6. Failure behavior
+
+| Condition | Required behavior |
+|---|---|
+| Missing `.env`, `var/` or `log/` mount | Container startup fails before monitoring |
+| Mount target is a symlink or wrong file type | Fail closed |
+| State/maintenance directory is a symlink | Fail closed; do not follow it |
+| State/log mount is read-only or not writable | Startup/check fails visibly; no image-layer fallback |
+| Filesystem is full | Write/rotation errors are surfaced; no false success |
+| Backup while monitoring lock is held | Backup is refused |
+| Backup contains links or special files | Backup is refused |
+| Archive checksum or path validation fails | Verification/restore is refused |
+| Restore target is non-empty | Restore is refused; existing content is untouched |
+| Image rollback | Persistent host paths remain unchanged; image compatibility is an operator responsibility |
+| Maintenance coordination | Watchtower hook and Watchdog must use the same persistent `var/maintenance/` path |
+
+## 7. P4 acceptance matrix
+
+| Scenario | Required result | Current status |
 |---|---|---|
-| `/opt/docker-watchdog/.env` | Configuration and secrets | Read-only |
-| `/opt/docker-watchdog/var/` | State, journals, lock and maintenance coordination | Read/write, scoped |
-| `/opt/docker-watchdog/log/` | Technical and monitoring logs | Read/write |
-| `/run/docker-watchdog/broker.sock` | Host broker endpoint | Connect to the socket only; never replace it |
+| Empty persistent directories | Required subdirectories initialized with correct ownership/modes | Implemented; automated test |
+| Existing data, container recreation | State, journals, metadata and logs remain intact | P3 mount contract; CI lifecycle test pending |
+| Image upgrade with existing data | No data loss; previous state remains readable | P3 mount contract; CI lifecycle test pending |
+| Rollback to previous image | Data remains available; compatibility behavior is explicit | P3 mount contract; CI lifecycle test pending |
+| Missing persistent mount | Clear failure; no silent image-layer fallback | Implemented; automated test |
+| Wrong owner/mode or symlink | Safe refusal or narrowly scoped initialization | Symlink rejection tested; wrong-owner host test pending |
+| Full/read-only filesystem | Explicit error; no false success or destructive cleanup | Write failure behavior exists; container test pending |
+| Journal retention | Only expired, correctly named journal files are removed | Existing behavior; boundary test pending |
+| Backup and restore | Checksums, empty-target restore, permissions and report retry state preserved | Implemented; automated tests |
+| Maintenance coordination | Trusted Watchtower hook and Watchdog share persistent marker path | Mount contract documented; target-host test pending |
+| Unrelated host data | Never changed or removed | Restore requires empty target; regression test |
 
-The host-side source paths and numeric ownership remain to be finalized in P4. The broker socket is not part of the persistent data volume. It is a runtime endpoint supplied by the host broker.
+## 8. Phase boundary
 
-### Proposed design constraints
+P4 changes the container persistence contract and adds an explicit host backup/restore utility. It does not deploy the container, migrate production data, alter the npm installation, change the production scheduler, install the broker on the target server, change the application version, create a tag or publish to npm.
 
-1. Keep `.env` separate from mutable operational data and mount it read-only.
-2. Keep state/journals, logs and maintenance markers outside the container writable layer.
-3. Use explicit, narrow mounts; never mount the entire host Docker runtime directory.
-4. Initialize only the expected directories and files. Refuse symlinks and unsafe pre-existing paths.
-5. Apply least-privilege ownership and modes; do not solve permission issues with world-writable directories.
-6. Treat a missing required mount as a visible startup/check failure, not as permission to create fallback state inside the image.
-7. Back up state/journals, report metadata, logs and configuration according to an explicit operator-selected policy. Secrets must be protected in backup storage.
-8. Restore into an empty or separately staged target, validate ownership and structure, then activate the deployment. Never overwrite unrelated host paths.
-
-These are design constraints, not yet a finalized host directory naming decision.
-
-## 5. Backup and restore design to complete
-
-The P4 implementation must document and test:
-
-- **Backup scope:** configuration, state files, daily journals, report metadata, maintenance markers and both logs. The process lock should not be restored as an active lock.
-- **Consistency:** quiesce the one-shot runtime or acquire the same coordination lock before taking a filesystem snapshot; avoid copying a journal while it is being appended.
-- **Metadata:** preserve file contents, modes, ownership mapping and timestamps where required. Record image/package version and configuration schema version with the backup manifest.
-- **Secrets:** protect `.env` and any backup containing it; do not emit secrets in logs or manifests.
-- **Restore:** stop the runtime, validate the backup, restore to the intended persistent directories, apply the documented UID/GID mapping, verify permissions, then run a read-only/status check before resuming the schedule.
-- **Rollback:** reverting the image must not roll back or destroy the persistent data volume. Any future data schema migration must be backward-compatible or provide an explicit migration rollback strategy.
-
-## 6. P4 acceptance matrix
-
-| Scenario | Required result | Status |
-|---|---|---|
-| Empty persistent directories | Runtime initializes only required paths with correct ownership/modes | Pending P3 image |
-| Existing data, container recreation | State, journals, report metadata and logs remain intact | Pending P3 image |
-| Image upgrade with existing data | No data loss; runtime can read prior state | Pending P3 image |
-| Rollback to previous image | Data remains available; compatibility behavior is explicit | Pending P3 image |
-| Missing persistent mount | Clear failure; no silent image-layer fallback | Pending P3 image |
-| Wrong owner/mode or symlink | Safe refusal or narrowly scoped repair according to the final policy | Pending design and tests |
-| Full/read-only filesystem | Explicit error; no false success or destructive cleanup | Pending tests |
-| Journal retention | Only expired, correctly named journal files are removed | Existing behavior; boundary tests required |
-| Backup and restore | Restored data, permissions and report retry state match the backup | Pending implementation |
-| Maintenance coordination | Trusted Watchtower hook and Watchdog share the same persistent marker path | Pending P3/P4 host test |
-| Unrelated host data | Never changed or removed | Required regression test |
-
-## 7. Phase dependency and boundary
-
-P4 depends on the P3 container image because its principal acceptance criteria concern container mount behavior, recreation, upgrade and rollback. The current roadmap keeps P3 before P4.
-
-This document completes the P4 inventory and design preparation only. It does not authorize or implement P3, create a Docker image, change a server deployment, migrate production data, change the application version, create a tag or publish to npm.
-
-P4 runtime implementation and its acceptance matrix can proceed once the P3 image and its mount contract exist and the P3 phase has been explicitly approved.
+Target-host deployment and real host UID/GID/SELinux/AppArmor validation remain separate operational work and require their own explicit approval.
