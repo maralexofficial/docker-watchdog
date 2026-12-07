@@ -3,7 +3,7 @@
 
 Docker Watchdog reads one configuration file: `.env` directly in the project root. It does not support a separate env-file path.
 
- - Production host installation (system installer or global npm CLI): `/opt/docker-watchdog/.env`
+- Production host installation (system installer or global npm CLI): `/opt/docker-watchdog/.env`
 - Development checkout: `.env` in the checkout/project root
 
 The global npm package is a CLI distribution, not a separate per-user production installation. It defaults to `/opt/docker-watchdog` and delegates to the system-owned runtime when the system installation marker exists. Do not use `~/.local/share/docker-watchdog`, `$XDG_DATA_HOME/docker-watchdog` or a custom `DOCKER_WATCHDOG_HOME` as a parallel production data root. See [the canonical path contract](PATHS.md).
