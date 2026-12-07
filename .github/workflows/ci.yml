@@ -123,17 +123,38 @@ jobs:
       - name: Validate Python broker syntax
         run: python3 -m py_compile src/integrations/docker/broker.py src/integrations/docker/broker_client.py tests/broker.py
 
+      - name: Prepare CI diagnostic logs
+        run: mkdir -p "$RUNNER_TEMP/docker-watchdog-ci-logs"
+
       - name: Run ShellCheck
+        shell: bash
         run: |
+          set -Eeuo pipefail
           mapfile -d '' shell_files < <(find bootstrap src tests -type f -name '*.sh' -print0)
           shell_files+=(docker-watchdog install.sh uninstall.sh scripts/install-broker.sh)
-          shellcheck --severity=warning "${shell_files[@]}"
+          shellcheck --severity=warning "${shell_files[@]}" 2>&1 | tee "$RUNNER_TEMP/docker-watchdog-ci-logs/shellcheck.log"
 
       - name: Run smoke and integration tests
-        run: ./tests/run.sh
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          ./tests/run.sh 2>&1 | tee "$RUNNER_TEMP/docker-watchdog-ci-logs/integration-tests.log"
 
       - name: Run npm package tests
-        run: bash tests/run.sh && bash tests/npm-cli.sh
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          bash tests/run.sh 2>&1 | tee "$RUNNER_TEMP/docker-watchdog-ci-logs/npm-suite-tests.log"
+          bash tests/npm-cli.sh 2>&1 | tee "$RUNNER_TEMP/docker-watchdog-ci-logs/npm-cli-tests.log"
+
+      - name: Upload CI diagnostic logs
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: docker-watchdog-ci-logs-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/docker-watchdog-ci-logs/
+          if-no-files-found: warn
+          retention-days: 14
 
       - name: Validate npm package metadata and contents
         shell: bash
