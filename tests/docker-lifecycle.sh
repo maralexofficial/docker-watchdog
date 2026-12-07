@@ -21,7 +21,7 @@ while (($#)); do
 done
 action="$1"; shift
 case "$action" in
- list) [[ "${MOCK_DAEMON_DOWN:-false}" != true ]] && printf 'id-running\nid-exited\n' ;;
+ list) [[ "${1:-}" == --ids-only ]] || exit 64; shift; [[ "${MOCK_DAEMON_DOWN:-false}" != true ]] && printf 'id-running\nid-exited\n' ;;
  inspect)
   id="$1"; shift
   field=""
