@@ -250,7 +250,7 @@ Environment=HOME=/root
 ExecStart=/usr/local/bin/docker-watchdog check
 ```
 
-Replace `/usr/local/bin/docker-watchdog` with the exact path returned by `command -v docker-watchdog`. If you use `XDG_DATA_HOME` or `DOCKER_WATCHDOG_HOME`, add the same value as an `Environment=` entry so the service uses the same project root as your interactive shell. For example, add `Environment=DOCKER_WATCHDOG_HOME=/srv/docker-watchdog` for a custom root.
+Use the canonical CLI `/usr/local/bin/docker-watchdog` and project root `/opt/docker-watchdog`. Production scheduling is managed by the system installer; do not create a second service or redirect it to a per-user XDG/npm directory. For isolated development only, use a separate test checkout and scheduler.
 
 Create `/etc/systemd/system/docker-watchdog.timer`:
 
@@ -296,7 +296,7 @@ HOME=/root
 * * * * * root /usr/local/bin/docker-watchdog check
 ```
 
-If you use `XDG_DATA_HOME` or `DOCKER_WATCHDOG_HOME`, add the same variable and value to the cron file. Cron invokes the check once per minute. Watchdog output and errors are written to the project-root log file.
+Production cron scheduling is managed by the system installer and uses `/opt/docker-watchdog`. Do not add a per-user XDG/npm directory to the production cron environment. Cron invokes the check once per minute. Watchdog output and errors are written to the project-root log file.
 
 Remove the cron file to disable scheduling:
 
@@ -341,11 +341,11 @@ sudo tail -f /opt/docker-watchdog/log/watchdog.log
 sudo journalctl -u docker-watchdog.service -f
 ```
 
-npm installation (default project root):
+System installation (also used by the global npm CLI distribution):
 
 ```bash
-tail -f ~/.local/share/docker-watchdog/log/monitoring.log
-tail -f ~/.local/share/docker-watchdog/log/watchdog.log
+sudo tail -f /opt/docker-watchdog/log/monitoring.log
+sudo tail -f /opt/docker-watchdog/log/watchdog.log
 ```
 
 Common checks:
