@@ -103,7 +103,7 @@ if [[ "$BROKER_MARKER_VALID" == true ]]; then
     "$SYSTEMCTL_BIN" reset-failed docker-watchdog-broker.service >/dev/null 2>&1 || true
 fi
   fi
-success "Removed owned systemd timer and broker resources."
+if [[ "$BROKER_MARKER_VALID" == true ]]; then success "Removed owned systemd timer and broker resources."; else success "Removed watchdog timer; unverified broker resources were retained."; fi
 
 if [[ -f "$CRON_FILE" ]]; then
   rm -f -- "$CRON_FILE"
