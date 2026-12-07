@@ -6,7 +6,7 @@ IMAGE="${DOCKER_WATCHDOG_TEST_IMAGE:-docker-watchdog:p3-test}"
 TEMP_DIR="$(mktemp -d)"
 SOCKET_PATH="$TEMP_DIR/broker.sock"
 SOCKET_PID=""
-RUNNER_NAME="docker-watchdog-p3-runner-$"
+RUNNER_NAME="docker-watchdog-p3-runner-$(date +%s)-$RANDOM"
 
 cleanup() {
   if [[ -n "$SOCKET_PID" ]]; then kill "$SOCKET_PID" 2>/dev/null || true; fi
@@ -49,8 +49,8 @@ SOCKET_GID="$(stat -c '%g' "$SOCKET_PATH")"
 docker run --rm --read-only --user 10001:10001 --userns host --group-add "$SOCKET_GID" \
   --tmpfs /tmp:rw,noexec,nosuid,nodev,size=16m \
   --mount "type=bind,src=$SOCKET_PATH,dst=/run/docker-watchdog/broker.sock,readonly" \
-  --mount "type=bind,src=$TEMP_DIR/state,dst=/state" \
-  --mount "type=bind,src=$TEMP_DIR/log,dst=/logs" \
+  --mount "type=bind,src=$TEMP_DIR/state,dst=/opt/docker-watchdog/var" \
+  --mount "type=bind,src=$TEMP_DIR/log,dst=/opt/docker-watchdog/log" \
   --entrypoint /bin/bash "$IMAGE" -Eeuc '
     python3 /opt/docker-watchdog/src/integrations/docker/broker_client.py list --ids-only
     touch /opt/docker-watchdog/var/persistent-write-test /opt/docker-watchdog/log/log-write-test
