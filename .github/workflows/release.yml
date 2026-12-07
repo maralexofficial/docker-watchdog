@@ -181,5 +181,5 @@ jobs:
             gh release create "$RELEASE_TAG" "${assets[@]}" \
               --verify-tag \
               --generate-notes \
-              --notes "npm package status: staged or already published. If staged, maintainer review and explicit 2FA approval on npmjs.com are required before the version becomes publicly available."
+              --notes "npm package status: STAGED (unless this exact version is already publicly published). Maintainer review and explicit 2FA approval on npmjs.com are required before a staged version becomes publicly available."
           fi
