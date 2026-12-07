@@ -8,8 +8,8 @@ UNIT="/etc/systemd/system/docker-watchdog-broker.service"
 fail() { printf '[FAIL] %s\n' "$*" >&2; exit 1; }
 [[ "$(id -u)" -eq 0 ]] || fail "Broker removal requires root. Run: sudo docker-watchdog broker-uninstall."
 [[ ! -L "$MARKER_DIR" ]] || fail "Broker marker directory is a symlink; refusing cleanup."
-[[ -d "$MARKER_DIR" && "$(stat -c '%u' "$MARKER_DIR")" == 0 ]] || fail "Broker marker directory is missing or not root-owned."
-[[ -f "$MARKER" && ! -L "$MARKER" && "$(head -n 1 "$MARKER")" == "docker-watchdog:broker:v1" ]] || fail "A valid broker ownership marker was not found; refusing cleanup."
+[[ -d "$MARKER_DIR" && "$(stat -c '%u:%a' "$MARKER_DIR")" == "0:755" ]] || fail "Broker marker directory is missing or has unsafe ownership or permissions."
+[[ -f "$MARKER" && ! -L "$MARKER" && "$(stat -c '%u:%a' "$MARKER")" == "0:600" && "$(head -n 1 "$MARKER")" == "docker-watchdog:broker:v1" ]] || fail "A valid, root-owned broker ownership marker was not found; refusing cleanup."
 
 USER_CREATED=false
 GROUP_CREATED=false
@@ -38,6 +38,7 @@ systemctl daemon-reload
 systemctl reset-failed docker-watchdog-broker.service >/dev/null 2>&1 || true
 rm -rf -- "$MARKER_DIR"
 
+if [[ "$USER_CREATED" == true && "$CLIENT_USER" != "docker-watchdog" ]]; then fail "Ownership marker claims an unexpected installer-created account."; fi
 if [[ "$USER_CREATED" == true ]] && id docker-watchdog >/dev/null 2>&1; then
   userdel docker-watchdog || printf '[WARN] Could not remove installer-created docker-watchdog account.\n' >&2
 elif [[ "$GROUP_ADDED" == true ]] && id "$CLIENT_USER" >/dev/null 2>&1; then
