@@ -28,6 +28,7 @@ docker run --rm --entrypoint /bin/bash "$IMAGE" -Eeuc '
   [[ -x /usr/local/bin/docker-watchdog-entrypoint ]]
   [[ -f /opt/docker-watchdog/src/integrations/docker/broker_client.py ]]
   [[ -f /opt/docker-watchdog/VERSION ]]
+  [[ -f /run/docker-watchdog/broker.sock ]]
   [[ ! -s /opt/docker-watchdog/.env ]]
   [[ ! -e /var/run/docker.sock ]]
   ! command -v docker >/dev/null 2>&1
