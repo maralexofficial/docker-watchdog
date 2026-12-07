@@ -42,6 +42,13 @@ jobs:
           set -Eeuo pipefail
           required_files=(
             "docker-watchdog"
+            "Dockerfile"
+            ".dockerignore"
+            "compose.container.yml"
+            "docker/entrypoint.sh"
+            "docker/container.env.example"
+            "tests/container-image.sh"
+            "docs/CONTAINER.md"
             "install.sh"
             "scripts/install-broker.sh"
             "uninstall.sh"
@@ -117,6 +124,8 @@ jobs:
             bash -n "$file"
           done < <(find bootstrap src tests scripts -type f -name '*.sh' -print0)
           bash -n docker-watchdog
+          bash -n docker/entrypoint.sh
+          bash -n tests/container-image.sh
           bash -n install.sh
           bash -n uninstall.sh
 
@@ -131,7 +140,7 @@ jobs:
         run: |
           set -Eeuo pipefail
           mapfile -d '' shell_files < <(find bootstrap src tests -type f -name '*.sh' -print0)
-          shell_files+=(docker-watchdog install.sh uninstall.sh scripts/install-broker.sh)
+          shell_files+=(docker-watchdog install.sh uninstall.sh scripts/install-broker.sh docker/entrypoint.sh tests/container-image.sh)
           shellcheck --severity=warning "${shell_files[@]}" 2>&1 | tee "$RUNNER_TEMP/docker-watchdog-ci-logs/shellcheck.log"
 
       - name: Run smoke and integration tests
@@ -139,6 +148,14 @@ jobs:
         run: |
           set -Eeuo pipefail
           ./tests/run.sh 2>&1 | tee "$RUNNER_TEMP/docker-watchdog-ci-logs/integration-tests.log"
+
+      - name: Build and validate container image
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          docker version
+          docker compose version
+          bash tests/container-image.sh
 
       - name: Run npm package tests
         shell: bash
