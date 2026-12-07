@@ -247,6 +247,8 @@ These invariants apply to every deployment profile:
 - Test empty-volume initialization, existing-volume upgrades and rollback.
 - Test retention and permissions without deleting unrelated host data.
 
+See [P4 persistence inventory and design baseline](PERSISTENCE.md) for the current data inventory, known gaps, proposed mount constraints and acceptance matrix. This document records design preparation only; runtime acceptance remains dependent on the P3 image.
+
 ### Explicitly deferred
 
 No Docker image, Compose deployment, data migration, server installation, release, version bump, tag or npm publication is part of P2. These belong to their approved later phases.
