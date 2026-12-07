@@ -1,0 +1,17 @@
+.git
+.github
+node_modules
+.env
+.env.*
+!.env.example
+*.log
+*.log.*
+var/
+log/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.coverage
+dist/
+build/
+*.tgz
