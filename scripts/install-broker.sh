@@ -96,7 +96,7 @@ Type=simple
 User=root
 Group=root
 # The broker only needs to change socket ownership and connect to the root-owned Docker socket.
-CapabilityBoundingSet=CAP_CHOWN CAP_DAC_OVERRIDE
+CapabilityBoundingSet=CAP_CHOWN
 AmbientCapabilities=
 RuntimeDirectory=docker-watchdog
 RuntimeDirectoryMode=0755
