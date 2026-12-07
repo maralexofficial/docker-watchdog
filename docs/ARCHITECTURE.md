@@ -251,7 +251,7 @@ P3 implementation and CI acceptance are complete; target-host deployment validat
 - Test empty-volume initialization, existing-volume upgrades and rollback.
 - Test retention and permissions without deleting unrelated host data.
 
-See [P4 persistence implementation and operations](PERSISTENCE.md) for the canonical mount contract, fail-closed startup validation, backup/restore procedure and acceptance matrix. P4 implementation is under CI validation; target-host deployment remains a separate approval.
+See [P4 persistence implementation and operations](PERSISTENCE.md) for the canonical mount contract, fail-closed startup validation, backup/restore procedure and acceptance matrix. P4 implementation and CI acceptance are complete; target-host deployment remains a separate operational approval.
 
 ### Explicitly deferred
 
