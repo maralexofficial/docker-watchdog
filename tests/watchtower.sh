@@ -117,18 +117,32 @@ rm "$WATCHDOG_MAINTENANCE_DIR"
 mkdir -p "$WATCHDOG_MAINTENANCE_DIR"
 
 source "$ROOT/src/integrations/docker/docker.sh"
-export WATCHDOG_DOCKER_BIN="$TEMP_DIR/mock-docker"
-cat > "$WATCHDOG_DOCKER_BIN" <<'DOCKER'
+export WATCHDOG_BROKER_SOCKET="$TEMP_DIR/broker.sock"
+export WATCHDOG_BROKER_CLIENT="$TEMP_DIR/broker-client.py"
+export WATCHDOG_PYTHON_BIN="$TEMP_DIR/mock-broker-client"
+: > "$WATCHDOG_BROKER_SOCKET"
+: > "$WATCHDOG_BROKER_CLIENT"
+cat > "$WATCHDOG_PYTHON_BIN" <<'BROKER'
 #!/usr/bin/env bash
-if [[ "$1" != inspect ]]; then exit 64; fi
-if [[ "${MOCK_INSPECT_FAIL:-false}" == true ]]; then exit 1; fi
-case "$3" in
-  '{{.State.Status}}') printf '%s\n' "${MOCK_STATUS:-running}" ;;
-  '{{if .State.Health}}{{.State.Health.Status}}{{else}}none{{end}}') printf '%s\n' "${MOCK_HEALTH:-none}" ;;
+shift # broker_client.py
+while (($#)); do
+  case "$1" in --socket) shift 2 ;; *) break ;; esac
+done
+action="$1"; shift
+[[ "$action" == inspect ]] || exit 64
+container_id="$1"; shift
+field=""
+while (($#)); do
+  if [[ "$1" == --field ]]; then field="$2"; shift 2; else shift; fi
+done
+[[ "${MOCK_INSPECT_FAIL:-false}" != true ]] || exit 1
+case "$field" in
+  status) printf '%s\\n' "${MOCK_STATUS:-running}" ;;
+  health) printf '%s\\n' "${MOCK_HEALTH:-none}" ;;
   *) exit 64 ;;
 esac
-DOCKER
-chmod 0755 "$WATCHDOG_DOCKER_BIN"
+BROKER
+chmod 0755 "$WATCHDOG_PYTHON_BIN"
 export MOCK_STATUS MOCK_HEALTH MOCK_INSPECT_FAIL
 for state in created exited restarting removing dead paused; do
   MOCK_STATUS="$state" MOCK_HEALTH=none
