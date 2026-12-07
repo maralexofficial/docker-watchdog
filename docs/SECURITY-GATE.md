@@ -43,7 +43,7 @@ The Watchtower marker directory remains a deliberate shared trust boundary. Any 
 | Area | Status | Required next validation |
 |---|---|---|
 | Real broker socket permissions and service identity | Not host-verified | Inspect service, directory/socket owner, group, mode and effective UID on the target Linux host |
-| Unauthorized peer rejection | Helper/unit coverage only | Run a real Unix-socket test with a second unprivileged UID and prove it receives no action |
+| Unauthorized peer rejection | Helper/unit coverage only | Run a live broker Unix-socket test with a second unprivileged UID and prove it receives no action |
 | Docker API behavior | Mocked/in-process coverage | Run disposable-container lifecycle tests against a dedicated test Docker daemon |
 | Broker service hardening | Source reviewed | Verify effective systemd sandbox settings using `systemd-analyze security` and inspect actual unit |
 | Watchtower shared marker directory | Trust boundary documented | Ensure only the trusted Watchtower hook and Watchdog can write; remove write mounts from all other containers |
@@ -53,7 +53,7 @@ The Watchtower marker directory remains a deliberate shared trust boundary. Any 
 ## Important limitations
 
 - The normal CI suite does not run a real Docker daemon lifecycle.
-- The peer-credential regression test proves the kernel credential helper returns the current process UID; it does not yet prove rejection of a different UID against a live broker.
+- The peer-credential regression test exercises kernel credential retrieval and the UID comparison/rejection function using a local Unix socket pair; it does not yet prove rejection of a different UID against a live broker process.
 - Source inspection and green CI do not prove the target server has the expected file ownership, group membership, systemd sandbox or socket state.
 - A compromised root broker or Docker daemon can compromise the host.
 - A compromised process/container with write access to the Watchtower marker volume can forge or remove markers.
