@@ -2,6 +2,8 @@
 
 ## Design
 
+The Dockerfile pins the Debian 13 slim multi-architecture base-image index digest and the Debian package snapshot timestamp. Update these pins deliberately when refreshing the base image or security packages; CI builds the pinned inputs but does not claim byte-identical image layers across independent builders.
+
 The container runs the existing Bash/Python runtime as a fixed non-root UID/GID. It is an application container only: no Docker daemon or CLI, no Docker socket, no privileged mode, no host PID/network, no added Linux capabilities, and no Docker group membership. The root filesystem is read-only; state and logs are explicit writable mounts; /tmp is a small tmpfs.
 
 The host restricted broker remains the only component with Docker Engine access. It authorizes clients using Linux SO_PEERCRED. The container's host-visible UID must exactly match the UID configured in the broker. The supplied Compose profile uses userns_mode: host to preserve that numeric UID mapping. Do not use this profile with rootless Docker or a daemon configured for user-namespace remapping. The container still has no host PID, host network or elevated capabilities.
