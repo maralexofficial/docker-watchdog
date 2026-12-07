@@ -67,6 +67,8 @@ def collect(root: Path) -> tuple[list[Path], dict[str, str]]:
             files.append(top)
         for path in candidates:
             relative = path.relative_to(root).as_posix()
+            if relative == "var/watchdog.lock":
+                continue
             safe_relative(relative)
             if path.is_symlink():
                 raise ValueError(f"refusing symlink in backup source: {relative}")
