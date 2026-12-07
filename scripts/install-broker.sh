@@ -6,7 +6,13 @@ ENV_FILE="$ROOT/.env"
 BROKER="$ROOT/src/integrations/docker/broker.py"
 UNIT_DIR="${DOCKER_WATCHDOG_SYSTEMD_DIR:-/etc/systemd/system}"
 GROUP="docker-watchdog"
-CLIENT_USER="${DOCKER_WATCHDOG_CLIENT_USER:-docker-watchdog}"\nSOCKET_PATH="${WATCHDOG_BROKER_SOCKET:-/run/docker-watchdog/broker.sock}"\nMARKER_DIR="/usr/libexec/docker-watchdog"\nMARKER="$MARKER_DIR/.docker-watchdog-broker"\nGROUP_CREATED=false\nUSER_CREATED=false\nGROUP_ADDED=false
+CLIENT_USER="${DOCKER_WATCHDOG_CLIENT_USER:-docker-watchdog}"
+SOCKET_PATH="${WATCHDOG_BROKER_SOCKET:-/run/docker-watchdog/broker.sock}"
+MARKER_DIR="/usr/libexec/docker-watchdog"
+MARKER="$MARKER_DIR/.docker-watchdog-broker"
+GROUP_CREATED=false
+USER_CREATED=false
+GROUP_ADDED=false
 SYSTEM_ACCOUNT=true
 if [[ "$CLIENT_USER" != "docker-watchdog" ]]; then SYSTEM_ACCOUNT=false; fi
 
