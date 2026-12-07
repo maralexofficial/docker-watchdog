@@ -340,12 +340,16 @@ npm pack --dry-run
 
 CI validates Bash syntax, ShellCheck, smoke and integration tests, security regressions, Docker and Watchtower lifecycle mocks, SMTP delivery mocks, installer behavior and npm package contents.
 
-Releases are tag-driven. The release workflow validates versions, reruns tests, builds source and npm archives, generates SHA-256 checksums, publishes npm with provenance through Trusted Publishing and creates a GitHub Release. It does not publish on ordinary pushes to main.
+Releases are tag-driven. The release workflow validates versions, reruns tests, builds source and npm archives, generates SHA-256 checksums, stages the npm package with provenance through Trusted Publishing and creates a GitHub Release. A maintainer must review and explicitly approve the npm stage with 2FA before the package version becomes publicly available. Ordinary pushes to main do not create releases or publish npm packages.
 
 Do not publish manually with a long-lived npm token. Follow [docs/RELEASING.md](docs/RELEASING.md) to configure npm Trusted Publishing, the protected GitHub environment and version-tag rules.
 
 ## Documentation
-- [P4 persistence](docs/PERSISTENCE.md) — persistent mount contract, backup/restore and recovery safety.\n- [P3 completion report](docs/P3-COMPLETION.md) — delivered image/runtime scope, CI acceptance and target-host deployment limitations.\n- [Container deployment](docs/CONTAINER.md) — non-root image, broker socket mapping, Compose deployment, upgrades and limitations.\n- [Shared architecture](docs/ARCHITECTURE.md) — common system, npm and container deployment model, trust boundaries, runtime lifecycle and phase boundaries.
+- [P4 persistence](docs/PERSISTENCE.md) — persistent mount contract, backup/restore and recovery safety.
+- [P3 completion report](docs/P3-COMPLETION.md) — delivered image/runtime scope, CI acceptance and target-host deployment limitations.
+- [P6 completion report](docs/P6-COMPLETION.md) — broker security regression coverage and CI acceptance.
+- [Container deployment](docs/CONTAINER.md) — non-root image, broker socket mapping, Compose deployment, upgrades and limitations.
+- [Shared architecture](docs/ARCHITECTURE.md) — common system, npm and container deployment model, trust boundaries, runtime lifecycle and phase boundaries.
 - [Docker access security architecture](docs/SECURITY-ARCHITECTURE.md) — broker trust boundaries, allowed actions, installation and verification.
 - [Configuration reference](docs/CONFIGURATION.md) — settings, validation, ntfy, SMTP and log rotation.
 - [Features and operating guide](docs/FEATURES.md) — monitoring, recovery, reports, Watchtower, CLI, scheduling and troubleshooting.
