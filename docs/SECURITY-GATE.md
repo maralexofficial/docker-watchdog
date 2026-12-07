@@ -20,6 +20,7 @@ The Watchtower marker directory remains a deliberate shared trust boundary. Any 
 - Restart eligibility is re-read from live Docker labels immediately before the restart request.
 - Broker requests have a bounded size, timeout and strict action/field allowlist.
 - The broker checks the kernel-reported peer UID.
+- The generated systemd broker unit is bounded to `CAP_CHOWN`, permits only Unix sockets, and applies filesystem, device, process-visibility, namespace and realtime restrictions.
 - The broker socket directory must be root-owned and not group/world writable; the socket is assigned the dedicated broker group and mode `0660`.
 - The system installer creates a separate runtime account and does not add it to the Docker group.
 - The configuration loader parses a constrained dotenv subset as data rather than sourcing it as shell.
@@ -34,7 +35,8 @@ The Watchtower marker directory remains a deliberate shared trust boundary. Any 
 2. `broker.py` uses a dedicated `peer_credentials()` helper backed by `SO_PEERCRED`.
 3. `broker.py` validates configured client UID and socket GID as non-negative Linux identifier values.
 4. The broker refuses Docker endpoints that are not root-owned Unix sockets.
-5. `tests/broker.py` adds regression coverage for kernel peer credentials, duplicate keys and invalid Docker endpoint file types.
+5. The generated broker service is hardened with a minimal capability bounding set and additional systemd sandbox restrictions.
+6. `tests/broker.py` adds regression coverage for kernel peer credentials, duplicate keys and invalid Docker endpoint file types; `tests/security-regression.sh` checks the service sandbox directives.
 
 ## Remaining risks and required deployment validation
 
