@@ -25,7 +25,7 @@ watchdog_docker_call() {
 }
 
 watchdog_docker_daemon_available() {
-  watchdog_docker_call list >/dev/null 2>&1
+  watchdog_docker_call list --ids-only >/dev/null 2>&1
 }
 
 watchdog_docker_list_monitored() {
@@ -34,7 +34,7 @@ watchdog_docker_list_monitored() {
     watchdog_error "Requested Docker label does not match the broker policy."
     return 1
   }
-  watchdog_docker_call list
+  watchdog_docker_call list --ids-only
 }
 
 watchdog_docker_container_name() {
