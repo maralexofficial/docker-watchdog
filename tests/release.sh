@@ -26,6 +26,9 @@ grep -Fq 'shellcheck --severity=warning' "$workflow" || { echo "FAIL: release wo
 grep -Fq 'bash tests/container-image.sh' "$workflow" || { echo "FAIL: release workflow omits container image validation" >&2; exit 1; }
 grep -Fq 'bash tests/run.sh' "$workflow" || { echo "FAIL: release workflow omits the full regression suite" >&2; exit 1; }
 grep -Fq 'npm install --prefix "$install_root"' "$workflow" || { echo "FAIL: release workflow omits packed npm installation validation" >&2; exit 1; }
+grep -Fq 'Release npm archive manifest validated' "$workflow" || { echo "FAIL: release workflow omits npm archive manifest validation" >&2; exit 1; }
+grep -Fq 'generated Python bytecode' "$workflow" || { echo "FAIL: release workflow does not reject generated Python bytecode" >&2; exit 1; }
+grep -Fq 'docs/RELEASING.md' "$workflow" || { echo "FAIL: release workflow does not require packaged release documentation" >&2; exit 1; }
 if grep -Eq 'NPM_TOKEN|secrets\.[A-Z_]*NPM' "$workflow"; then echo "FAIL: release workflow references a long-lived npm token" >&2; exit 1; fi
 if grep -Eq 'uses: actions/(checkout|setup-node)@v[0-9]+' "$workflow"; then echo "FAIL: release workflow contains a mutable action version tag" >&2; exit 1; fi
 grep -Fq 'DOCKER_WATCHDOG_REF' "$docs" || { echo "FAIL: immutable installer ref guidance is missing" >&2; exit 1; }
