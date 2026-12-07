@@ -5,7 +5,7 @@ import json
 import socket
 import sys
 
-MAX_RESPONSE = 65536
+MAX_RESPONSE = 1048576
 
 
 def call(path, request):
