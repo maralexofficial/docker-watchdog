@@ -32,8 +32,8 @@ RUN chmod 0555 /usr/local/bin/docker-watchdog-entrypoint \
     && chmod -R a=rX /opt/docker-watchdog \
     && install -d -o "${WATCHDOG_UID}" -g "${WATCHDOG_GID}" -m 0750 \
        /opt/docker-watchdog/var/states /opt/docker-watchdog/var/maintenance \
-       /opt/docker-watchdog/log /run/docker-watchdog /tmp \\
-    && touch /opt/docker-watchdog/.env \\
+       /opt/docker-watchdog/log /run/docker-watchdog /tmp \
+    && touch /opt/docker-watchdog/.env \
     && chmod 000 /opt/docker-watchdog/.env
 
 USER ${WATCHDOG_UID}:${WATCHDOG_GID}
