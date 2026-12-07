@@ -43,6 +43,7 @@ jobs:
           required_files=(
             "docker-watchdog"
             "install.sh"
+            "scripts/install-broker.sh"
             "uninstall.sh"
             "package.json"
             "bin/docker-watchdog.js"
@@ -118,10 +119,13 @@ jobs:
           bash -n install.sh
           bash -n uninstall.sh
 
+      - name: Validate Python broker syntax
+        run: python3 -m py_compile src/integrations/docker/broker.py src/integrations/docker/broker_client.py tests/broker.py
+
       - name: Run ShellCheck
         run: |
           mapfile -d '' shell_files < <(find bootstrap src tests -type f -name '*.sh' -print0)
-          shell_files+=(docker-watchdog install.sh uninstall.sh)
+          shell_files+=(docker-watchdog install.sh uninstall.sh scripts/install-broker.sh)
           shellcheck --severity=warning "${shell_files[@]}"
 
       - name: Run smoke and integration tests
