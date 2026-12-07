@@ -18,16 +18,41 @@ class BrokerProtocolTests(unittest.TestCase):
 
     def test_only_three_actions_are_exposed(self):
         class FakeDocker:
-            def list_monitored(self): return ["a" * 64]
+            def list_monitored(self): return [{"id": "a" * 64, "name": "example"}]
             def inspect(self, container_id): return {"id": container_id, "restart_allowed": False}
             def restart(self, container_id): return {"restarted": True}
         self.broker.docker = FakeDocker()
-        self.assertEqual(self.broker.dispatch({"action": "list_monitored"}), {"containers": ["a" * 64]})
+        self.assertEqual(
+            self.broker.dispatch({"action": "list_monitored"}),
+            {"containers": [{"id": "a" * 64, "name": "example"}]},
+        )
         self.assertEqual(self.broker.dispatch({"action": "inspect", "id": "a" * 64})["id"], "a" * 64)
         with self.assertRaises(BROKER.BrokerError):
             self.broker.dispatch({"action": "exec", "command": "id"})
         with self.assertRaises(BROKER.BrokerError):
             self.broker.dispatch({"action": "inspect", "id": "a" * 64, "extra": True})
+
+    def test_list_monitored_returns_container_ids_and_names(self):
+        docker = BROKER.DockerAPI("/unused", "watchdog.enable", "watchdog.restart")
+        docker.versioned = lambda _method, _path: __import__("json").dumps([
+            {"Id": "a" * 64, "Names": ["/watchtower"]},
+            {"Id": "b" * 64, "Names": ["/docker-mailserver"]},
+        ]).encode()
+        self.assertEqual(
+            docker.list_monitored(),
+            [
+                {"id": "a" * 64, "name": "watchtower"},
+                {"id": "b" * 64, "name": "docker-mailserver"},
+            ],
+        )
+
+    def test_list_monitored_rejects_missing_container_name(self):
+        docker = BROKER.DockerAPI("/unused", "watchdog.enable", "watchdog.restart")
+        docker.versioned = lambda _method, _path: __import__("json").dumps([
+            {"Id": "a" * 64, "Names": []},
+        ]).encode()
+        with self.assertRaises(BROKER.BrokerError):
+            docker.list_monitored()
 
     def test_peer_credentials_are_kernel_reported(self):
         left, right = socket.socketpair()
