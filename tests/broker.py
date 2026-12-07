@@ -99,5 +99,73 @@ class BrokerProtocolTests(unittest.TestCase):
         self.assertFalse(fake.restarted, "Docker restart endpoint must not be called")
 
 
+    def test_forbidden_actions_never_reach_docker_api(self):
+        class RecordingDocker:
+            def __init__(self):
+                self.calls = []
+            def list_monitored(self):
+                self.calls.append(("GET", "containers"))
+                return []
+            def inspect(self, container_id):
+                self.calls.append(("GET", "inspect", container_id))
+                return {"id": container_id, "restart_allowed": False}
+            def restart(self, container_id):
+                self.calls.append(("POST", "restart", container_id))
+                raise AssertionError("restart must not be called for a forbidden request")
+
+        docker = RecordingDocker()
+        self.broker.docker = docker
+        forbidden = [
+            {"action": "exec", "id": "a" * 64, "command": "id"},
+            {"action": "create", "image": "alpine"},
+            {"action": "delete", "id": "a" * 64},
+            {"action": "logs", "id": "a" * 64},
+            {"action": "prune"},
+            {"action": "list_monitored", "filters": {"all": True}},
+            {"action": "inspect", "id": "a" * 64, "path": "/"},
+            {"action": "restart", "id": "../../etc/passwd"},
+            {"action": "restart", "id": "a" * 64, "force": True},
+        ]
+        for request in forbidden:
+            with self.subTest(request=request):
+                with self.assertRaises(BROKER.BrokerError):
+                    self.broker.dispatch(request)
+        self.assertEqual(docker.calls, [], "forbidden requests must not invoke any Docker API operation")
+
+    def test_allowed_actions_use_only_expected_docker_operations(self):
+        class RecordingDocker:
+            def __init__(self):
+                self.calls = []
+            def list_monitored(self):
+                self.calls.append(("GET", "containers"))
+                return []
+            def inspect(self, container_id):
+                self.calls.append(("GET", "inspect", container_id))
+                return {"id": container_id, "restart_allowed": False}
+
+        docker = RecordingDocker()
+        self.broker.docker = docker
+        self.assertEqual(self.broker.dispatch({"action": "list_monitored"}), {"containers": []})
+        self.assertEqual(self.broker.dispatch({"action": "inspect", "id": "c" * 64})["id"], "c" * 64)
+        self.assertEqual(docker.calls, [
+            ("GET", "containers"),
+            ("GET", "inspect", "c" * 64),
+        ], "read-only actions must never issue a mutating Docker API request")
+
+    def test_restart_requires_live_restart_label_before_api_mutation(self):
+        class RecordingDocker:
+            def __init__(self):
+                self.calls = []
+            def restart(self, container_id):
+                self.calls.append(("POST", "restart", container_id))
+                return {"restarted": True}
+
+        docker = RecordingDocker()
+        self.broker.docker = docker
+        with self.assertRaises(BROKER.BrokerError):
+            self.broker.dispatch({"action": "restart", "id": "d" * 64})
+        self.assertEqual(docker.calls, [], "restart must be denied before a Docker mutation is attempted")
+
+
 if __name__ == "__main__":
     unittest.main()
