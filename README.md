@@ -345,7 +345,7 @@ Releases are tag-driven. The release workflow validates versions, reruns tests, 
 Do not publish manually with a long-lived npm token. Follow [docs/RELEASING.md](docs/RELEASING.md) to configure npm Trusted Publishing, the protected GitHub environment and version-tag rules.
 
 ## Documentation
-- [P3 completion report](docs/P3-COMPLETION.md) — delivered image/runtime scope, CI acceptance and target-host deployment limitations.\n- [Container deployment](docs/CONTAINER.md) — non-root image, broker socket mapping, Compose deployment, upgrades and limitations.\n- [Shared architecture](docs/ARCHITECTURE.md) — common system, npm and container deployment model, trust boundaries, runtime lifecycle and phase boundaries.
+- [P4 persistence](docs/PERSISTENCE.md) — persistent mount contract, backup/restore and recovery safety.\n- [P3 completion report](docs/P3-COMPLETION.md) — delivered image/runtime scope, CI acceptance and target-host deployment limitations.\n- [Container deployment](docs/CONTAINER.md) — non-root image, broker socket mapping, Compose deployment, upgrades and limitations.\n- [Shared architecture](docs/ARCHITECTURE.md) — common system, npm and container deployment model, trust boundaries, runtime lifecycle and phase boundaries.
 - [Docker access security architecture](docs/SECURITY-ARCHITECTURE.md) — broker trust boundaries, allowed actions, installation and verification.
 - [Configuration reference](docs/CONFIGURATION.md) — settings, validation, ntfy, SMTP and log rotation.
 - [Features and operating guide](docs/FEATURES.md) — monitoring, recovery, reports, Watchtower, CLI, scheduling and troubleshooting.
