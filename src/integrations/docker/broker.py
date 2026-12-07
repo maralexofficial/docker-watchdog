@@ -14,8 +14,7 @@ import urllib.parse
 MAX_REQUEST = 4096
 MAX_RESPONSE = 65536
 CONTAINER_ID = re.compile(r"^[0-9a-f]{12,64}$")
-LABEL_ENABLE = "watchdog.enable"
-LABEL_RESTART = "watchdog.restart"
+LABEL_PATTERN = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.-]{0,127}$")
 
 
 class BrokerError(Exception):
@@ -35,8 +34,10 @@ class UnixHTTPConnection(http.client.HTTPConnection):
 
 
 class DockerAPI:
-    def __init__(self, socket_path):
+    def __init__(self, socket_path, enable_label, restart_label):
         self.socket_path = socket_path
+        self.enable_label = enable_label
+        self.restart_label = restart_label
         self.api_version = None
 
     def request(self, method, path):
@@ -63,7 +64,7 @@ class DockerAPI:
         return self.request(method, "/v" + self.api_version + path)
 
     def list_monitored(self):
-        filters = urllib.parse.quote(json.dumps({"label": [LABEL_ENABLE + "=true"]}, separators=(",", ":")))
+        filters = urllib.parse.quote(json.dumps({"label": [self.enable_label + "=true"]}, separators=(",", ":")))
         raw = self.versioned("GET", "/containers/json?all=1&filters=" + filters)
         rows = json.loads(raw)
         if not isinstance(rows, list):
@@ -82,7 +83,7 @@ class DockerAPI:
         data = json.loads(raw)
         config = data.get("Config") or {}
         labels = config.get("Labels") or {}
-        if labels.get(LABEL_ENABLE) != "true":
+        if labels.get(self.enable_label) != "true":
             raise BrokerError("Container is not enabled for monitoring")
         state = data.get("State") or {}
         health = (state.get("Health") or {}).get("Status", "none")
@@ -94,7 +95,7 @@ class DockerAPI:
             "name": name[1:],
             "status": state.get("Status", "unknown"),
             "health": health,
-            "restart_allowed": labels.get(LABEL_RESTART) == "true",
+            "restart_allowed": labels.get(self.restart_label) == "true",
         }
 
     def restart(self, container_id):
@@ -107,8 +108,8 @@ class DockerAPI:
 
 
 class ActionBroker:
-    def __init__(self, docker_socket, client_uid):
-        self.docker = DockerAPI(docker_socket)
+    def __init__(self, docker_socket, client_uid, enable_label, restart_label):
+        self.docker = DockerAPI(docker_socket, enable_label, restart_label)
         self.client_uid = client_uid
 
     def dispatch(self, request):
@@ -200,12 +201,16 @@ def main():
     parser.add_argument("--broker-socket", default="/run/docker-watchdog/broker.sock")
     parser.add_argument("--client-uid", type=int, required=True)
     parser.add_argument("--socket-group", type=int, required=True)
+    parser.add_argument("--enable-label", default="watchdog.enable")
+    parser.add_argument("--restart-label", default="watchdog.restart")
     args = parser.parse_args()
+    if not LABEL_PATTERN.fullmatch(args.enable_label) or not LABEL_PATTERN.fullmatch(args.restart_label) or args.enable_label == args.restart_label:
+        parser.error("Docker label names must be distinct valid label keys")
     if os.geteuid() != 0:
         print("Broker must run as root", file=sys.stderr)
         return 1
     try:
-        ActionBroker(args.docker_socket, args.client_uid).serve(args.broker_socket, args.socket_group)
+        ActionBroker(args.docker_socket, args.client_uid, args.enable_label, args.restart_label).serve(args.broker_socket, args.socket_group)
     except (OSError, BrokerError) as exc:
         print("docker-watchdog broker: " + str(exc), file=sys.stderr)
         return 1
