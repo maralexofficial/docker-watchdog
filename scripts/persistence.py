@@ -204,10 +204,10 @@ def restore(archive_path: Path, target: Path) -> None:
                     if source is None:
                         raise ValueError(f"cannot read archive member: {name}")
                     flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL
-                    fd = os.open(destination, flags, member.mode & 0o600)
+                    fd = os.open(destination, flags, member.mode & 0o640)
                     with os.fdopen(fd, "wb") as output:
                         shutil.copyfileobj(source, output)
-                    os.chmod(destination, member.mode & 0o600)
+                    os.chmod(destination, member.mode & 0o640)
         for name in (".env", "var", "log"):
             source = stage / name
             if not source.exists():
