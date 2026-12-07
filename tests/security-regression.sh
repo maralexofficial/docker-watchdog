@@ -15,6 +15,10 @@ NTFY_ENABLED=false
 UNKNOWN_SETTING=plain-data
 ENV
 watchdog_load_config
+WATCHDOG_BROKER_SOCKET=/tmp/untrusted.sock
+if watchdog_validate_config >/dev/null 2>&1; then echo "FAIL: broker socket outside protected runtime directory was accepted" >&2; exit 1; fi
+WATCHDOG_BROKER_SOCKET=/run/docker-watchdog/broker.sock
+watchdog_validate_config || { echo "FAIL: valid broker socket path was rejected" >&2; exit 1; }
 printf 'protected-content\n' > "$TMP/protected"
 ln -s "$TMP/protected" "$TMP/watchdog.log"
 source "$ROOT/src/core/logger.sh"
