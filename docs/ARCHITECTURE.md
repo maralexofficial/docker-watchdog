@@ -231,13 +231,15 @@ These invariants apply to every deployment profile:
 
 ### P3 — Docker image
 
-- Build a reproducible, non-root runtime image.
-- Include only required runtime dependencies; no Docker daemon/CLI.
-- Add a graceful one-shot-cycle runner with non-overlapping interval scheduling.
-- Provide Compose example with narrowly scoped mounts and no Docker socket.
-- Test UID/peer-credential matching and broker socket connectivity on Linux.
-- Test read-only root filesystem and writable mount boundaries.
-- Keep image build and package version aligned without releasing until authorized.
+- [x] Build a non-root runtime image from the version-controlled source tree.
+- [x] Include only required runtime dependencies; no Docker daemon/CLI.
+- [x] Add a graceful one-shot-cycle runner with non-overlapping interval scheduling.
+- [x] Provide Compose example with narrowly scoped mounts and no Docker socket.
+- [x] Test UID/peer-credential matching and broker socket connectivity on Linux CI.
+- [x] Test read-only root filesystem and writable mount boundaries in Linux CI.
+- [x] Keep image build and package version aligned without releasing until authorized.
+
+The image is built from a configurable Debian 13 slim base tag and current Debian repository packages. For bit-for-bit reproducible image rebuilds, production builds must pin the base image digest and package repository snapshot; CI currently verifies buildability and runtime properties, not byte-identical image digests.
 
 ### P4 — Persistence
 
