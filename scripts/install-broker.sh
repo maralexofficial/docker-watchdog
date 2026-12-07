@@ -35,7 +35,7 @@ read_config_value() {
   done < "$ENV_FILE"
   printf '%s' "$result"
 }
-ENABLE_LABEL="$(read_config_value WATCHDOG_LABEL)"
+SOCKET_PATH="$(read_config_value WATCHDOG_BROKER_SOCKET)"\nSOCKET_PATH="${SOCKET_PATH:-/run/docker-watchdog/broker.sock}"\nENABLE_LABEL="$(read_config_value WATCHDOG_LABEL)"
 RESTART_LABEL="$(read_config_value WATCHDOG_RESTART_LABEL)"
 ENABLE_LABEL="${ENABLE_LABEL:-watchdog.enable}"
 RESTART_LABEL="${RESTART_LABEL:-watchdog.restart}"
