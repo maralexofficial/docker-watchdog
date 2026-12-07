@@ -10,7 +10,7 @@ watchdog_load_config || { echo "FAIL: inert command substitution text was reject
 expected_token="$(printf '$(touch %s/SHOULD_NOT_EXECUTE)' "$TMP")"
 [[ "$NTFY_TOKEN" == "$expected_token" ]] || { echo "FAIL: command substitution text was not retained literally" >&2; exit 1; }
 [[ ! -e "$TMP/SHOULD_NOT_EXECUTE" ]]
-if grep -R -nE '/var/run/docker.sock|docker (ps|inspect|restart)' "$ROOT/src" --exclude=broker.py; then
+if grep -R -nE --exclude-dir=__pycache__ --exclude='*.pyc' '/var/run/docker.sock|docker (ps|inspect|restart)' "$ROOT/src" --exclude=broker.py; then
   echo "FAIL: watchdog runtime contains direct Docker socket or CLI access outside the broker" >&2
   exit 1
 fi
