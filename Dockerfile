@@ -15,7 +15,7 @@ ENV WATCHDOG_ROOT=/opt/docker-watchdog \
 
 RUN apt-get update \
     && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
-       bash ca-certificates coreutils curl findutils gawk grep python3 sed tzdata util-linux \
+       bash ca-certificates coreutils curl findutils gawk grep hostname python3 sed tzdata util-linux \
     && rm -rf /var/lib/apt/lists/* \
     && groupadd --gid "${WATCHDOG_GID}" watchdog \
     && useradd --uid "${WATCHDOG_UID}" --gid "${WATCHDOG_GID}" \
