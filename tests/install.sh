@@ -54,7 +54,7 @@ grep -q 'Existing configuration preserved' "$TEMP_DIR/second-install.log" || { e
 
 run_installer cron >"$TEMP_DIR/cron-install.log"
 [[ -f "$CRON_FILE" ]] || { echo "FAIL: cron schedule was not installed" >&2; exit 1; }
-grep -q '\* \* \* \* \* root .*/docker-watchdog check' "$CRON_FILE" || { echo "FAIL: cron schedule entry is incorrect" >&2; exit 1; }
+grep -q '\* \* \* \* \* docker-watchdog docker-watchdog .*/docker-watchdog check' "$CRON_FILE" || { echo "FAIL: cron schedule entry is incorrect" >&2; exit 1; }
 [[ ! -e "$SYSTEMD_DIR/docker-watchdog.timer" && ! -e "$SYSTEMD_DIR/docker-watchdog.service" ]] || { echo "FAIL: switching to cron left systemd units behind" >&2; exit 1; }
 
 SYMLINK_INSTALL_DIR="$TEMP_DIR/opt/docker-watchdog-link"
