@@ -2,6 +2,7 @@
 import importlib.util
 import os
 import pathlib
+import socket
 import tempfile
 import unittest
 
@@ -27,6 +28,25 @@ class BrokerProtocolTests(unittest.TestCase):
             self.broker.dispatch({"action": "exec", "command": "id"})
         with self.assertRaises(BROKER.BrokerError):
             self.broker.dispatch({"action": "inspect", "id": "a" * 64, "extra": True})
+
+    def test_peer_credentials_are_kernel_reported(self):
+        left, right = socket.socketpair()
+        try:
+            _pid, uid, _gid = BROKER.peer_credentials(right)
+            self.assertEqual(uid, os.getuid())
+        finally:
+            left.close()
+            right.close()
+
+    def test_duplicate_json_keys_are_rejected(self):
+        with self.assertRaises(BROKER.BrokerError):
+            BROKER.reject_duplicate_json_keys([("action", "list_monitored"), ("action", "restart")])
+
+    def test_docker_endpoint_rejects_regular_files(self):
+        with tempfile.NamedTemporaryFile() as endpoint:
+            connection = BROKER.UnixHTTPConnection(endpoint.name)
+            with self.assertRaises(BROKER.BrokerError):
+                connection.connect()
 
     def test_custom_label_policy_is_validated(self):
         self.assertEqual(BROKER.LABEL_PATTERN.fullmatch("custom.monitor").group(0), "custom.monitor")
