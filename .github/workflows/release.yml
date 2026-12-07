@@ -23,7 +23,7 @@ jobs:
   publish:
     name: Verify, stage npm package and attach release artifacts
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 35
     environment: npm-production
     env:
       RELEASE_TAG: ${{ inputs.release_tag || github.ref_name }}
@@ -54,10 +54,63 @@ jobs:
       - name: Verify tag and version consistency
         run: bash scripts/release-verify.sh "$RELEASE_TAG"
 
-      - name: Run full regression suite
+      - name: Install ShellCheck
         run: |
+          sudo apt-get update
+          sudo apt-get install --yes shellcheck
+
+      - name: Validate Bash and Python syntax
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          while IFS= read -r -d '' file; do
+            bash -n "$file"
+          done < <(find bootstrap src tests scripts -type f -name '*.sh' -print0)
+          bash -n docker-watchdog install.sh uninstall.sh docker/entrypoint.sh
+          python3 -m py_compile tests/persistence-check.py tests/persistence-backup.py scripts/persistence.py docker/persistence-check.py src/integrations/docker/broker.py src/integrations/docker/broker_client.py tests/broker.py tests/container-broker-smoke.py
+
+      - name: Run ShellCheck
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          mapfile -d '' shell_files < <(find bootstrap src tests -type f -name '*.sh' -print0)
+          shell_files+=(docker-watchdog install.sh uninstall.sh scripts/install-broker.sh docker/entrypoint.sh tests/container-image.sh)
+          shellcheck --severity=warning "${shell_files[@]}"
+
+      - name: Validate persistence backup and restore
+        run: |
+          python3 tests/persistence-check.py
+          python3 tests/persistence-backup.py
+
+      - name: Build and validate container image
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          docker version
+          docker compose version
+          bash tests/container-image.sh
+
+      - name: Run full regression suite
+        shell: bash
+        run: |
+          set -Eeuo pipefail
           bash tests/run.sh
           bash tests/npm-cli.sh
+
+      - name: Test installation from packed npm archive
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          npm pack --ignore-scripts --pack-destination "$RUNNER_TEMP"
+          archive="$(find "$RUNNER_TEMP" -maxdepth 1 -type f -name '*.tgz' -print -quit)"
+          [[ -n "$archive" ]] || { echo "::error::npm archive was not created"; exit 1; }
+          install_root="$RUNNER_TEMP/npm-install"
+          npm install --prefix "$install_root" --no-audit --no-fund "$archive"
+          export DOCKER_WATCHDOG_HOME="$RUNNER_TEMP/npm-user-data"
+          PATH="$install_root/node_modules/.bin:$PATH" docker-watchdog help
+          [[ -f "$DOCKER_WATCHDOG_HOME/.env" ]] || { echo "::error::npm-installed CLI did not create its configuration"; exit 1; }
+          [[ "$(stat -c '%a' "$DOCKER_WATCHDOG_HOME")" == "700" ]] || { echo "::error::npm data directory permissions are not 0700"; exit 1; }
+          [[ "$(stat -c '%a' "$DOCKER_WATCHDOG_HOME/.env")" == "600" ]] || { echo "::error::npm config permissions are not 0600"; exit 1; }
 
       - name: Build source and npm release artifacts
         id: artifacts
