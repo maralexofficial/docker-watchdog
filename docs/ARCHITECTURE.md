@@ -180,7 +180,7 @@ The current CLI `check` command is a one-shot monitoring cycle. The container pr
 - records failures through the technical log and continues only according to a bounded retry policy;
 - does not implement a second independent recovery engine.
 
-The system profile continues to use systemd timer or cron. The npm profile continues to use an external scheduler. Scheduling must not be duplicated within those profiles.
+The canonical host profile uses the systemd timer or cron configured by the system installer, including when the global npm CLI is used as its command entry point. A standalone npm-only profile has no privileged scheduler and must use an external scheduler or manual checks. Scheduling must not be duplicated.
 
 ## 6. Interfaces and configuration ownership
 
