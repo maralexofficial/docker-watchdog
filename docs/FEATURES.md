@@ -79,7 +79,7 @@ Event history is persisted as daily TSV journals below `WATCHDOG_STATE_DIR/repor
 
 Durations are based on the time the watchdog observes state transitions, not Docker's internal event stream. Because monitoring runs on a schedule, the recorded start/end times are accurate to the interval between checks (plus any recovery operation time). A container that was already down before historical tracking was introduced may have no recorded start timestamp; its first recovery is counted, but its complete outage duration cannot be reconstructed retroactively.
 
-The report is sent through every enabled event output: monitoring log, ntfy and/or SMTP. If delivery fails, the date is not marked as sent and a later check retries. The watchdog does not create its own scheduler: the system installer can configure systemd or cron, while npm installations must be run by an external scheduler or manually.
+The report is sent through every enabled event output: monitoring log, ntfy and/or SMTP. If delivery fails, the date is not marked as sent and a later check retries. Scheduling is owned by the deployment: the system installer configures systemd or cron for the canonical host installation (including the global npm CLI when paired with the system installer). A standalone npm-only installation does not install a scheduler and must be run by an external scheduler or manually.
 ### SMTP email
 
 SMTP supports STARTTLS (`SMTP_SECURITY=starttls`, normally port 587), implicit TLS (`SMTP_SECURITY=ssl`, normally port 465) or no transport encryption (`SMTP_SECURITY=none`, only on trusted networks). Configure `SMTP_HOST`, `SMTP_FROM`, `SMTP_TO`, and optionally `SMTP_USERNAME`/`SMTP_PASSWORD`. Multiple recipients can be comma-separated. See [SMTP configuration](CONFIGURATION.md#smtp-email-notifications).
@@ -212,7 +212,7 @@ The system installer offers one of three modes:
 - **Cron:** installs `/etc/cron.d/docker-watchdog` and runs a check every minute.
 - **Manual:** no recurring check is configured.
 
-Only one scheduler is configured by the installer. Re-running the installer lets you switch modes. The npm package does not configure systemd or cron; configure an external scheduler yourself if you want recurring checks.
+Only one scheduler is configured by the system installer. Re-running it lets you switch between systemd, cron and manual mode. The global npm package does not configure systemd or cron itself; when used with the system installation it delegates to the shared system runtime and uses the scheduler configured by that installer. A standalone npm-only installation requires an external scheduler for recurring checks.
 
 ### Scheduling an npm installation
 
@@ -312,7 +312,7 @@ Updating the global npm package leaves the npm project root, `.env`, logs and st
 npm install --global @maralexofficial/docker-watchdog@latest
 ```
 
-Before uninstalling the npm package, disable and remove the external scheduler. The npm uninstaller does not remove systemd units or cron files:
+For a standalone npm-only installation, disable and remove its external scheduler before uninstalling. The npm uninstaller does not remove systemd units or cron files. When npm is paired with the canonical system installation, use `sudo docker-watchdog-uninstall`; the system uninstaller owns the scheduler and broker cleanup.
 
 ```bash
 sudo systemctl disable --now docker-watchdog.timer
