@@ -1,7 +1,7 @@
 # P4 — Persistence
 
 **Phase:** P4 — Persistence  
-**Status:** Runtime mount validation and host backup/restore tooling implemented; CI acceptance in progress. Live target-host validation remains separate.  
+**Status:** P4 implementation and CI acceptance passed. Live target-host validation remains separate.  
 **Baseline:** Approved shared architecture in `docs/ARCHITECTURE.md` and the P3 container mount contract.
 
 ## 1. Scope
@@ -131,16 +131,16 @@ Review the restored files and mount the restored paths only after validation. Ke
 | Scenario | Required result | Current status |
 |---|---|---|
 | Empty persistent directories | Required subdirectories initialized with correct ownership/modes | Implemented; automated test |
-| Existing data, container recreation | State, journals, metadata and logs remain intact | P3 mount contract; CI lifecycle test pending |
-| Image upgrade with existing data | No data loss; previous state remains readable | P3 mount contract; CI lifecycle test pending |
-| Rollback to previous image | Data remains available; compatibility behavior is explicit | P3 mount contract; CI lifecycle test pending |
+| Existing data, container recreation | State, journals, metadata and logs remain intact | CI passed |
+| Image upgrade with existing data | No data loss; previous state remains readable | CI passed using an upgraded image tag with the same built image |
+| Rollback to previous image | Data remains available; compatibility behavior is explicit | CI passed using the original image tag after the upgrade-tag run |
 | Missing persistent mount | Clear failure; no silent image-layer fallback | Implemented; automated test |
 | Wrong owner/mode or symlink | Safe refusal or narrowly scoped initialization | Symlink rejection tested; wrong-owner host test pending |
 | Full/read-only filesystem | Explicit error; no false success or destructive cleanup | Write failure behavior exists; container test pending |
 | Journal retention | Only expired, correctly named journal files are removed | Existing behavior; boundary test pending |
-| Backup and restore | Checksums, empty-target restore, permissions and report retry state preserved | Implemented; automated tests |
+| Backup and restore | Checksums, empty-target restore, permissions and report retry state preserved | CI passed; report/state files restored in integration test |
 | Maintenance coordination | Trusted Watchtower hook and Watchdog share persistent marker path | Mount contract documented; target-host test pending |
-| Unrelated host data | Never changed or removed | Restore requires empty target; regression test |
+| Unrelated host data | Never changed or removed | CI passed; non-empty target is rejected without modifying its content |
 
 ## 8. Phase boundary
 
