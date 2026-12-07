@@ -6,7 +6,9 @@ ENV_FILE="$ROOT/.env"
 BROKER="$ROOT/src/integrations/docker/broker.py"
 UNIT_DIR="${DOCKER_WATCHDOG_SYSTEMD_DIR:-/etc/systemd/system}"
 GROUP="docker-watchdog"
-USER="docker-watchdog"
+CLIENT_USER="${DOCKER_WATCHDOG_CLIENT_USER:-docker-watchdog}"
+SYSTEM_ACCOUNT=true
+if [[ "$CLIENT_USER" != "docker-watchdog" ]]; then SYSTEM_ACCOUNT=false; fi
 
 fail() { printf '[FAIL] %s\n' "$*" >&2; exit 1; }
 [[ "$(id -u)" -eq 0 ]] || fail "Broker setup must run as root."
@@ -35,11 +37,15 @@ label_re='^[A-Za-z0-9][A-Za-z0-9_.-]{0,127}$'
 [[ "$ENABLE_LABEL" =~ $label_re && "$RESTART_LABEL" =~ $label_re && "$ENABLE_LABEL" != "$RESTART_LABEL" ]] || fail "Invalid or conflicting Docker label configuration."
 
 getent group "$GROUP" >/dev/null || groupadd --system "$GROUP"
-if ! id "$USER" >/dev/null 2>&1; then
-  useradd --system --gid "$GROUP" --home-dir /nonexistent --shell /usr/sbin/nologin "$USER"
+if [[ "$SYSTEM_ACCOUNT" == true ]]; then
+  if ! id "$CLIENT_USER" >/dev/null 2>&1; then
+    useradd --system --gid "$GROUP" --home-dir /nonexistent --shell /usr/sbin/nologin "$CLIENT_USER"
+  fi
+else
+  id "$CLIENT_USER" >/dev/null 2>&1 || fail "Requested npm client account does not exist: $CLIENT_USER"
 fi
-usermod -a -G "$GROUP" "$USER"
-CLIENT_UID="$(id -u "$USER")"
+usermod -a -G "$GROUP" "$CLIENT_USER"
+CLIENT_UID="$(id -u "$CLIENT_USER")"
 SOCKET_GID="$(getent group "$GROUP" | cut -d: -f3)"
 [[ "$CLIENT_UID" =~ ^[0-9]+$ && "$SOCKET_GID" =~ ^[0-9]+$ ]] || fail "Could not resolve broker account IDs."
 
@@ -81,10 +87,10 @@ SystemCallArchitectures=native
 WantedBy=multi-user.target
 UNIT
 
-install -d -o "$USER" -g "$GROUP" -m 0750 "$ROOT/var" "$ROOT/var/states" "$ROOT/var/maintenance" "$ROOT/log"
-chown "$USER:$GROUP" "$ROOT/.env"
+install -d -o "$CLIENT_USER" -g "$GROUP" -m 0750 "$ROOT/var" "$ROOT/var/states" "$ROOT/var/maintenance" "$ROOT/log"
+chown "$CLIENT_USER:$GROUP" "$ROOT/.env"
 chmod 0640 "$ROOT/.env"
-chown -R "$USER:$GROUP" "$ROOT/var" "$ROOT/log"
+chown -R "$CLIENT_USER:$GROUP" "$ROOT/var" "$ROOT/log"
 chmod 0750 "$ROOT/var" "$ROOT/var/states" "$ROOT/var/maintenance" "$ROOT/log"
 
 systemctl daemon-reload
