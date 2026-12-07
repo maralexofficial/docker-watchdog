@@ -3,8 +3,8 @@ ARG BASE_IMAGE=debian:13-slim@sha256:8aa5a7bf5a1955bddbe7d74fcdd0b91ab30e74362a8
 FROM ${BASE_IMAGE}
 
 ARG WATCHDOG_UID=10001
-ARG DEBIAN_SNAPSHOT=20261207T000000Z
 ARG WATCHDOG_GID=10001
+ARG DEBIAN_SNAPSHOT=20261207T000000Z
 
 ENV WATCHDOG_ROOT=/opt/docker-watchdog \
     WATCHDOG_DATA_DIR=/opt/docker-watchdog \
@@ -19,14 +19,14 @@ RUN set -eux; \
       -e "s|http://deb.debian.org/debian-security|http://snapshot.debian.org/archive/debian-security/${DEBIAN_SNAPSHOT}|" \
       -e "s|http://deb.debian.org/debian|http://snapshot.debian.org/archive/debian/${DEBIAN_SNAPSHOT}|" \
       /etc/apt/sources.list.d/debian.sources; \
-    printf 'Acquire::Check-Valid-Until \\"false\\";\\n' > /etc/apt/apt.conf.d/99snapshot; \
+    echo 'Acquire::Check-Valid-Until "false";' > /etc/apt/apt.conf.d/99snapshot; \
     apt-get update; \
-    && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
-       bash ca-certificates coreutils curl findutils gawk grep hostname python3 sed tzdata util-linux \
-    && rm -rf /var/lib/apt/lists/* \
-    && groupadd --gid "${WATCHDOG_GID}" watchdog \
-    && useradd --uid "${WATCHDOG_UID}" --gid "${WATCHDOG_GID}" \
-       --home-dir /nonexistent --no-create-home --shell /usr/sbin/nologin watchdog
+    DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+      bash ca-certificates coreutils curl findutils gawk grep hostname python3 sed tzdata util-linux; \
+    rm -rf /var/lib/apt/lists/*; \
+    groupadd --gid "${WATCHDOG_GID}" watchdog; \
+    useradd --uid "${WATCHDOG_UID}" --gid "${WATCHDOG_GID}" \
+      --home-dir /nonexistent --no-create-home --shell /usr/sbin/nologin watchdog
 
 WORKDIR /opt/docker-watchdog
 
