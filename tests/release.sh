@@ -17,6 +17,9 @@ grep -Fq 'workflow_dispatch:' "$workflow" || { echo "FAIL: release workflow cann
 grep -Fq 'release_tag:' "$workflow" || { echo "FAIL: manual release tag input is missing" >&2; exit 1; }
 grep -Fq 'id-token: write' "$workflow" || { echo "FAIL: release workflow lacks OIDC permission" >&2; exit 1; }
 grep -Fq 'npm stage publish' "$workflow" || { echo "FAIL: release workflow does not use staged npm publishing" >&2; exit 1; }
+grep -Fq 'npm view "${package_name}@${package_version}" version' "$workflow" || { echo "FAIL: release workflow does not skip staging an already published version" >&2; exit 1; }
+grep -Fq 'gh release view "$RELEASE_TAG"' "$workflow" || { echo "FAIL: release workflow does not detect an existing GitHub release" >&2; exit 1; }
+grep -Fq 'gh release upload "$RELEASE_TAG" "${assets[@]}" --clobber' "$workflow" || { echo "FAIL: release workflow does not update assets on an existing release" >&2; exit 1; }
 if grep -Fq 'npm publish' "$workflow"; then echo "FAIL: direct npm publishing is forbidden in the release workflow" >&2; exit 1; fi
 grep -Fq 'npm@11.21.3' "$workflow" || { echo "FAIL: staged-publishing npm CLI version is not pinned" >&2; exit 1; }
 grep -Fq 'SHA256SUMS' "$workflow" || { echo "FAIL: release workflow does not create checksums" >&2; exit 1; }
