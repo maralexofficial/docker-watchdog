@@ -40,8 +40,18 @@ RESTART_LABEL="$(read_config_value WATCHDOG_RESTART_LABEL)"
 ENABLE_LABEL="${ENABLE_LABEL:-watchdog.enable}"
 RESTART_LABEL="${RESTART_LABEL:-watchdog.restart}"
 label_re='^[A-Za-z0-9][A-Za-z0-9_.-]{0,127}$'
-[[ "$ENABLE_LABEL" =~ $label_re && "$RESTART_LABEL" =~ $label_re && "$ENABLE_LABEL" != "$RESTART_LABEL" ]] || fail "Invalid or conflicting Docker label configuration."\n[[ "$SOCKET_PATH" =~ ^/run/docker-watchdog/[A-Za-z0-9_.-]+\\.sock$ ]] || fail "WATCHDOG_BROKER_SOCKET must be directly inside /run/docker-watchdog."\nif [[ -e "$MARKER" ]]; then\n  [[ -f "$MARKER" && ! -L "$MARKER" && "$(head -n 1 "$MARKER")" == "docker-watchdog:broker:v1" ]] || fail "Existing broker ownership marker is invalid."\n  while IFS='=' read -r key value; do\n    case "$key:$value" in user_created:true) USER_CREATED=true ;; group_created:true) GROUP_CREATED=true ;; group_added:true) GROUP_ADDED=true ;; esac\n  done < "$MARKER"\nfi
-
+[[ "$ENABLE_LABEL" =~ $label_re && "$RESTART_LABEL" =~ $label_re && "$ENABLE_LABEL" != "$RESTART_LABEL" ]] || fail "Invalid or conflicting Docker label configuration."
+[[ "$SOCKET_PATH" =~ ^/run/docker-watchdog/[A-Za-z0-9_.-]+\.sock$ ]] || fail "WATCHDOG_BROKER_SOCKET must be directly inside /run/docker-watchdog."
+if [[ -e "$MARKER" ]]; then
+  [[ -f "$MARKER" && ! -L "$MARKER" && "$(head -n 1 "$MARKER")" == "docker-watchdog:broker:v1" ]] || fail "Existing broker ownership marker is invalid."
+  while IFS='=' read -r key value; do
+    case "$key:$value" in
+      user_created:true) USER_CREATED=true ;;
+      group_created:true) GROUP_CREATED=true ;;
+      group_added:true) GROUP_ADDED=true ;;
+    esac
+  done < "$MARKER"
+fi
 if ! getent group "$GROUP" >/dev/null; then groupadd --system "$GROUP"; GROUP_CREATED=true; fi
 if [[ "$SYSTEM_ACCOUNT" == true ]]; then
   if ! id "$CLIENT_USER" >/dev/null 2>&1; then
