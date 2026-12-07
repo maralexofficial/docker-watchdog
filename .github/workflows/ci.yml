@@ -137,7 +137,12 @@ jobs:
       - name: Validate Python broker syntax
         run: python3 -m py_compile tests/persistence-check.py tests/persistence-backup.py scripts/persistence.py docker/persistence-check.py src/integrations/docker/broker.py src/integrations/docker/broker_client.py tests/broker.py tests/container-broker-smoke.py
 
-      - name: Test persistent mount validation\n        run: python3 tests/persistence-check.py\n\n      - name: Test persistent mount validation and backup/restore\n        run: |\n          python3 tests/persistence-check.py\n          python3 tests/persistence-backup.py\n\n      - name: Prepare CI diagnostic logs
+      - name: Test persistent mount validation and backup/restore
+        run: |
+          python3 tests/persistence-check.py
+          python3 tests/persistence-backup.py
+
+      - name: Prepare CI diagnostic logs
         run: mkdir -p "$RUNNER_TEMP/docker-watchdog-ci-logs"
 
       - name: Run ShellCheck
