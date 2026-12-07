@@ -2,6 +2,13 @@
 
 All notable changes to Docker Watchdog are documented here.
 
+## [1.0.0] - 2026-12-07
+
+### Release
+- Establish the 1.0.0 version baseline for the Docker image and npm package.
+- Align the container Compose defaults and deployment example with image tag `1.0.0`.
+- This version entry prepares the release; it does not indicate that the image has been published to Docker Hub or the npm package has been released.
+
 ## [0.14.0] - 2026-12-06
 
 ### Security
