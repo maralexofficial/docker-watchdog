@@ -154,8 +154,8 @@ try {
   } catch (error) {
     if (error.code !== 'ENOENT') throw error;
   }
-  fs.mkdirSync(projectRoot, { recursive: true, mode: 0o755 });
-  if (!projectRootExisted) fs.chmodSync(projectRoot, 0o755);
+  fs.mkdirSync(projectRoot, { recursive: true, mode: 0o700 });
+  if (!projectRootExisted) fs.chmodSync(projectRoot, 0o700);
   if (fs.realpathSync(projectRoot) !== projectRoot) throw new Error('Project root resolves through a symlink or non-canonical path: ' + projectRoot);
   for (const [name, type] of [['bootstrap', 'dir'], ['src', 'dir'], ['scripts', 'dir'], ['.env.example', 'file'], ['VERSION', 'file'], ['docker-watchdog', 'file']]) {
     ensureProjectLink(name, type);
