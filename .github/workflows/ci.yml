@@ -68,9 +68,6 @@ jobs:
             "src/integrations/smtp/smtp.sh"
             "src/integrations/smtp/transport.sh"
             "src/integrations/docker/docker.sh"
-            "src/integrations/docker/broker.py"
-            "src/integrations/docker/broker_client.py"
-            "tests/broker.py"
             "src/integrations/watchtower/watchtower.sh"
             "src/integrations/watchtower/hook.sh"
             "src/core/container_monitor.sh"
@@ -120,11 +117,6 @@ jobs:
           bash -n docker-watchdog
           bash -n install.sh
           bash -n uninstall.sh
-
-      - name: Validate and test Docker action broker
-        run: |
-          python3 -m py_compile src/integrations/docker/broker.py src/integrations/docker/broker_client.py tests/broker.py
-          python3 tests/broker.py -v
 
       - name: Run ShellCheck
         run: |

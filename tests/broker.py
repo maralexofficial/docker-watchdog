@@ -33,12 +33,19 @@ class BrokerProtocolTests(unittest.TestCase):
             self.broker.dispatch({"action": "restart", "id": "../../etc/passwd"})
 
     def test_restart_rechecks_live_label(self):
-        class FakeDocker:
-            def inspect(self, _container_id): return {"restart_allowed": False}
-            def restart(self, _container_id): raise AssertionError("must not restart")
-        self.broker.docker = FakeDocker()
+        class FakeDocker(BROKER.DockerAPI):
+            def __init__(self):
+                self.restarted = False
+            def inspect(self, _container_id):
+                return {"restart_allowed": False}
+            def versioned(self, _method, _path):
+                self.restarted = True
+                return b""
+        fake = FakeDocker()
+        self.broker.docker = fake
         with self.assertRaises(BROKER.BrokerError):
             self.broker.dispatch({"action": "restart", "id": "b" * 64})
+        self.assertFalse(fake.restarted, "Docker restart endpoint must not be called")
 
 
 if __name__ == "__main__":
