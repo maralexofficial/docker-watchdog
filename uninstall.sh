@@ -51,7 +51,7 @@ printf 'This permanently removes the Docker Watchdog system installation:\n'
 printf '  Project and ALL local data: %s\n' "$INSTALL_DIR"
 printf '  CLI command:                %s\n' "$CLI_LINK"
 printf '  Uninstaller command:        %s\n' "$UNINSTALL_LINK"
-printf '  systemd units:              %s/docker-watchdog.{service,timer}\n' "$SYSTEMD_DIR"
+printf '  systemd units:              %s/docker-watchdog.{service,timer} and docker-watchdog-broker.service\n' "$SYSTEMD_DIR"
 printf '  Cron schedule:              %s\n' "$CRON_FILE"
 printf '\nThis includes .env credentials, logs, state, lock files and maintenance markers.\n'
 printf 'Docker containers, images, volumes and Docker configuration are NOT modified.\n'
@@ -62,15 +62,19 @@ if ! IFS= read -r confirmation; then fail "No confirmation received; nothing was
 
 if [[ -x "$SYSTEMCTL_BIN" || "$(command -v "$SYSTEMCTL_BIN" 2>/dev/null || true)" != "" ]]; then
   "$SYSTEMCTL_BIN" disable --now docker-watchdog.timer >/dev/null 2>&1 || true
+  "$SYSTEMCTL_BIN" disable --now docker-watchdog-broker.service >/dev/null 2>&1 || true
   "$SYSTEMCTL_BIN" stop docker-watchdog.service >/dev/null 2>&1 || true
 fi
 
-rm -f -- "$SYSTEMD_DIR/docker-watchdog.timer" "$SYSTEMD_DIR/docker-watchdog.service"
+rm -f -- "$SYSTEMD_DIR/docker-watchdog.timer" "$SYSTEMD_DIR/docker-watchdog.service" "$SYSTEMD_DIR/docker-watchdog-broker.service"
 if [[ -x "$SYSTEMCTL_BIN" || "$(command -v "$SYSTEMCTL_BIN" 2>/dev/null || true)" != "" ]]; then
   "$SYSTEMCTL_BIN" daemon-reload >/dev/null 2>&1 || true
-  "$SYSTEMCTL_BIN" reset-failed docker-watchdog.service >/dev/null 2>&1 || true
+  "$SYSTEMCTL_BIN" reset-failed docker-watchdog.service docker-watchdog-broker.service >/dev/null 2>&1 || true
 fi
-success "Removed systemd timer and service files."
+rm -rf -- /usr/libexec/docker-watchdog
+if id docker-watchdog >/dev/null 2>&1; then userdel docker-watchdog >/dev/null 2>&1 || warn "Could not remove dedicated docker-watchdog system account."; fi
+if getent group docker-watchdog >/dev/null 2>&1; then groupdel docker-watchdog >/dev/null 2>&1 || warn "Could not remove dedicated docker-watchdog group."; fi
+success "Removed systemd timer, broker service and dedicated broker files."
 
 if [[ -f "$CRON_FILE" ]]; then
   rm -f -- "$CRON_FILE"
