@@ -127,7 +127,7 @@ try {
     const markerPath = path.join(projectRoot, '.docker-watchdog-npm');
     if (!fs.existsSync(markerPath)) {
       const allowedEntries = new Set(['.env', '.env.example', 'VERSION', 'bootstrap', 'src',
-        'docker-watchdog', 'var', 'log']);
+        'docker-watchdog', 'scripts', 'var', 'log']);
       const unexpected = fs.readdirSync(projectRoot).filter(name =>
         !allowedEntries.has(name) && !name.startsWith('.env.backup-'));
       if (unexpected.length) throw new Error('Refusing to adopt a project root containing unmanaged entries: ' + unexpected.join(', '));
