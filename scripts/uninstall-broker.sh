@@ -16,7 +16,7 @@ while IFS='=' read -r key value; do
   case "$key:$value" in
     user_created:true) USER_CREATED=true ;;
     group_created:true) GROUP_CREATED=true ;;
-    group_added:true) GROUP_ADDED=true ;;
+    group_added:true) GROUP_ADDED=true ;;\n    client_user=*) CLIENT_USER="${value#client_user=}" ;;
   esac
 done < "$MARKER"
 
@@ -33,7 +33,7 @@ systemctl daemon-reload
 systemctl reset-failed docker-watchdog-broker.service >/dev/null 2>&1 || true
 rm -rf -- "$MARKER_DIR"
 
-if [[ "$USER_CREATED" == true ]] && id docker-watchdog >/dev/null 2>&1; then
+[[ "$CLIENT_USER" =~ ^[a-z_][a-z0-9_-]*[$]?$ ]] || fail "Invalid broker client account in ownership marker."\nif [[ "$USER_CREATED" == true ]] && id docker-watchdog >/dev/null 2>&1; then
   userdel docker-watchdog || printf '[WARN] Could not remove installer-created docker-watchdog account.\n' >&2
 elif [[ "$GROUP_ADDED" == true ]] && id docker-watchdog >/dev/null 2>&1; then
   gpasswd -d docker-watchdog docker-watchdog >/dev/null 2>&1 || printf '[WARN] Could not remove installer-added group membership.\n' >&2
