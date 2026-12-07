@@ -187,6 +187,9 @@ jobs:
         run: |
           set -Eeuo pipefail
           node -e 'const fs=require("node:fs"); const p=require("./package.json"); const v=fs.readFileSync("VERSION","utf8").trim(); if (p.version !== v) { throw new Error("package.json version does not match VERSION"); }'
+          # Python syntax checks create bytecode caches; never include generated files in npm packages.
+          find bootstrap src scripts -type d -name __pycache__ -prune -exec rm -rf {} +
+          find bootstrap src scripts -type f \( -name '*.pyc' -o -name '*.pyo' \) -delete
           npm pack --dry-run --json > "$RUNNER_TEMP/npm-pack.json"
           node - "$RUNNER_TEMP/npm-pack.json" <<'NODE'
           const fs = require("node:fs");
@@ -210,6 +213,8 @@ jobs:
         shell: bash
         run: |
           set -Eeuo pipefail
+          find bootstrap src scripts -type d -name __pycache__ -prune -exec rm -rf {} +
+          find bootstrap src scripts -type f \( -name '*.pyc' -o -name '*.pyo' \) -delete
           npm pack --ignore-scripts --pack-destination "$RUNNER_TEMP"
           archive="$(find "$RUNNER_TEMP" -maxdepth 1 -type f -name '*.tgz' -print -quit)"
           [[ -n "$archive" ]] || { echo "::error::npm archive was not created"; exit 1; }
