@@ -241,6 +241,8 @@ These invariants apply to every deployment profile:
 
 The Dockerfile pins the Debian 13 slim multi-architecture base-image index digest and a dated Debian package snapshot. This makes the dependency inputs repeatable; CI verifies buildability and runtime properties, not byte-identical image digests across independent builders.
 
+P3 implementation and CI acceptance are complete; target-host deployment validation remains an explicit operational step. See [P3 completion report](P3-COMPLETION.md).
+
 ### P4 — Persistence
 
 - Define host paths/volume names, ownership and backup/restore.
