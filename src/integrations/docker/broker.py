@@ -159,10 +159,25 @@ class ActionBroker:
                         peer_pid, peer_uid, _peer_gid = struct.unpack("3i", conn.getsockopt(socket.SOL_SOCKET, socket.SO_PEERCRED, 12))
                         if peer_uid != self.client_uid:
                             raise BrokerError("Unauthorized broker client")
-                        raw = conn.recv(MAX_REQUEST + 1)
-                        if not raw or len(raw) > MAX_REQUEST:
-                            raise BrokerError("Invalid request size")
-                        request = json.loads(raw.decode("utf-8"))
+                        chunks = []
+                        total = 0
+                        while True:
+                            chunk = conn.recv(min(1024, MAX_REQUEST + 1 - total))
+                            if not chunk:
+                                break
+                            chunks.append(chunk)
+                            total += len(chunk)
+                            if total > MAX_REQUEST:
+                                raise BrokerError("Invalid request size")
+                            if b"\\n" in chunk:
+                                joined = b"".join(chunks)
+                                if joined.count(b"\\n") != 1 or not joined.endswith(b"\\n"):
+                                    raise BrokerError("Invalid request framing")
+                                break
+                        raw = b"".join(chunks)
+                        if not raw.endswith(b"\\n"):
+                            raise BrokerError("Incomplete request")
+                        request = json.loads(raw[:-1].decode("utf-8"))
                         result = self.dispatch(request)
                         payload = {"ok": True, "result": result}
                     except Exception as exc:
@@ -170,7 +185,7 @@ class ActionBroker:
                     encoded = json.dumps(payload, separators=(",", ":")).encode("utf-8")
                     if len(encoded) > MAX_RESPONSE:
                         encoded = b'{"ok":false,"error":"Response too large"}'
-                    conn.sendall(encoded)
+                    conn.sendall(encoded + b"\\n")
         finally:
             server.close()
             try:

@@ -14,7 +14,7 @@ watchdog_application_check() {
   : "${NTFY_TAGS:=warning}"
 
   watchdog_docker_require || {
-    watchdog_error "Docker command is unavailable."
+    watchdog_error "Docker action broker is unavailable."
     return 1
   }
   local command_name

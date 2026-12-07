@@ -5,6 +5,6 @@ watchdog_require_command() {
 watchdog_check_dependencies() {
   local item
   for item in bash readlink date flock stat tr rm; do watchdog_require_command "$item" || return 1; done
-  if [[ "${1:-}" == check ]]; then watchdog_require_command "${WATCHDOG_DOCKER_BIN:-docker}" || return 1; fi
+  if [[ "${1:-}" == check ]]; then watchdog_require_command "${WATCHDOG_PYTHON_BIN:-python3}" || return 1; fi
   if [[ "${NTFY_ENABLED:-false}" == true || "${SMTP_ENABLED:-false}" == true ]]; then watchdog_require_command curl || return 1; fi
 }
