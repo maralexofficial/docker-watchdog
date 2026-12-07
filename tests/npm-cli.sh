@@ -11,7 +11,7 @@ PACKAGE_VAR_EXISTED=false
 export DOCKER_WATCHDOG_HOME="$TEMP_DIR/user-data"
 help_output="$(node "$ROOT/bin/docker-watchdog.js" help 2>"$TEMP_DIR/first-run.log")"
 [[ "$help_output" == *"Usage: docker-watchdog <command>"* ]] || { printf 'FAIL: npm launcher help output\n' >&2; exit 1; }
-[[ -f "$DOCKER_WATCHDOG_HOME/.env" && -L "$DOCKER_WATCHDOG_HOME/bootstrap" && -L "$DOCKER_WATCHDOG_HOME/src" && -L "$DOCKER_WATCHDOG_HOME/.env.example" && -L "$DOCKER_WATCHDOG_HOME/VERSION" ]] || { printf 'FAIL: npm launcher did not create first-run configuration\n' >&2; exit 1; }
+[[ -f "$DOCKER_WATCHDOG_HOME/.env" && -L "$DOCKER_WATCHDOG_HOME/bootstrap" && -L "$DOCKER_WATCHDOG_HOME/src" && -L "$DOCKER_WATCHDOG_HOME/.env.example" && -L "$DOCKER_WATCHDOG_HOME/VERSION" && -L "$DOCKER_WATCHDOG_HOME/scripts" ]] || { printf 'FAIL: npm launcher did not create first-run configuration\n' >&2; exit 1; }
 [[ "$(stat -c '%a' "$DOCKER_WATCHDOG_HOME")" == "700" ]] || { printf 'FAIL: generated data directory permissions are not 0700\n' >&2; exit 1; }
 [[ "$(stat -c '%a' "$DOCKER_WATCHDOG_HOME/.env")" == "600" ]] || { printf 'FAIL: generated configuration permissions are not 0600\n' >&2; exit 1; }
 
