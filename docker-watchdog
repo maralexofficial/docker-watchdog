@@ -26,8 +26,12 @@ trap 'watchdog_handle_signal INT 130' INT
 trap 'watchdog_handle_signal TERM 143' TERM
 
 SCRIPT_PATH="$(readlink -f -- "${BASH_SOURCE[0]}")"
-WATCHDOG_ROOT="$(cd -- "$(dirname -- "$SCRIPT_PATH")" && pwd -P)"
-export WATCHDOG_ROOT
+# npm launches the packaged entrypoint through a project-local symlink. In that
+# case WATCHDOG_DATA_DIR is the authoritative configuration/runtime root;
+# resolving the symlink alone would incorrectly select the immutable package.
+WATCHDOG_ROOT="$(cd -- "${WATCHDOG_DATA_DIR:-$(dirname -- "$SCRIPT_PATH")}" && pwd -P)"
+export WATCHDOG_ROOT WATCHDOG_DATA_DIR
+: "${WATCHDOG_DATA_DIR:=$WATCHDOG_ROOT}"
 
 if ! source "$WATCHDOG_ROOT/bootstrap/bootstrap.sh"; then
   WATCHDOG_ERROR_REPORTED=1
