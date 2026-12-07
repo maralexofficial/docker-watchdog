@@ -50,7 +50,7 @@ docker run --rm --read-only --user 10001:10001 --userns host --group-add "$SOCKE
   --mount "type=bind,src=$TEMP_DIR/log,dst=/logs" \
   --entrypoint /bin/bash "$IMAGE" -Eeuc '
     python3 /opt/docker-watchdog/src/integrations/docker/broker_client.py list --ids-only
-    touch /state/persistent-write-test /logs/log-write-test
+    touch /opt/docker-watchdog/var/persistent-write-test /opt/docker-watchdog/log/log-write-test
     if touch /opt/docker-watchdog/immutable-write-test 2>/dev/null; then
       echo "FAIL: read-only image root accepted a write" >&2
       exit 1
