@@ -5,6 +5,18 @@ ROOT="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd -P)"
 export ROOT
 TEMP_DIR="$(mktemp -d)"
 trap 'rm -rf "$TEMP_DIR"' EXIT
+npm_cli_test_error() {
+  local status=$?
+  printf 'FAIL: npm CLI test command failed at line %s (exit %s): %s\\n' "$LINENO" "$status" "$BASH_COMMAND" >&2
+  for diagnostic_log in "$TEMP_DIR/first-run.log" "$TEMP_DIR/migration-stderr" "$TEMP_DIR/migration-second-run.log" "$TEMP_DIR/version-stderr"; do
+    if [[ -s "$diagnostic_log" ]]; then
+      printf '%s\\n' "--- $(basename "$diagnostic_log") ---" >&2
+      cat "$diagnostic_log" >&2
+    fi
+  done
+  exit "$status"
+}
+trap npm_cli_test_error ERR
 unset WATCHDOG_ROOT WATCHDOG_DATA_DIR || true
 PACKAGE_VAR_EXISTED=false
 [[ -e "$ROOT/var" ]] && PACKAGE_VAR_EXISTED=true
