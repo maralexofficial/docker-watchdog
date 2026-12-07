@@ -14,7 +14,7 @@ BROKER_USER_CREATED=false
 BROKER_GROUP_CREATED=false
 BROKER_GROUP_ADDED=false
 BROKER_CLIENT_USER="docker-watchdog"
-if [[ -f "$BROKER_MARKER" && ! -L "$BROKER_MARKER" && "$(head -n 1 "$BROKER_MARKER")" == "docker-watchdog:broker:v1" ]]; then
+if [[ ! -L /usr/libexec/docker-watchdog && -d /usr/libexec/docker-watchdog && "$(stat -c '%u:%a' /usr/libexec/docker-watchdog)" == "0:755" && -f "$BROKER_MARKER" && ! -L "$BROKER_MARKER" && "$(stat -c '%u:%a' "$BROKER_MARKER")" == "0:600" && "$(head -n 1 "$BROKER_MARKER")" == "docker-watchdog:broker:v1" ]]; then
   BROKER_MARKER_VALID=true
   while IFS='=' read -r key value; do
     case "$key:$value" in
@@ -85,7 +85,7 @@ fi
 rm -f -- "$SYSTEMD_DIR/docker-watchdog.timer" "$SYSTEMD_DIR/docker-watchdog.service"
 if [[ "$BROKER_MARKER_VALID" == true ]]; then
   rm -rf -- /usr/libexec/docker-watchdog
-  if [[ "$BROKER_USER_CREATED" == true ]] && id docker-watchdog >/dev/null 2>&1; then
+  if [[ "$BROKER_USER_CREATED" == true && "$BROKER_CLIENT_USER" == "docker-watchdog" ]] && id docker-watchdog >/dev/null 2>&1; then
     userdel docker-watchdog >/dev/null 2>&1 || warn "Could not remove installer-created docker-watchdog account."
   elif [[ "$BROKER_GROUP_ADDED" == true ]] && id docker-watchdog >/dev/null 2>&1; then
     gpasswd -d "$BROKER_CLIENT_USER" docker-watchdog >/dev/null 2>&1 || warn "Could not remove installer-added broker group membership."
