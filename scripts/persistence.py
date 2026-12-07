@@ -166,6 +166,12 @@ def read_archive(archive_path: Path) -> tuple[dict, list[tarfile.TarInfo]]:
                     raise ValueError(f"checksum mismatch: {member.name}")
         if set(manifest["files"]) != {m.name for m in members if m.isfile() and m.name != MANIFEST}:
             raise ValueError("manifest and archive file list differ")
+        member_types = {m.name.rstrip("/"): m for m in members if m.name != MANIFEST}
+        if ".env" not in member_types or not member_types[".env"].isfile():
+            raise ValueError("backup is missing the .env configuration file")
+        for required in ("var", "log"):
+            if required not in member_types or not member_types[required].isdir():
+                raise ValueError(f"backup is missing required directory: {required}")
         return manifest, members
 
 
