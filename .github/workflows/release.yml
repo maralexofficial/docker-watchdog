@@ -151,17 +151,35 @@ jobs:
             echo "checksums=$checksums"
           } >> "$GITHUB_OUTPUT"
 
-      - name: Stage npm package with provenance
-        run: npm stage publish
+      - name: Stage npm package with provenance when not already published
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          package_name="$(node -p "require('./package.json').name")"
+          package_version="$(<VERSION)"
+          if npm view "${package_name}@${package_version}" version >/dev/null 2>&1; then
+            echo "Package ${package_name}@${package_version} is already publicly available; skipping staged publishing."
+          else
+            npm stage publish
+          fi
 
-      - name: Create GitHub release with staged npm notice
+      - name: Create or update GitHub release with npm status notice
         env:
           GH_TOKEN: ${{ github.token }}
+        shell: bash
         run: |
-          gh release create "$RELEASE_TAG" \
-            "${{ steps.artifacts.outputs.source_archive }}" \
-            "${{ steps.artifacts.outputs.npm_archive }}" \
-            "${{ steps.artifacts.outputs.checksums }}" \
-            --verify-tag \
-            --generate-notes \
-            --notes "npm package status: STAGED — maintainer review and explicit 2FA approval on npmjs.com are required before version ${RELEASE_TAG#v} becomes publicly available."
+          set -Eeuo pipefail
+          assets=(
+            "${{ steps.artifacts.outputs.source_archive }}"
+            "${{ steps.artifacts.outputs.npm_archive }}"
+            "${{ steps.artifacts.outputs.checksums }}"
+          )
+          if gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
+            echo "GitHub release $RELEASE_TAG already exists; uploading or replacing release assets."
+            gh release upload "$RELEASE_TAG" "${assets[@]}" --clobber
+          else
+            gh release create "$RELEASE_TAG" "${assets[@]}" \
+              --verify-tag \
+              --generate-notes \
+              --notes "npm package status: staged or already published. If staged, maintainer review and explicit 2FA approval on npmjs.com are required before the version becomes publicly available."
+          fi
