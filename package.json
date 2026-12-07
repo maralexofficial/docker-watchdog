@@ -22,6 +22,7 @@
     "bootstrap/",
     "src/",
     "scripts/",
+    "docs/",
     "docker-watchdog",
     ".env.example",
     "README.md",
