@@ -99,12 +99,21 @@ class DockerAPI:
         rows = json.loads(raw)
         if not isinstance(rows, list):
             raise BrokerError("Invalid container list from Docker")
-        ids = []
+        containers = []
         for row in rows:
-            cid = row.get("Id") if isinstance(row, dict) else None
-            if isinstance(cid, str) and CONTAINER_ID.fullmatch(cid):
-                ids.append(cid)
-        return ids
+            if not isinstance(row, dict):
+                continue
+            container_id = row.get("Id")
+            if not isinstance(container_id, str) or not CONTAINER_ID.fullmatch(container_id):
+                continue
+            names = row.get("Names")
+            if not isinstance(names, list) or not names or not isinstance(names[0], str):
+                raise BrokerError("Docker returned a monitored container without a valid name")
+            name = names[0]
+            if not name.startswith("/") or len(name) < 2 or "/" in name[1:]:
+                raise BrokerError("Docker returned an invalid monitored container name")
+            containers.append({"id": container_id, "name": name[1:]})
+        return containers
 
     def inspect(self, container_id):
         if not CONTAINER_ID.fullmatch(container_id):
