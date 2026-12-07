@@ -99,9 +99,9 @@ if [[ "$BROKER_MARKER_VALID" == true ]]; then
   if [[ -x "$SYSTEMCTL_BIN" || "$(command -v "$SYSTEMCTL_BIN" 2>/dev/null || true)" != "" ]]; then
     "$SYSTEMCTL_BIN" daemon-reload >/dev/null 2>&1 || true
     "$SYSTEMCTL_BIN" reset-failed docker-watchdog-broker.service >/dev/null 2>&1 || true
+fi
   fi
 success "Removed owned systemd timer and broker resources."
-success "Removed systemd timer, broker service and dedicated broker files."
 
 if [[ -f "$CRON_FILE" ]]; then
   rm -f -- "$CRON_FILE"
