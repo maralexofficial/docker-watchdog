@@ -27,6 +27,14 @@ def peer_credentials(conn):
     return struct.unpack("3i", raw)
 
 
+def authorize_peer(conn, expected_uid):
+    """Authorize a Unix-socket client using kernel-provided peer credentials."""
+    pid, uid, gid = peer_credentials(conn)
+    if uid != expected_uid:
+        raise BrokerError("Unauthorized broker client")
+    return pid, uid, gid
+
+
 def reject_duplicate_json_keys(pairs):
     """Reject ambiguous JSON objects instead of silently accepting the last key."""
     result = {}
@@ -179,9 +187,7 @@ class ActionBroker:
                 with conn:
                     conn.settimeout(3)
                     try:
-                        _peer_pid, peer_uid, _peer_gid = peer_credentials(conn)
-                        if peer_uid != self.client_uid:
-                            raise BrokerError("Unauthorized broker client")
+                        authorize_peer(conn, self.client_uid)
                         chunks = []
                         total = 0
                         while True:
