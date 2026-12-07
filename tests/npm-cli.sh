@@ -74,7 +74,7 @@ printf 'PASS: npm launcher accepts valid untouched defaults and preserves isolat
 # instead of creating a second npm-managed project tree.
 SYSTEM_HOME="$TEMP_DIR/system-install"
 mkdir -p "$SYSTEM_HOME"
-printf 'docker-watchdog:system:v1\\n' > "$SYSTEM_HOME/.docker-watchdog-install"
+printf 'docker-watchdog:system:v1\n' > "$SYSTEM_HOME/.docker-watchdog-install"
 cat > "$SYSTEM_HOME/docker-watchdog" <<'ENTRYPOINT'
 #!/usr/bin/env bash
 [[ "$WATCHDOG_DATA_DIR" == "$DOCKER_WATCHDOG_HOME" ]] || exit 91
