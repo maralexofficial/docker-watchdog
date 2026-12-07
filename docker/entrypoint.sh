@@ -15,6 +15,10 @@ fail() {
 [[ -x "$APP_ROOT/docker-watchdog" && -f "$APP_ROOT/.env" ]] \
   || fail "Application entrypoint or read-only .env mount is missing."
 
+if [[ "${WATCHDOG_REQUIRE_PERSISTENT_MOUNTS:-false}" == true ]]; then
+  python3 "$APP_ROOT/docker/persistence-check.py" --root "$APP_ROOT" || exit 2
+fi
+
 shutdown() {
   local signal="$1"
   trap - TERM INT
