@@ -69,6 +69,16 @@ expected_version="$(<"$ROOT/VERSION")"
 [[ "$version_output" == "$expected_version" ]] || { printf 'FAIL: npm launcher version does not match VERSION\n' >&2; exit 1; }
 if [[ "$PACKAGE_VAR_EXISTED" == false && -e "$ROOT/var" ]]; then printf 'FAIL: npm launcher wrote runtime data into the package directory\n' >&2; exit 1; fi
 printf 'PASS: npm launcher accepts valid untouched defaults and preserves isolated data paths\n'
+set +e
+broker_install_output="$(node "$ROOT/bin/docker-watchdog.js" broker-install 2>&1)"
+broker_install_status=$?
+set -e
+if [[ "$broker_install_status" -eq 0 || "$broker_install_output" != *"requires root"* ]]; then
+  printf 'FAIL: npm broker-install must require an explicit privileged invocation\n' >&2
+  exit 1
+fi
+printf 'PASS: npm broker-install refuses implicit unprivileged setup\n'
+
 UNINSTALL_HOME="$TEMP_DIR/npm-uninstall-data"
 mkdir -p "$UNINSTALL_HOME/var"
 printf 'docker-watchdog:npm:v1\n' > "$UNINSTALL_HOME/.docker-watchdog-npm"
