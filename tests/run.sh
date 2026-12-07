@@ -5,6 +5,8 @@ TEMP_DIR="$(mktemp -d)"
 trap 'rm -rf "$TEMP_DIR"' EXIT
 fail() { printf 'FAIL: %s\n' "$1" >&2; exit 1; }
 pass() { printf 'PASS: %s\n' "$1"; }
+python3 "$ROOT/tests/broker.py" || fail "Docker broker security tests"
+pass "Docker broker protocol and authorization tests"
 (
   source "$ROOT/bootstrap/config.sh"
   watchdog_error() { printf '%s\n' "$*" >&2; }
