@@ -32,8 +32,10 @@ class BrokerProtocolTests(unittest.TestCase):
     def test_peer_credentials_are_kernel_reported(self):
         left, right = socket.socketpair()
         try:
-            _pid, uid, _gid = BROKER.peer_credentials(right)
+            _pid, uid, _gid = BROKER.authorize_peer(right, os.getuid())
             self.assertEqual(uid, os.getuid())
+            with self.assertRaises(BROKER.BrokerError):
+                BROKER.authorize_peer(right, os.getuid() + 1)
         finally:
             left.close()
             right.close()
