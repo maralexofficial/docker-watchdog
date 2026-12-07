@@ -35,6 +35,7 @@ COPY --chown=0:0 src/ ./src/
 COPY --chown=0:0 docker-watchdog VERSION .env.example ./
 
 COPY --chown=0:0 docker/entrypoint.sh /usr/local/bin/docker-watchdog-entrypoint
+COPY --chown=0:0 docker/persistence-check.py /opt/docker-watchdog/docker/persistence-check.py
 RUN chmod 0555 /usr/local/bin/docker-watchdog-entrypoint \
     && chmod -R a=rX /opt/docker-watchdog \
     && install -d -o "${WATCHDOG_UID}" -g "${WATCHDOG_GID}" -m 0750 \
