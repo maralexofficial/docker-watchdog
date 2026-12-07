@@ -18,6 +18,16 @@ fail() { printf '[FAIL] %s\n' "$*" >&2; exit 1; }
 [[ "$(id -u)" -eq 0 ]] || fail "Broker setup must run as root."
 [[ -f "$ENV_FILE" && ! -L "$ENV_FILE" ]] || fail "Missing or unsafe configuration: $ENV_FILE"
 [[ -f "$BROKER" && ! -L "$BROKER" ]] || fail "Missing or unsafe broker program."
+[[ ! -L "$UNIT_DIR" ]] || fail "Refusing a symlinked systemd unit directory."
+if [[ -e "$MARKER_DIR" ]]; then
+  [[ -d "$MARKER_DIR" && "$(stat -c '%u:%a' "$MARKER_DIR")" == "0:755" ]] || fail "Existing broker directory has unsafe ownership or permissions."
+fi
+if [[ -e "$MARKER" ]]; then
+  [[ -f "$MARKER" && ! -L "$MARKER" && "$(stat -c '%u:%a' "$MARKER")" == "0:600" ]] || fail "Existing broker marker has unsafe ownership or permissions."
+fi
+if [[ -e "$UNIT_DIR/docker-watchdog-broker.service" ]]; then
+  [[ -f "$UNIT_DIR/docker-watchdog-broker.service" && ! -L "$UNIT_DIR/docker-watchdog-broker.service" && -f "$MARKER" ]] || fail "Refusing to overwrite an unowned or unsafe broker service unit."
+fi
 
 read_config_value() {
   local key="$1" line value result=""
@@ -74,7 +84,6 @@ install -o root -g root -m 0755 "$BROKER" /usr/libexec/docker-watchdog/broker.py
 printf 'docker-watchdog:broker:v1\nuser_created=%s\ngroup_created=%s\ngroup_added=%s\nclient_user=%s\n' "$USER_CREATED" "$GROUP_CREATED" "$GROUP_ADDED" "$CLIENT_USER" > "$MARKER"
 chown root:root "$MARKER"
 chmod 0600 "$MARKER"
-[[ ! -L "$UNIT_DIR" ]] || fail "Refusing a symlinked systemd unit directory."
 install -d -o root -g root -m 0755 "$UNIT_DIR"
 cat > "$UNIT_DIR/docker-watchdog-broker.service" <<UNIT
 [Unit]
