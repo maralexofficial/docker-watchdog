@@ -95,7 +95,8 @@ After=docker.service
 Type=simple
 User=root
 Group=root
-# The broker only needs to change socket ownership and connect to the root-owned Docker socket.
+# Access Docker through its socket group without granting DAC override capability.
+SupplementaryGroups=docker
 CapabilityBoundingSet=CAP_CHOWN
 AmbientCapabilities=
 RuntimeDirectory=docker-watchdog
