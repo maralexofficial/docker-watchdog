@@ -65,6 +65,22 @@ sudo docker-watchdog check
 
 For reproducible deployments, pin the installer to a full commit SHA rather than mutable main. See [reproducible installer source selection](docs/RELEASING.md#reproducible-installer-source-selection).
 
+### Container image (P3)
+
+A non-root container image and hardened Compose example are available for the container deployment profile. The image is built locally from this repository; it does not contain Docker CLI/daemon or the host Docker socket.
+
+See [Container deployment](docs/CONTAINER.md) for the required host broker identity, UID/GID mapping, read-only socket bind mount, persistent data paths, upgrade procedure and security limitations.
+
+Build and start from the repository root after completing the host broker setup:
+
+```bash
+cp docker/container.env.example .container.env
+# Set WATCHDOG_BROKER_GID in .container.env to the host docker-watchdog group GID.
+docker compose --env-file .container.env -f compose.container.yml up --build -d
+```
+
+The example requires rootful Docker without user-namespace remapping. The broker authorizes the container's host-visible UID through SO_PEERCRED; follow the deployment guide before starting it.
+
 ### Alternative: npm
 ```bash
 npm install --global @maralexofficial/docker-watchdog
@@ -329,7 +345,7 @@ Releases are tag-driven. The release workflow validates versions, reruns tests, 
 Do not publish manually with a long-lived npm token. Follow [docs/RELEASING.md](docs/RELEASING.md) to configure npm Trusted Publishing, the protected GitHub environment and version-tag rules.
 
 ## Documentation
-- [Shared architecture](docs/ARCHITECTURE.md) — common system, npm and container deployment model, trust boundaries, runtime lifecycle and phase boundaries.
+- [Container deployment](docs/CONTAINER.md) — non-root image, broker socket mapping, Compose deployment, upgrades and limitations.\n- [Shared architecture](docs/ARCHITECTURE.md) — common system, npm and container deployment model, trust boundaries, runtime lifecycle and phase boundaries.
 - [Docker access security architecture](docs/SECURITY-ARCHITECTURE.md) — broker trust boundaries, allowed actions, installation and verification.
 - [Configuration reference](docs/CONFIGURATION.md) — settings, validation, ntfy, SMTP and log rotation.
 - [Features and operating guide](docs/FEATURES.md) — monitoring, recovery, reports, Watchtower, CLI, scheduling and troubleshooting.
