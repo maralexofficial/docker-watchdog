@@ -87,7 +87,7 @@ if [[ "$BROKER_MARKER_VALID" == true ]]; then
   rm -rf -- /usr/libexec/docker-watchdog
   if [[ "$BROKER_USER_CREATED" == true && "$BROKER_CLIENT_USER" == "docker-watchdog" ]] && id docker-watchdog >/dev/null 2>&1; then
     userdel docker-watchdog >/dev/null 2>&1 || warn "Could not remove installer-created docker-watchdog account."
-  elif [[ "$BROKER_GROUP_ADDED" == true ]] && id docker-watchdog >/dev/null 2>&1; then
+  elif [[ "$BROKER_GROUP_ADDED" == true ]] && id "$BROKER_CLIENT_USER" >/dev/null 2>&1; then
     gpasswd -d "$BROKER_CLIENT_USER" docker-watchdog >/dev/null 2>&1 || warn "Could not remove installer-added broker group membership."
   fi
   if [[ "$BROKER_GROUP_CREATED" == true ]] && getent group docker-watchdog >/dev/null 2>&1; then
