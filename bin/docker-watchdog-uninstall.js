@@ -8,8 +8,7 @@ const readline = require('node:readline');
 const { spawnSync } = require('node:child_process');
 
 const projectRoot = path.resolve(
-  process.env.DOCKER_WATCHDOG_HOME
-    || path.join(process.env.XDG_DATA_HOME || path.join(os.homedir(), '.local', 'share'), 'docker-watchdog')
+  process.env.DOCKER_WATCHDOG_HOME || '/opt/docker-watchdog'
 );
 const npmBin = process.env.DOCKER_WATCHDOG_NPM_BIN || 'npm';
 const packageName = '@maralexofficial/docker-watchdog';
@@ -31,6 +30,10 @@ try {
   const stat = fs.lstatSync(projectRoot);
   if (!stat.isDirectory() || stat.isSymbolicLink() || fs.realpathSync(projectRoot) !== projectRoot) {
     fail('refusing to remove a symlinked or non-canonical project root: ' + projectRoot);
+  }
+  const systemMarker = path.join(projectRoot, '.docker-watchdog-install');
+  if (fs.existsSync(systemMarker)) {
+    fail('this is a system installation; use sudo docker-watchdog-uninstall so its service and broker are removed safely.');
   }
   const marker = path.join(projectRoot, '.docker-watchdog-npm');
   const markerStat = fs.lstatSync(marker);
