@@ -112,7 +112,7 @@ watchdog_validate_config() {
   export NTFY_ENABLED NTFY_SERVER NTFY_TOPIC NTFY_TOKEN NTFY_USERNAME NTFY_PASSWORD NTFY_PRIORITY NTFY_TAGS NTFY_TIMEOUT
   export SMTP_ENABLED SMTP_HOST SMTP_PORT SMTP_SECURITY SMTP_USERNAME SMTP_PASSWORD SMTP_FROM SMTP_TO SMTP_TIMEOUT WATCHDOG_DAILY_REPORT_TIME
   [[ "$WATCHDOG_BROKER_SOCKET" =~ ^/run/docker-watchdog/[A-Za-z0-9_.-]+\.sock$ ]] || { watchdog_error "WATCHDOG_BROKER_SOCKET must be a socket path directly inside /run/docker-watchdog."; return 1; }
-  [[ "$MONITORING_LOG_ENABLED" =~ ^(true|false)$ ]] || { watchdog_error "MONITORING_LOG_ENABLED must be true or false."; return 1; }
+  [[ "$WATCHDOG_LOG_ENABLED" =~ ^(true|false)$ ]] || { watchdog_error "WATCHDOG_LOG_ENABLED must be true or false."; return 1; }\n  [[ "$MONITORING_LOG_ENABLED" =~ ^(true|false)$ ]] || { watchdog_error "MONITORING_LOG_ENABLED must be true or false."; return 1; }
   [[ "$WATCHDOG_LOG_LEVEL" =~ ^(DEBUG|INFO|WARN|ERROR)$ ]] || { watchdog_error "WATCHDOG_LOG_LEVEL must be DEBUG, INFO, WARN or ERROR."; return 1; }
   [[ "$WATCHDOG_LOG_MAX_SIZE_MB" =~ ^[1-9][0-9]*$ ]] && (( WATCHDOG_LOG_MAX_SIZE_MB <= 1024 )) || { watchdog_error "WATCHDOG_LOG_MAX_SIZE_MB must be between 1 and 1024."; return 1; }
   [[ "$WATCHDOG_LOG_ROTATIONS" =~ ^[1-9][0-9]*$ ]] && (( WATCHDOG_LOG_ROTATIONS <= 20 )) || { watchdog_error "WATCHDOG_LOG_ROTATIONS must be between 1 and 20."; return 1; }
