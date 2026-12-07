@@ -2,6 +2,17 @@
 
 All notable changes to Docker Watchdog are documented here.
 
+## [1.1.0] - 2026-12-07
+
+### Changed
+- Standardize the canonical host installation root at `/opt/docker-watchdog` for configuration, runtime state and logs.
+- Make the global npm CLI use the shared host root and delegate to the system-owned runtime when the system installation marker is present.
+- Protect system-owned installations from removal by the standalone npm uninstaller.
+- Align installation, path, architecture and feature documentation with the shared host layout and scheduler ownership.
+
+### Compatibility
+- The existing `1.0.0` release remains unchanged. This release packages the post-`1.0.0` path and npm launcher changes from `main`.
+
 ## [1.0.0] - 2026-12-07
 
 ### Release
