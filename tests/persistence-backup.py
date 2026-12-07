@@ -45,7 +45,8 @@ def main() -> None:
         assert (restored / ".env").read_text(encoding="utf-8") == "NTFY_ENABLED=false\n"
         assert (restored / "var" / "states" / "watchtower.state").read_text(encoding="utf-8") == "up\n"
         assert (restored / "var" / "reports" / "2026-12-07.tsv").is_file()
-        assert (restored / "log" / "watchdog.log").is_file()\n        assert (restored / "log" / "watchdog.log").stat().st_mode & 0o777 == 0o640
+        assert (restored / "log" / "watchdog.log").is_file()
+        assert (restored / "log" / "watchdog.log").stat().st_mode & 0o777 == 0o640
         assert not (restored / "var" / "watchdog.lock").exists()
         assert (restored / ".env").stat().st_mode & 0o777 == 0o600
 
