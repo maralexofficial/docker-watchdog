@@ -1,3 +1,5 @@
+> **Historical audit notice:** This audit predates the current P1/P2 broker and configuration changes. Do not treat its findings as a statement of the current repository state. For the current security review, read [SECURITY-GATE.md](SECURITY-GATE.md). Revalidate every finding against the current `main` branch before acting on it.
+
 # Repository Audit — Docker Watchdog
 
 **Audit date:** 2026-12-06  
