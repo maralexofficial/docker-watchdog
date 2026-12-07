@@ -3,6 +3,15 @@ set -Eeuo pipefail
 
 ROOT="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd -P)"
 IMAGE="${DOCKER_WATCHDOG_TEST_IMAGE:-docker-watchdog:p3-test}"
+TEMP_DIR="$(mktemp -d)"
+SOCKET_PATH="$TEMP_DIR/broker.sock"
+SOCKET_PID=""
+
+cleanup() {
+  if [[ -n "$SOCKET_PID" ]]; then kill "$SOCKET_PID" 2>/dev/null || true; fi
+  rm -rf -- "$TEMP_DIR"
+}
+trap cleanup EXIT
 
 command -v docker >/dev/null 2>&1 || { printf 'Docker is required for container image tests.\n' >&2; exit 1; }
 docker build --pull=false --tag "$IMAGE" "$ROOT"
@@ -24,9 +33,37 @@ docker run --rm --entrypoint /bin/bash "$IMAGE" -Eeuc '
   [[ "$(stat -c "%a" /opt/docker-watchdog/var)" == "750" ]]
 '
 
+mkdir -m 0777 "$TEMP_DIR/state" "$TEMP_DIR/log"
+python3 "$ROOT/tests/container-broker-smoke.py" "$SOCKET_PATH" 10001 &
+SOCKET_PID=$!
+for _ in {1..50}; do
+  [[ -S "$SOCKET_PATH" ]] && break
+  sleep 0.1
+done
+[[ -S "$SOCKET_PATH" ]] || { printf 'FAIL: broker fixture did not create its socket.\n' >&2; exit 1; }
+SOCKET_GID="$(stat -c '%g' "$SOCKET_PATH")"
+
+docker run --rm --read-only --user 10001:10001 --userns host --group-add "$SOCKET_GID" \
+  --tmpfs /tmp:rw,noexec,nosuid,nodev,size=16m \
+  --mount "type=bind,src=$SOCKET_PATH,dst=/run/docker-watchdog/broker.sock,readonly" \
+  --mount "type=bind,src=$TEMP_DIR/state,dst=/state" \
+  --mount "type=bind,src=$TEMP_DIR/log,dst=/logs" \
+  --entrypoint /bin/bash "$IMAGE" -Eeuc '
+    python3 /opt/docker-watchdog/src/integrations/docker/broker_client.py list --ids-only
+    touch /state/persistent-write-test /logs/log-write-test
+    if touch /opt/docker-watchdog/immutable-write-test 2>/dev/null; then
+      echo "FAIL: read-only image root accepted a write" >&2
+      exit 1
+    fi
+  '
+wait "$SOCKET_PID"
+SOCKET_PID=""
+
 docker compose --env-file "$ROOT/docker/container.env.example" \
   --file "$ROOT/compose.container.yml" config --quiet
 
 printf 'PASS: container image builds and runs as non-root UID/GID 10001.\n'
 printf 'PASS: runtime files are root-owned; Docker CLI and Docker socket are absent.\n'
+printf 'PASS: read-only socket bind accepts the matching SO_PEERCRED UID.\n'
+printf 'PASS: writable mounts work while the image root remains read-only.\n'
 printf 'PASS: hardened Compose configuration is valid.\n'
