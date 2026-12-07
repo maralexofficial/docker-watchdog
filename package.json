@@ -40,6 +40,6 @@
     "access": "public"
   },
   "scripts": {
-    "prepack": "bash tests/run.sh >/dev/null && bash tests/npm-cli.sh >/dev/null"
+    "prepack": "bash tests/run.sh >/dev/null && bash tests/npm-cli.sh >/dev/null && find bootstrap src scripts -type d -name __pycache__ -prune -exec rm -rf {} +"
   }
 }
