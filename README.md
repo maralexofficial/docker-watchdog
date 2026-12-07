@@ -33,7 +33,7 @@ It is designed for Linux hosts and complements Docker and Watchtower; it does no
 - Safer configuration parsing, protected credentials, atomic npm config migration and guarded uninstall operations.
 
 ## Requirements
-- Linux, Bash and Docker CLI access to the Docker daemon.
+- Linux, Bash, Python 3 and access to the Docker Engine through the restricted broker. The Watchdog process does not access the Docker socket directly.
 - curl when ntfy or SMTP delivery is enabled.
 - Node.js 22 or newer for the npm distribution.
 
@@ -76,7 +76,15 @@ On first launch, npm creates a private project root and .env directly inside it:
 - If set: $XDG_DATA_HOME/docker-watchdog
 - Custom: set DOCKER_WATCHDOG_HOME
 
-The npm launcher does not install systemd or cron scheduling. Run npm commands as the installing user; each user has a separate project root. Node.js 22 or newer is required.
+The npm launcher does not install systemd or cron scheduling. Run npm commands as the installing user; each user has a separate project root. Node.js 22 or newer is required. Docker monitoring additionally requires one explicit privileged broker setup; npm installation and updates never invoke sudo automatically.
+
+After the first npm launch, install the restricted broker once (replace the data path if DOCKER_WATCHDOG_HOME is customized):
+
+```bash
+sudo env DOCKER_WATCHDOG_HOME="$HOME/.local/share/docker-watchdog" DOCKER_WATCHDOG_CLIENT_USER="$USER" docker-watchdog broker-install
+```
+
+The account is added to the dedicated `docker-watchdog` socket group. Log out and back in before running checks so the new group membership is active. Run `broker-install` again only when you intentionally want to update the privileged broker.
 
 On startup, the launcher appends missing settings from the packaged .env.example without overwriting existing values or unknown legacy settings. Before migration, it creates a private backup and replaces the file atomically. The .env and backup use mode 0600.
 
