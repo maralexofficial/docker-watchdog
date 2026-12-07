@@ -19,7 +19,7 @@ read_config_value() {
   local key="$1" line value result=""
   while IFS= read -r line || [[ -n "$line" ]]; do
     [[ "$line" =~ ^[[:space:]]*$ || "$line" =~ ^[[:space:]]*# ]] && continue
-    if [[ "$line" =~ ^[[:space:]]*$key[[:space:]]*=[[:space:]]*(.*)$ ]]; then
+    if [[ "$line" =~ ^[[:space:]]*${key}[[:space:]]*=[[:space:]]*(.*)$ ]]; then
       value="${BASH_REMATCH[1]}"
       value="${value%$'\r'}"
       value="${value#\"}"; value="${value%\"}"
