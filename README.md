@@ -329,7 +329,9 @@ Releases are tag-driven. The release workflow validates versions, reruns tests, 
 Do not publish manually with a long-lived npm token. Follow [docs/RELEASING.md](docs/RELEASING.md) to configure npm Trusted Publishing, the protected GitHub environment and version-tag rules.
 
 ## Documentation
-- [Docker access security architecture](docs/SECURITY-ARCHITECTURE.md) — broker trust boundaries, allowed actions, installation and verification.\n- [Configuration reference](docs/CONFIGURATION.md) — settings, validation, ntfy, SMTP and log rotation.
+- [Shared architecture](docs/ARCHITECTURE.md) — common system, npm and container deployment model, trust boundaries, runtime lifecycle and phase boundaries.
+- [Docker access security architecture](docs/SECURITY-ARCHITECTURE.md) — broker trust boundaries, allowed actions, installation and verification.
+- [Configuration reference](docs/CONFIGURATION.md) — settings, validation, ntfy, SMTP and log rotation.
 - [Features and operating guide](docs/FEATURES.md) — monitoring, recovery, reports, Watchtower, CLI, scheduling and troubleshooting.
 - [Release and supply-chain process](docs/RELEASING.md) — trusted publishing, tag protection and reproducible installation.
 - [Repository audit](docs/REPOSITORY-AUDIT.md) — security and architecture audit.
