@@ -26,6 +26,7 @@ services:
       - /tmp:rw,noexec,nosuid,nodev,size=16m,mode=1777
     environment:
       WATCHDOG_CHECK_INTERVAL: ${WATCHDOG_CHECK_INTERVAL:-60}
+      WATCHDOG_REQUIRE_PERSISTENT_MOUNTS: "true"
       WATCHDOG_TIMEZONE: ${WATCHDOG_TIMEZONE:-Europe/Berlin}
     volumes:
       - type: bind
