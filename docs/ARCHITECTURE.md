@@ -239,7 +239,7 @@ These invariants apply to every deployment profile:
 - [x] Test read-only root filesystem and writable mount boundaries in Linux CI.
 - [x] Keep image build and package version aligned without releasing until authorized.
 
-The image is built from a configurable Debian 13 slim base tag and current Debian repository packages. For bit-for-bit reproducible image rebuilds, production builds must pin the base image digest and package repository snapshot; CI currently verifies buildability and runtime properties, not byte-identical image digests.
+The Dockerfile pins the Debian 13 slim multi-architecture base-image index digest and a dated Debian package snapshot. This makes the dependency inputs repeatable; CI verifies buildability and runtime properties, not byte-identical image digests across independent builders.
 
 ### P4 — Persistence
 
