@@ -228,6 +228,7 @@ Enable WATCHTOWER_LIFECYCLE_HOOKS=true. Each target container needs the lifecycl
 | docker-watchdog notify-test [log\|ntfy\|smtp\|all] | Test event-message delivery. |
 | docker-watchdog report-test [log\|ntfy\|smtp\|all] | Test placeholder daily-report delivery. |
 | `docker-watchdog broker-install` | Explicitly install or update the privileged Docker action broker (requires root). |
+| `docker-watchdog broker-uninstall` | Explicitly remove the broker and only installer-created account resources (requires root). |
 
 For a system installation, commands generally require root because the scheduler needs Docker daemon access:
 
