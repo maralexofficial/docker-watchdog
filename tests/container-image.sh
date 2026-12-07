@@ -6,9 +6,11 @@ IMAGE="${DOCKER_WATCHDOG_TEST_IMAGE:-docker-watchdog:p3-test}"
 TEMP_DIR="$(mktemp -d)"
 SOCKET_PATH="$TEMP_DIR/broker.sock"
 SOCKET_PID=""
+RUNNER_NAME="docker-watchdog-p3-runner-$"
 
 cleanup() {
   if [[ -n "$SOCKET_PID" ]]; then kill "$SOCKET_PID" 2>/dev/null || true; fi
+  docker rm -f "$RUNNER_NAME" >/dev/null 2>&1 || true
   rm -rf -- "$TEMP_DIR"
 }
 trap cleanup EXIT
@@ -58,6 +60,27 @@ docker run --rm --read-only --user 10001:10001 --userns host --group-add "$SOCKE
   '
 wait "$SOCKET_PID"
 SOCKET_PID=""
+
+mkdir -m 0777 "$TEMP_DIR/fakeapp"
+: > "$TEMP_DIR/fakeapp/.env"
+cat > "$TEMP_DIR/fakeapp/docker-watchdog" <<'FAKE'
+#!/usr/bin/env bash
+trap 'touch "$WATCHDOG_ROOT/term-received"; exit 0' TERM
+touch "$WATCHDOG_ROOT/check-started"
+while :; do sleep 1; done
+FAKE
+chmod 0755 "$TEMP_DIR/fakeapp/docker-watchdog"
+docker run -d --name "$RUNNER_NAME" --read-only --user 10001:10001 --userns host \
+  --mount "type=bind,src=$TEMP_DIR/fakeapp,dst=/fakeapp" \
+  --env WATCHDOG_ROOT=/fakeapp --env WATCHDOG_CHECK_INTERVAL=10 "$IMAGE" >/dev/null
+for _ in {1..50}; do
+  [[ -f "$TEMP_DIR/fakeapp/check-started" ]] && break
+  sleep 0.1
+done
+[[ -f "$TEMP_DIR/fakeapp/check-started" ]] || { printf 'FAIL: lifecycle runner did not start its check.\\n' >&2; exit 1; }
+docker stop --time 5 "$RUNNER_NAME" >/dev/null
+[[ -f "$TEMP_DIR/fakeapp/term-received" ]] || { printf 'FAIL: SIGTERM was not forwarded to the active check.\\n' >&2; exit 1; }
+docker rm "$RUNNER_NAME" >/dev/null
 
 docker compose --env-file "$ROOT/docker/container.env.example" \
   --file "$ROOT/compose.container.yml" config --quiet
