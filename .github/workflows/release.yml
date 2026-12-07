@@ -101,6 +101,9 @@ jobs:
         shell: bash
         run: |
           set -Eeuo pipefail
+          # Python syntax checks create bytecode caches; keep generated files out of the npm archive.
+          find bootstrap src scripts -type d -name __pycache__ -prune -exec rm -rf {} +
+          find bootstrap src scripts -type f \( -name '*.pyc' -o -name '*.pyo' \) -delete
           npm pack --ignore-scripts --pack-destination "$RUNNER_TEMP"
           archive="$(find "$RUNNER_TEMP" -maxdepth 1 -type f -name '*.tgz' -print -quit)"
           [[ -n "$archive" ]] || { echo "::error::npm archive was not created"; exit 1; }
