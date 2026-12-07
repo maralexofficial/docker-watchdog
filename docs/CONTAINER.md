@@ -4,7 +4,7 @@
 
 The Dockerfile pins the Debian 13 slim multi-architecture base-image index digest and the Debian package snapshot timestamp. Update these pins deliberately when refreshing the base image or security packages; CI builds the pinned inputs but does not claim byte-identical image layers across independent builders.
 
-The container runs the existing Bash/Python runtime as a fixed non-root UID/GID. It is an application container only: no Docker daemon or CLI, no Docker socket, no privileged mode, no host PID/network, no added Linux capabilities, and no Docker group membership. The root filesystem is read-only; state and logs are explicit writable mounts; /tmp is a small tmpfs.
+The container runs the existing Bash/Python runtime as a fixed non-root UID/GID. Before its first check, the entrypoint validates that `.env`, `var/` and `log/` are actual persistent mounts; missing mounts, unsafe symlinks or unwritable storage cause startup to fail instead of falling back to the image layer. It is an application container only: no Docker daemon or CLI, no Docker socket, no privileged mode, no host PID/network, no added Linux capabilities, and no Docker group membership. The root filesystem is read-only; state and logs are explicit writable mounts; /tmp is a small tmpfs.
 
 The host restricted broker remains the only component with Docker Engine access. It authorizes clients using Linux SO_PEERCRED. The container's host-visible UID must exactly match the UID configured in the broker. The supplied Compose profile uses userns_mode: host to preserve that numeric UID mapping. Do not use this profile with rootless Docker or a daemon configured for user-namespace remapping. The container still has no host PID, host network or elevated capabilities.
 
@@ -97,7 +97,7 @@ Application files are root-owned and read-only to the runtime user. .dockerignor
 
 The var/maintenance path is shared writable state with Watchtower. Mount it only into trusted Watchtower lifecycle hook and Watchdog participants.
 
-## 4. Upgrade and removal
+## 4. Backup and restore\n\nUse the host-side [persistence utility](../scripts/persistence.py) to create and verify a checksum-protected archive, then restore it into a new empty directory. The archive includes `.env`, `var/` and `log/`, but deliberately excludes the active process lock. It is not encrypted and contains secrets; protect it as confidential data. See [P4 persistence](PERSISTENCE.md) for exact commands, ownership mapping and safety rules.\n\n## 5. Upgrade and removal
 
 Build the new image before replacing the running container:
 
@@ -116,8 +116,8 @@ docker compose --env-file .container.env -f compose.container.yml down
 
 Broker removal is a separate host operation and must only be performed after stopping the container. Use the broker uninstaller and its explicit REMOVE confirmation. The manually created host account is not automatically removed by the broker uninstaller; remove it only after confirming no other service uses it.
 
-## 5. P3 limitations and host acceptance
+## 6. P3 limitations and host acceptance
 
 CI builds the image and verifies the non-root identity, required runtime files, absence of the Docker CLI/socket and Compose configuration. The broker SO_PEERCRED gate was separately validated in the P1 security host test.
 
-A complete live container-to-broker integration test still requires deployment using the UID/GID mapping above. A successful image build alone does not prove host socket bind-mount or SELinux/AppArmor behavior. Validate broker connectivity with read-only list/inspect operations before enabling scheduled monitoring. Do not use a production container restart as a test.
+CI additionally verifies that state and log files survive container recreation and image-tag upgrade/rollback while reusing the same host bind mounts. This validates mount persistence semantics, not compatibility of arbitrary future state schema changes. A complete live container-to-broker integration test still requires deployment using the UID/GID mapping above. A successful image build alone does not prove host socket bind-mount or SELinux/AppArmor behavior. Validate broker connectivity with read-only list/inspect operations before enabling scheduled monitoring. Do not use a production container restart as a test.
