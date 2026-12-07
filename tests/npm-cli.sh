@@ -69,6 +69,22 @@ expected_version="$(<"$ROOT/VERSION")"
 [[ "$version_output" == "$expected_version" ]] || { printf 'FAIL: npm launcher version does not match VERSION\n' >&2; exit 1; }
 if [[ "$PACKAGE_VAR_EXISTED" == false && -e "$ROOT/var" ]]; then printf 'FAIL: npm launcher wrote runtime data into the package directory\n' >&2; exit 1; fi
 printf 'PASS: npm launcher accepts valid untouched defaults and preserves isolated data paths\n'
+
+# A global npm command must delegate to the canonical system installation
+# instead of creating a second npm-managed project tree.
+SYSTEM_HOME="$TEMP_DIR/system-install"
+mkdir -p "$SYSTEM_HOME"
+printf 'docker-watchdog:system:v1\\n' > "$SYSTEM_HOME/.docker-watchdog-install"
+cat > "$SYSTEM_HOME/docker-watchdog" <<'ENTRYPOINT'
+#!/usr/bin/env bash
+[[ "$WATCHDOG_DATA_DIR" == "$DOCKER_WATCHDOG_HOME" ]] || exit 91
+printf 'SYSTEM_INSTALL_DELEGATION_OK\\n'
+ENTRYPOINT
+chmod 0755 "$SYSTEM_HOME/docker-watchdog"
+delegation_output="$(DOCKER_WATCHDOG_HOME="$SYSTEM_HOME" node "$ROOT/bin/docker-watchdog.js" status)"
+[[ "$delegation_output" == *"SYSTEM_INSTALL_DELEGATION_OK"* ]] || { printf 'FAIL: npm launcher did not delegate to the canonical system installation\\n' >&2; exit 1; }
+[[ ! -e "$SYSTEM_HOME/.docker-watchdog-npm" ]] || { printf 'FAIL: npm launcher created a competing ownership marker\\n' >&2; exit 1; }
+printf 'PASS: npm launcher delegates to the canonical system installation without creating a second runtime\\n'
 set +e
 broker_install_output="$(node "$ROOT/bin/docker-watchdog.js" broker-install 2>&1)"
 broker_install_status=$?
