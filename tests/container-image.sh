@@ -62,6 +62,36 @@ docker run --rm --read-only --user 10001:10001 --userns host --group-add "$SOCKE
 wait "$SOCKET_PID"
 SOCKET_PID=""
 
+# Container recreation and image-tag upgrade/rollback must retain the same host data.
+docker run --rm --read-only --user 10001:10001 --userns host --group-add "$SOCKET_GID" \
+  --tmpfs /tmp:rw,noexec,nosuid,nodev,size=16m \
+  --mount "type=bind,src=$TEMP_DIR/state,dst=/opt/docker-watchdog/var" \
+  --mount "type=bind,src=$TEMP_DIR/log,dst=/opt/docker-watchdog/log" \
+  --entrypoint /bin/bash "$IMAGE" -Eeuc '
+    [[ -f /opt/docker-watchdog/var/persistent-write-test ]]
+    [[ -f /opt/docker-watchdog/log/log-write-test ]]
+  '
+
+docker tag "$IMAGE" "$IMAGE-upgrade-test"
+docker run --rm --read-only --user 10001:10001 --userns host --group-add "$SOCKET_GID" \
+  --tmpfs /tmp:rw,noexec,nosuid,nodev,size=16m \
+  --mount "type=bind,src=$TEMP_DIR/state,dst=/opt/docker-watchdog/var" \
+  --mount "type=bind,src=$TEMP_DIR/log,dst=/opt/docker-watchdog/log" \
+  --entrypoint /bin/bash "$IMAGE-upgrade-test" -Eeuc '
+    [[ -f /opt/docker-watchdog/var/persistent-write-test ]]
+    [[ -f /opt/docker-watchdog/log/log-write-test ]]
+  '
+
+docker run --rm --read-only --user 10001:10001 --userns host --group-add "$SOCKET_GID" \
+  --tmpfs /tmp:rw,noexec,nosuid,nodev,size=16m \
+  --mount "type=bind,src=$TEMP_DIR/state,dst=/opt/docker-watchdog/var" \
+  --mount "type=bind,src=$TEMP_DIR/log,dst=/opt/docker-watchdog/log" \
+  --entrypoint /bin/bash "$IMAGE" -Eeuc '
+    [[ -f /opt/docker-watchdog/var/persistent-write-test ]]
+    [[ -f /opt/docker-watchdog/log/log-write-test ]]
+  '
+docker image rm "$IMAGE-upgrade-test" >/dev/null
+
 mkdir -m 0777 "$TEMP_DIR/fakeapp"
 : > "$TEMP_DIR/fakeapp/.env"
 cat > "$TEMP_DIR/fakeapp/docker-watchdog" <<'FAKE'
@@ -90,4 +120,5 @@ printf 'PASS: container image builds and runs as non-root UID/GID 10001.\n'
 printf 'PASS: runtime files are root-owned; Docker CLI and Docker socket are absent.\n'
 printf 'PASS: read-only socket bind accepts the matching SO_PEERCRED UID.\n'
 printf 'PASS: writable mounts work while the image root remains read-only.\n'
+printf 'PASS: persistent data survives container recreation, image-tag upgrade and rollback.\n'
 printf 'PASS: hardened Compose configuration is valid.\n'
