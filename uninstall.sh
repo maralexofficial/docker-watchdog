@@ -7,7 +7,7 @@ SYSTEMD_DIR="${DOCKER_WATCHDOG_SYSTEMD_DIR:-/etc/systemd/system}"
 CRON_FILE="${DOCKER_WATCHDOG_CRON_FILE:-/etc/cron.d/docker-watchdog}"
 SYSTEMCTL_BIN="${DOCKER_WATCHDOG_SYSTEMCTL_BIN:-systemctl}"
 CLI_LINK="$BIN_DIR/docker-watchdog"
-UNINSTALL_LINK="$BIN_DIR/docker-watchdog-uninstall"
+UNINSTALL_LINK="$BIN_DIR/docker-watchdog-uninstall"\nBROKER_MARKER="/usr/libexec/docker-watchdog/.docker-watchdog-broker"\nBROKER_MARKER_VALID=false\nBROKER_USER_CREATED=false\nBROKER_GROUP_CREATED=false\nBROKER_GROUP_ADDED=false\nif [[ -f "$BROKER_MARKER" && ! -L "$BROKER_MARKER" && "$(head -n 1 "$BROKER_MARKER")" == "docker-watchdog:broker:v1" ]]; then\n  BROKER_MARKER_VALID=true\n  while IFS='=' read -r key value; do\n    case "$key:$value" in\n      user_created:true) BROKER_USER_CREATED=true ;;\n      group_created:true) BROKER_GROUP_CREATED=true ;;\n      group_added:true) BROKER_GROUP_ADDED=true ;;\n    esac\n  done < "$BROKER_MARKER"\nfi
 
 info() { printf '[INFO] %s\n' "$*"; }
 success() { printf '[ OK ] %s\n' "$*"; }
@@ -66,18 +66,24 @@ if [[ -x "$SYSTEMCTL_BIN" || "$(command -v "$SYSTEMCTL_BIN" 2>/dev/null || true)
   "$SYSTEMCTL_BIN" stop docker-watchdog.service >/dev/null 2>&1 || true
 fi
 
-rm -f -- "$SYSTEMD_DIR/docker-watchdog.timer" "$SYSTEMD_DIR/docker-watchdog.service" "$SYSTEMD_DIR/docker-watchdog-broker.service"
+rm -f -- "$SYSTEMD_DIR/docker-watchdog.timer" "$SYSTEMD_DIR/docker-watchdog.service"\nif [[ "$BROKER_MARKER_VALID" == true ]]; then rm -f -- "$SYSTEMD_DIR/docker-watchdog-broker.service"; fi
 if [[ -x "$SYSTEMCTL_BIN" || "$(command -v "$SYSTEMCTL_BIN" 2>/dev/null || true)" != "" ]]; then
   "$SYSTEMCTL_BIN" daemon-reload >/dev/null 2>&1 || true
-  "$SYSTEMCTL_BIN" reset-failed docker-watchdog.service docker-watchdog-broker.service >/dev/null 2>&1 || true
+  "$SYSTEMCTL_BIN" reset-failed docker-watchdog.service >/dev/null 2>&1 || true\n  if [[ "$BROKER_MARKER_VALID" == true ]]; then "$SYSTEMCTL_BIN" reset-failed docker-watchdog-broker.service >/dev/null 2>&1 || true; fi
 fi
-if [[ -f /usr/libexec/docker-watchdog/.docker-watchdog-broker && ! -L /usr/libexec/docker-watchdog/.docker-watchdog-broker && "$(< /usr/libexec/docker-watchdog/.docker-watchdog-broker)" == "docker-watchdog:broker:v1" ]]; then
+if [[ "$BROKER_MARKER_VALID" == true ]]; then
   rm -rf -- /usr/libexec/docker-watchdog
+  if [[ "$BROKER_USER_CREATED" == true ]] && id docker-watchdog >/dev/null 2>&1; then
+    userdel docker-watchdog >/dev/null 2>&1 || warn "Could not remove installer-created docker-watchdog account."
+  elif [[ "$BROKER_GROUP_ADDED" == true ]] && id docker-watchdog >/dev/null 2>&1; then
+    gpasswd -d docker-watchdog docker-watchdog >/dev/null 2>&1 || warn "Could not remove installer-added broker group membership."
+  fi
+  if [[ "$BROKER_GROUP_CREATED" == true ]] && getent group docker-watchdog >/dev/null 2>&1; then
+    groupdel docker-watchdog >/dev/null 2>&1 || warn "Could not remove installer-created docker-watchdog group."
+  fi
 else
-  warn "Kept /usr/libexec/docker-watchdog because its ownership marker is missing or invalid."
+  warn "Kept broker files, service unit and accounts because the broker ownership marker is missing or invalid."
 fi
-if id docker-watchdog >/dev/null 2>&1; then userdel docker-watchdog >/dev/null 2>&1 || warn "Could not remove dedicated docker-watchdog system account."; fi
-if getent group docker-watchdog >/dev/null 2>&1; then groupdel docker-watchdog >/dev/null 2>&1 || warn "Could not remove dedicated docker-watchdog group."; fi
 success "Removed systemd timer, broker service and dedicated broker files."
 
 if [[ -f "$CRON_FILE" ]]; then
