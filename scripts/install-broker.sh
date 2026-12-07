@@ -62,15 +62,16 @@ if [[ "$SYSTEM_ACCOUNT" == true ]]; then
 else
   id "$CLIENT_USER" >/dev/null 2>&1 || fail "Requested npm client account does not exist: $CLIENT_USER"
 fi
-if ! id -nG "$CLIENT_USER" | tr ' ' '\\n' | grep -Fxq "$GROUP"; then usermod -a -G "$GROUP" "$CLIENT_USER"; GROUP_ADDED=true; fi
+if ! id -nG "$CLIENT_USER" | tr ' ' '\n' | grep -Fxq "$GROUP"; then usermod -a -G "$GROUP" "$CLIENT_USER"; GROUP_ADDED=true; fi
 CLIENT_UID="$(id -u "$CLIENT_USER")"
 SOCKET_GID="$(getent group "$GROUP" | cut -d: -f3)"
 [[ "$CLIENT_UID" =~ ^[0-9]+$ && "$SOCKET_GID" =~ ^[0-9]+$ ]] || fail "Could not resolve broker account IDs."
 
 install -d -o root -g root -m 0755 "$MARKER_DIR"
 install -o root -g root -m 0755 "$BROKER" /usr/libexec/docker-watchdog/broker.py
-printf "docker-watchdog:broker:v1\\n" > /usr/libexec/docker-watchdog/.docker-watchdog-broker
-chmod 0600 /usr/libexec/docker-watchdog/.docker-watchdog-broker
+printf 'docker-watchdog:broker:v1\nuser_created=%s\ngroup_created=%s\ngroup_added=%s\n' "$USER_CREATED" "$GROUP_CREATED" "$GROUP_ADDED" > "$MARKER"
+chown root:root "$MARKER"
+chmod 0600 "$MARKER"
 install -d -o root -g root -m 0755 "$UNIT_DIR"
 cat > "$UNIT_DIR/docker-watchdog-broker.service" <<UNIT
 [Unit]
