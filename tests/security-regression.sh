@@ -30,4 +30,20 @@ source "$ROOT/src/core/logger.sh"
 WATCHDOG_LOG_ENABLED=true WATCHDOG_LOG_LEVEL=DEBUG WATCHDOG_TIMEZONE=UTC WATCHDOG_LOG_FILE="$TMP/watchdog.log"
 if watchdog_log_info "must-not-follow-symlink" >/dev/null 2>&1; then echo "FAIL: logger followed symlink" >&2; exit 1; fi
 [[ "$(<"$TMP/protected")" == protected-content ]]
-echo "PASS: config execution and symlink security regressions"
+# The privileged broker must remain a narrowly scoped Unix-socket service.
+grep -Fq 'CapabilityBoundingSet=CAP_CHOWN' "$ROOT/scripts/install-broker.sh" || {
+  echo "FAIL: broker capability bounding set is missing" >&2; exit 1;
+}
+if grep -Fq 'CAP_DAC_OVERRIDE' "$ROOT/scripts/install-broker.sh"; then
+  echo "FAIL: broker requests unnecessary DAC override capability" >&2; exit 1
+fi
+grep -Fq 'RestrictAddressFamilies=AF_UNIX' "$ROOT/scripts/install-broker.sh" || {
+  echo "FAIL: broker network address families are not restricted" >&2; exit 1;
+}
+grep -Fq 'ProtectSystem=strict' "$ROOT/scripts/install-broker.sh" || {
+  echo "FAIL: broker filesystem protection is missing" >&2; exit 1;
+}
+grep -Fq 'ProtectProc=invisible' "$ROOT/scripts/install-broker.sh" || {
+  echo "FAIL: broker process visibility restriction is missing" >&2; exit 1;
+}
+echo "PASS: config, filesystem and broker service security regressions"
