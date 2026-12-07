@@ -2,16 +2,12 @@
 'use strict';
 
 const fs = require('node:fs');
-const os = require('node:os');
 const path = require('node:path');
 const { spawn } = require('node:child_process');
 
 const packageRoot = path.resolve(__dirname, '..');
 const packagedEntrypoint = path.join(packageRoot, 'docker-watchdog');
-const projectRoot = path.resolve(
-  process.env.DOCKER_WATCHDOG_HOME
-    || path.join(process.env.XDG_DATA_HOME || path.join(os.homedir(), '.local', 'share'), 'docker-watchdog')
-);
+const projectRoot = path.resolve(process.env.DOCKER_WATCHDOG_HOME || '/opt/docker-watchdog');
 const projectEntrypoint = path.join(projectRoot, 'docker-watchdog');
 const templatePath = path.join(projectRoot, '.env.example');
 const configPath = path.join(projectRoot, '.env');
@@ -117,6 +113,35 @@ function ensureProjectLink(name, type) {
   }
 }
 try {
+  const systemMarker = path.join(projectRoot, '.docker-watchdog-install');
+  if (fs.existsSync(systemMarker)) {
+    const markerStat = fs.lstatSync(systemMarker);
+    if (!markerStat.isFile() || markerStat.isSymbolicLink()
+      || fs.readFileSync(systemMarker, 'utf8').trim() !== 'docker-watchdog:system:v1') {
+      throw new Error('Invalid system installation ownership marker: ' + systemMarker);
+    }
+    const stat = fs.lstatSync(projectEntrypoint);
+    if (!stat.isFile() || stat.isSymbolicLink()) {
+      throw new Error('System installation entrypoint is missing or unsafe: ' + projectEntrypoint);
+    }
+    const env = { ...process.env, WATCHDOG_DATA_DIR: projectRoot };
+    const child = spawn('bash', [projectEntrypoint, ...process.argv.slice(2)], {
+      cwd: process.cwd(), env, stdio: 'inherit'
+    });
+    for (const signal of ['SIGINT', 'SIGTERM']) {
+      process.on(signal, () => { if (!child.killed) child.kill(signal); });
+    }
+    child.on('error', error => fatal('could not start system installation runtime', error));
+    child.on('exit', (code, signal) => {
+      process.exitCode = code === null ? (signal === 'SIGINT' ? 130 : 143) : code;
+    });
+    return;
+  }
+} catch (error) {
+  fatal('cannot use system installation at "' + projectRoot + '"', error);
+}
+
+try {
   let projectRootExisted = false;
   try {
     const rootStat = fs.lstatSync(projectRoot);
@@ -135,10 +160,10 @@ try {
   } catch (error) {
     if (error.code !== 'ENOENT') throw error;
   }
-  fs.mkdirSync(projectRoot, { recursive: true, mode: 0o700 });
-  if (!projectRootExisted) fs.chmodSync(projectRoot, 0o700);
+  fs.mkdirSync(projectRoot, { recursive: true, mode: 0o755 });
+  if (!projectRootExisted) fs.chmodSync(projectRoot, 0o755);
   if (fs.realpathSync(projectRoot) !== projectRoot) throw new Error('Project root resolves through a symlink or non-canonical path: ' + projectRoot);
-  for (const [name, type] of [['bootstrap', 'dir'], ['src', 'dir'], ['scripts', 'dir'], ['.env.example', 'file'], ['VERSION', 'file']]) {
+  for (const [name, type] of [['bootstrap', 'dir'], ['src', 'dir'], ['scripts', 'dir'], ['.env.example', 'file'], ['VERSION', 'file'], ['docker-watchdog', 'file']]) {
     ensureProjectLink(name, type);
   }
   if (!fs.existsSync(configPath)) {
@@ -164,24 +189,12 @@ try {
       throw new Error('Invalid npm installation ownership marker: ' + markerPath);
     }
   } else {
-    const markerFd = fs.openSync(markerPath, 'wx', 0o600);
+    const markerFd = fs.openSync(markerPath, 'wx', 0o644);
     try { fs.writeFileSync(markerFd, 'docker-watchdog:npm:v1\n'); fs.fsyncSync(markerFd); }
     finally { fs.closeSync(markerFd); }
   }
 } catch (error) {
   fatal('cannot prepare project root "' + projectRoot + '"', error);
-}
-try {
-  if (fs.existsSync(projectEntrypoint)) {
-    const stat = fs.lstatSync(projectEntrypoint);
-    if (!stat.isFile() || stat.isSymbolicLink()) throw new Error('Refusing to replace non-regular project entrypoint: ' + projectEntrypoint);
-  }
-  const stagedEntrypoint = path.join(projectRoot, '.docker-watchdog.tmp-' + process.pid);
-  fs.copyFileSync(packagedEntrypoint, stagedEntrypoint);
-  fs.chmodSync(stagedEntrypoint, 0o755);
-  fs.renameSync(stagedEntrypoint, projectEntrypoint);
-} catch (error) {
-  fatal('cannot prepare project-root CLI entrypoint', error);
 }
 const env = { ...process.env, WATCHDOG_DATA_DIR: projectRoot };
 const child = spawn('bash', [projectEntrypoint, ...process.argv.slice(2)], {
