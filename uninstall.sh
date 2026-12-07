@@ -7,7 +7,7 @@ SYSTEMD_DIR="${DOCKER_WATCHDOG_SYSTEMD_DIR:-/etc/systemd/system}"
 CRON_FILE="${DOCKER_WATCHDOG_CRON_FILE:-/etc/cron.d/docker-watchdog}"
 SYSTEMCTL_BIN="${DOCKER_WATCHDOG_SYSTEMCTL_BIN:-systemctl}"
 CLI_LINK="$BIN_DIR/docker-watchdog"
-UNINSTALL_LINK="$BIN_DIR/docker-watchdog-uninstall"\nBROKER_MARKER="/usr/libexec/docker-watchdog/.docker-watchdog-broker"\nBROKER_MARKER_VALID=false\nBROKER_USER_CREATED=false\nBROKER_GROUP_CREATED=false\nBROKER_GROUP_ADDED=false\nif [[ -f "$BROKER_MARKER" && ! -L "$BROKER_MARKER" && "$(head -n 1 "$BROKER_MARKER")" == "docker-watchdog:broker:v1" ]]; then\n  BROKER_MARKER_VALID=true\n  while IFS='=' read -r key value; do\n    case "$key:$value" in\n      user_created:true) BROKER_USER_CREATED=true ;;\n      group_created:true) BROKER_GROUP_CREATED=true ;;\n      group_added:true) BROKER_GROUP_ADDED=true ;;\n    esac\n  done < "$BROKER_MARKER"\nfi
+UNINSTALL_LINK="$BIN_DIR/docker-watchdog-uninstall"
 BROKER_MARKER="/usr/libexec/docker-watchdog/.docker-watchdog-broker"
 BROKER_MARKER_VALID=false
 BROKER_USER_CREATED=false
@@ -94,6 +94,13 @@ if [[ "$BROKER_MARKER_VALID" == true ]]; then
 else
   warn "Kept broker files, service unit and accounts because the broker ownership marker is missing or invalid."
 fi
+if [[ "$BROKER_MARKER_VALID" == true ]]; then
+  rm -f -- "$SYSTEMD_DIR/docker-watchdog-broker.service"
+  if [[ -x "$SYSTEMCTL_BIN" || "$(command -v "$SYSTEMCTL_BIN" 2>/dev/null || true)" != "" ]]; then
+    "$SYSTEMCTL_BIN" daemon-reload >/dev/null 2>&1 || true
+    "$SYSTEMCTL_BIN" reset-failed docker-watchdog-broker.service >/dev/null 2>&1 || true
+  fi
+success "Removed owned systemd timer and broker resources."
 success "Removed systemd timer, broker service and dedicated broker files."
 
 if [[ -f "$CRON_FILE" ]]; then
