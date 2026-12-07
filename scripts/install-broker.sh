@@ -45,6 +45,8 @@ SOCKET_GID="$(getent group "$GROUP" | cut -d: -f3)"
 
 install -d -o root -g root -m 0755 /usr/libexec/docker-watchdog
 install -o root -g root -m 0755 "$BROKER" /usr/libexec/docker-watchdog/broker.py
+printf "docker-watchdog:broker:v1\\n" > /usr/libexec/docker-watchdog/.docker-watchdog-broker
+chmod 0600 /usr/libexec/docker-watchdog/.docker-watchdog-broker
 install -d -o root -g root -m 0755 "$UNIT_DIR"
 cat > "$UNIT_DIR/docker-watchdog-broker.service" <<UNIT
 [Unit]
