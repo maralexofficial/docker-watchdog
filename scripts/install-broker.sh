@@ -117,6 +117,3 @@ systemctl daemon-reload
 systemctl enable --now docker-watchdog-broker.service
 printf '[ OK ] Restricted Docker broker installed and started.\n'
 printf '[INFO] Watchdog client UID: %s; broker socket group: %s.\n' "$CLIENT_UID" "$SOCKET_GID"
-printf 'docker-watchdog:broker:v1\nuser_created=%s\ngroup_created=%s\ngroup_added=%s\nclient_user=%s\n' "$USER_CREATED" "$GROUP_CREATED" "$GROUP_ADDED" "$CLIENT_USER" > "$MARKER"
-chown root:root "$MARKER"
-chmod 0600 "$MARKER"
