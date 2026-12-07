@@ -34,10 +34,10 @@ Before staging, the workflow:
 - Runs the complete Bash, Docker/Watchtower mock, SMTP, installer, npm migration and CLI regression suite.
 - Builds the npm package and a source archive from the tagged commit.
 - Generates SHA256SUMS for both artifacts.
-- Runs npm stage publish using the GitHub Actions OIDC identity.
-- Creates the GitHub Release only after staging succeeds, and attaches both archives and the checksum manifest. The release notes explicitly state that npm approval is still pending.
+- Runs npm stage publish using the GitHub Actions OIDC identity when the exact package version is not already publicly available. If that version is already published, staging is skipped on a retry.
+- Creates the GitHub Release if it does not exist. If it already exists, the workflow reuses it and uploads or replaces the source archive, npm archive and checksum manifest without overwriting the release title or notes.
 
-The npm stage is not publicly installable as the requested version until a maintainer reviews and approves it with 2FA. A successful GitHub Actions run therefore means "staged", not "published".
+When a new version is staged, it is not publicly installable until a maintainer reviews and approves it with 2FA. A retry after publication detects the already-public version and skips staging. A successful GitHub Actions run can therefore mean either "staged" or "already published".
 
 The workflow uses full commit SHAs for GitHub Actions dependencies and disables setup-node package-manager caching in the publishing job. It does not update project version files, create tags, or publish anything on a normal push to main.
 
