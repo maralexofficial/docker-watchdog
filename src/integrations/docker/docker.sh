@@ -52,11 +52,11 @@ watchdog_docker_container_state() {
     return 0
   }
   if [[ "$status" != "running" || "$health" == "unhealthy" ]]; then
-    printf 'down\\n'
+    printf 'down\n'
   elif [[ "$health" == "starting" ]]; then
-    printf 'starting\\n'
+    printf 'starting\n'
   else
-    printf 'up\\n'
+    printf 'up\n'
   fi
 }
 
