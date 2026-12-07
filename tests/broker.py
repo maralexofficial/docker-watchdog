@@ -154,7 +154,8 @@ class BrokerProtocolTests(unittest.TestCase):
 
     def test_restart_requires_live_restart_label_before_api_mutation(self):
         class RecordingDocker(BROKER.DockerAPI):
-            def __init__(self):
+            def __init__(self, socket_path, enable_label, restart_label):
+                super().__init__(socket_path, enable_label, restart_label)
                 self.calls = []
             def inspect(self, container_id):
                 self.calls.append(("GET", "inspect", container_id))
