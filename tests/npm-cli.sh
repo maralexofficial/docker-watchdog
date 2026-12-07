@@ -97,10 +97,14 @@ delegation_output="$(DOCKER_WATCHDOG_HOME="$SYSTEM_HOME" node "$ROOT/bin/docker-
 [[ "$delegation_output" == *"SYSTEM_INSTALL_DELEGATION_OK"* ]] || { printf 'FAIL: npm launcher did not delegate to the canonical system installation\\n' >&2; exit 1; }
 [[ ! -e "$SYSTEM_HOME/.docker-watchdog-npm" ]] || { printf 'FAIL: npm launcher created a competing ownership marker\\n' >&2; exit 1; }
 printf 'PASS: npm launcher delegates to the canonical system installation without creating a second runtime\\n'
+# This command is expected to fail for an unprivileged npm invocation.
+# Disable the inherited ERR trap as well as errexit while capturing that status.
+trap - ERR
 set +e
 broker_install_output="$(node "$ROOT/bin/docker-watchdog.js" broker-install 2>&1)"
 broker_install_status=$?
 set -e
+trap npm_cli_test_error ERR
 if [[ "$broker_install_status" -eq 0 || "$broker_install_output" != *"requires root"* ]]; then
   printf 'FAIL: npm broker-install must require an explicit privileged invocation\n' >&2
   exit 1
