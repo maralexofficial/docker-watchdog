@@ -8,7 +8,21 @@ CRON_FILE="${DOCKER_WATCHDOG_CRON_FILE:-/etc/cron.d/docker-watchdog}"
 SYSTEMCTL_BIN="${DOCKER_WATCHDOG_SYSTEMCTL_BIN:-systemctl}"
 CLI_LINK="$BIN_DIR/docker-watchdog"
 UNINSTALL_LINK="$BIN_DIR/docker-watchdog-uninstall"\nBROKER_MARKER="/usr/libexec/docker-watchdog/.docker-watchdog-broker"\nBROKER_MARKER_VALID=false\nBROKER_USER_CREATED=false\nBROKER_GROUP_CREATED=false\nBROKER_GROUP_ADDED=false\nif [[ -f "$BROKER_MARKER" && ! -L "$BROKER_MARKER" && "$(head -n 1 "$BROKER_MARKER")" == "docker-watchdog:broker:v1" ]]; then\n  BROKER_MARKER_VALID=true\n  while IFS='=' read -r key value; do\n    case "$key:$value" in\n      user_created:true) BROKER_USER_CREATED=true ;;\n      group_created:true) BROKER_GROUP_CREATED=true ;;\n      group_added:true) BROKER_GROUP_ADDED=true ;;\n    esac\n  done < "$BROKER_MARKER"\nfi
-
+BROKER_MARKER="/usr/libexec/docker-watchdog/.docker-watchdog-broker"
+BROKER_MARKER_VALID=false
+BROKER_USER_CREATED=false
+BROKER_GROUP_CREATED=false
+BROKER_GROUP_ADDED=false
+if [[ -f "$BROKER_MARKER" && ! -L "$BROKER_MARKER" && "$(head -n 1 "$BROKER_MARKER")" == "docker-watchdog:broker:v1" ]]; then
+  BROKER_MARKER_VALID=true
+  while IFS='=' read -r key value; do
+    case "$key:$value" in
+      user_created:true) BROKER_USER_CREATED=true ;;
+      group_created:true) BROKER_GROUP_CREATED=true ;;
+      group_added:true) BROKER_GROUP_ADDED=true ;;
+    esac
+  done < "$BROKER_MARKER"
+fi
 info() { printf '[INFO] %s\n' "$*"; }
 success() { printf '[ OK ] %s\n' "$*"; }
 warn() { printf '[WARN] %s\n' "$*" >&2; }
@@ -62,15 +76,11 @@ if ! IFS= read -r confirmation; then fail "No confirmation received; nothing was
 
 if [[ -x "$SYSTEMCTL_BIN" || "$(command -v "$SYSTEMCTL_BIN" 2>/dev/null || true)" != "" ]]; then
   "$SYSTEMCTL_BIN" disable --now docker-watchdog.timer >/dev/null 2>&1 || true
-  "$SYSTEMCTL_BIN" disable --now docker-watchdog-broker.service >/dev/null 2>&1 || true
+  if [[ "$BROKER_MARKER_VALID" == true ]]; then "$SYSTEMCTL_BIN" disable --now docker-watchdog-broker.service >/dev/null 2>&1 || true; fi
   "$SYSTEMCTL_BIN" stop docker-watchdog.service >/dev/null 2>&1 || true
 fi
 
-rm -f -- "$SYSTEMD_DIR/docker-watchdog.timer" "$SYSTEMD_DIR/docker-watchdog.service"\nif [[ "$BROKER_MARKER_VALID" == true ]]; then rm -f -- "$SYSTEMD_DIR/docker-watchdog-broker.service"; fi
-if [[ -x "$SYSTEMCTL_BIN" || "$(command -v "$SYSTEMCTL_BIN" 2>/dev/null || true)" != "" ]]; then
-  "$SYSTEMCTL_BIN" daemon-reload >/dev/null 2>&1 || true
-  "$SYSTEMCTL_BIN" reset-failed docker-watchdog.service >/dev/null 2>&1 || true\n  if [[ "$BROKER_MARKER_VALID" == true ]]; then "$SYSTEMCTL_BIN" reset-failed docker-watchdog-broker.service >/dev/null 2>&1 || true; fi
-fi
+rm -f -- "$SYSTEMD_DIR/docker-watchdog.timer" "$SYSTEMD_DIR/docker-watchdog.service"
 if [[ "$BROKER_MARKER_VALID" == true ]]; then
   rm -rf -- /usr/libexec/docker-watchdog
   if [[ "$BROKER_USER_CREATED" == true ]] && id docker-watchdog >/dev/null 2>&1; then
