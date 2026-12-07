@@ -13,7 +13,7 @@ SPEC.loader.exec_module(BROKER)
 
 class BrokerProtocolTests(unittest.TestCase):
     def setUp(self):
-        self.broker = BROKER.ActionBroker("/unused", os.getuid())
+        self.broker = BROKER.ActionBroker("/unused", os.getuid(), "watchdog.enable", "watchdog.restart")
 
     def test_only_three_actions_are_exposed(self):
         class FakeDocker:
@@ -27,6 +27,10 @@ class BrokerProtocolTests(unittest.TestCase):
             self.broker.dispatch({"action": "exec", "command": "id"})
         with self.assertRaises(BROKER.BrokerError):
             self.broker.dispatch({"action": "inspect", "id": "a" * 64, "extra": True})
+
+    def test_custom_label_policy_is_validated(self):
+        self.assertEqual(BROKER.LABEL_PATTERN.fullmatch("custom.monitor").group(0), "custom.monitor")
+        self.assertIsNone(BROKER.LABEL_PATTERN.fullmatch("bad label"))
 
     def test_invalid_container_ids_are_rejected(self):
         with self.assertRaises(BROKER.BrokerError):
