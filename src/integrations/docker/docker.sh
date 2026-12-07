@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 
+: "${WATCHDOG_ROOT:=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../../.." && pwd -P)}"
 : "${WATCHDOG_BROKER_SOCKET:=/run/docker-watchdog/broker.sock}"
 : "${WATCHDOG_BROKER_CLIENT:=${WATCHDOG_ROOT}/src/integrations/docker/broker_client.py}"
 : "${WATCHDOG_PYTHON_BIN:=python3}"
