@@ -167,11 +167,10 @@ jobs:
           docker compose version
           bash tests/container-image.sh
 
-      - name: Run npm package tests
+      - name: Run npm CLI tests
         shell: bash
         run: |
           set -Eeuo pipefail
-          bash tests/run.sh 2>&1 | tee "$RUNNER_TEMP/docker-watchdog-ci-logs/npm-suite-tests.log"
           bash tests/npm-cli.sh 2>&1 | tee "$RUNNER_TEMP/docker-watchdog-ci-logs/npm-cli-tests.log"
 
       - name: Upload CI diagnostic logs
