@@ -16,7 +16,7 @@ The current system and npm profiles already keep mutable data outside packaged a
 
 | Data class | Current location | Contents | Current behavior |
 |---|---|---|---|
-| Configuration | Project root ` .env` (without the leading display space) | Labels, policies and notification credentials | Separate from package code; npm schema migration preserves existing values and writes a private backup before migration |
+| Configuration | Project-root `.env` | Labels, policies and notification credentials | Separate from package code; npm schema migration preserves existing values and writes a private backup before migration |
 | Operational state | `var/states/` (configurable via `WATCHDOG_STATE_DIR`) | Per-container state, restart counters/cooldowns and active outage/maintenance timestamps | Individual state files are written through a temporary file and rename; file mode is set to `0600` |
 | Daily event history | `var/states/reports/YYYY-MM-DD.tsv` | Down/recovery/restart/maintenance events and durations | Append-based TSV journals; retention defaults to 90 days |
 | Report metadata | State key `daily-report` under `WATCHDOG_STATE_DIR` | Last successfully reported day | Stored using the state-file mechanism; failed delivery remains eligible for retry |
