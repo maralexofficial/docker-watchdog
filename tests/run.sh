@@ -124,41 +124,10 @@ pass "ntfy HTTP transport with mocked curl"
   pass "process lock contention and release"
 )
 (
-  source "$ROOT/src/core/logger.sh"
-  source "$ROOT/src/core/errors.sh"
-  source "$ROOT/src/integrations/docker/docker.sh"
-  export WATCHDOG_LOG_FILE="$TEMP_DIR/docker/watchdog.log"
-  mkdir -p "$TEMP_DIR/docker"
-  cat > "$TEMP_DIR/docker/mock-docker" <<'DOCKER'
-#!/usr/bin/env bash
-case "$1" in
-  info) [[ "${MOCK_DOCKER_FAIL_INFO:-false}" != true ]] ;;
-  ps) [[ "$*" == *"label=watchdog.enable=true"* ]] && printf 'container-123\n' ;;
-  inspect)
-    format="$3"
-    case "$format" in
-      '{{.Name}}') printf '/web\n' ;;
-      '{{.State.Status}}') printf 'running\n' ;;
-      '{{if .State.Health}}{{.State.Health.Status}}{{else}}none{{end}}') printf 'healthy\n' ;;
-      *) printf 'true\n' ;;
-    esac
-    ;;
-  restart) [[ "$2" == container-123 ]] ;;
-  *) exit 64 ;;
-esac
-DOCKER
-  chmod +x "$TEMP_DIR/docker/mock-docker"
-  WATCHDOG_DOCKER_BIN="$TEMP_DIR/docker/mock-docker"
-  [[ "$(watchdog_docker_list_monitored watchdog.enable)" == "container-123" ]] || fail "Docker monitored-container query"
-  [[ "$(watchdog_docker_container_name container-123)" == "web" ]] || fail "Docker container name inspection"
-  [[ "$(watchdog_docker_container_state container-123)" == "up" ]] || fail "Docker container state inspection"
-  [[ "$(watchdog_docker_container_label container-123 watchdog.restart)" == "true" ]] || fail "Docker label inspection"
-  watchdog_docker_daemon_available || fail "Docker daemon availability"
-  watchdog_docker_restart container-123 || fail "Docker restart command"
-  export MOCK_DOCKER_FAIL_INFO=true
-  if watchdog_docker_daemon_available; then fail "Docker daemon failure was not propagated"; fi
-  pass "Docker integration adapter with mocked CLI"
+  bash "$ROOT/tests/docker-lifecycle.sh" || fail "broker Docker lifecycle integration"
 )
+pass "Docker broker integration adapter"
+
 (
   source "$ROOT/src/core/logger.sh"
   source "$ROOT/src/integrations/watchtower/watchtower.sh"
