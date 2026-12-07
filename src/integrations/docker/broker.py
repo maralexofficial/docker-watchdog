@@ -21,12 +21,34 @@ class BrokerError(Exception):
     pass
 
 
+def peer_credentials(conn):
+    """Return kernel-authenticated Linux peer credentials for a Unix socket."""
+    raw = conn.getsockopt(socket.SOL_SOCKET, socket.SO_PEERCRED, struct.calcsize("3i"))
+    return struct.unpack("3i", raw)
+
+
+def reject_duplicate_json_keys(pairs):
+    """Reject ambiguous JSON objects instead of silently accepting the last key."""
+    result = {}
+    for key, value in pairs:
+        if key in result:
+            raise BrokerError("Duplicate JSON object key")
+        result[key] = value
+    return result
+
+
 class UnixHTTPConnection(http.client.HTTPConnection):
     def __init__(self, path, timeout=5):
         super().__init__("localhost", timeout=timeout)
         self.socket_path = path
 
     def connect(self):
+        try:
+            socket_stat = os.stat(self.socket_path, follow_symlinks=False)
+        except OSError as exc:
+            raise BrokerError("Docker Engine socket is unavailable") from exc
+        if not stat.S_ISSOCK(socket_stat.st_mode) or socket_stat.st_uid != 0:
+            raise BrokerError("Docker Engine endpoint must be a root-owned Unix socket")
         sock = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
         sock.settimeout(self.timeout)
         sock.connect(self.socket_path)
@@ -157,7 +179,7 @@ class ActionBroker:
                 with conn:
                     conn.settimeout(3)
                     try:
-                        peer_pid, peer_uid, _peer_gid = struct.unpack("3i", conn.getsockopt(socket.SOL_SOCKET, socket.SO_PEERCRED, 12))
+                        _peer_pid, peer_uid, _peer_gid = peer_credentials(conn)
                         if peer_uid != self.client_uid:
                             raise BrokerError("Unauthorized broker client")
                         chunks = []
@@ -178,7 +200,7 @@ class ActionBroker:
                         raw = b"".join(chunks)
                         if not raw.endswith(b"\n"):
                             raise BrokerError("Incomplete request")
-                        request = json.loads(raw[:-1].decode("utf-8"))
+                        request = json.loads(raw[:-1].decode("utf-8"), object_pairs_hook=reject_duplicate_json_keys)
                         result = self.dispatch(request)
                         payload = {"ok": True, "result": result}
                     except Exception as exc:
@@ -208,6 +230,10 @@ def main():
         parser.error("Broker socket must be directly inside /run/docker-watchdog")
     if not LABEL_PATTERN.fullmatch(args.enable_label) or not LABEL_PATTERN.fullmatch(args.restart_label) or args.enable_label == args.restart_label:
         parser.error("Docker label names must be distinct valid label keys")
+    if not (0 <= args.client_uid <= 2147483647):
+        parser.error("--client-uid must be a non-negative Linux UID")
+    if not (0 <= args.socket_group <= 2147483647):
+        parser.error("--socket-group must be a non-negative Linux GID")
     if os.geteuid() != 0:
         print("Broker must run as root", file=sys.stderr)
         return 1
