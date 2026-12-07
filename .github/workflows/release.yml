@@ -42,6 +42,15 @@ jobs:
           registry-url: "https://registry.npmjs.org"
           package-manager-cache: false
 
+      - name: Remove deprecated runner-level npm setting
+        shell: bash
+        run: |
+          # setup-node may leave this deprecated key in the ephemeral runner's user config.
+          # Remove only that key; preserve registry and authentication settings.
+          if [[ -f "$HOME/.npmrc" ]]; then
+            sed -i '/^[[:space:]]*always-auth[[:space:]]*=/d' "$HOME/.npmrc"
+          fi
+
       - name: Install npm with staged publishing support
         run: npm install --global npm@11.21.3
 
