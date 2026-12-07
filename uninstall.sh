@@ -71,7 +71,11 @@ if [[ -x "$SYSTEMCTL_BIN" || "$(command -v "$SYSTEMCTL_BIN" 2>/dev/null || true)
   "$SYSTEMCTL_BIN" daemon-reload >/dev/null 2>&1 || true
   "$SYSTEMCTL_BIN" reset-failed docker-watchdog.service docker-watchdog-broker.service >/dev/null 2>&1 || true
 fi
-rm -rf -- /usr/libexec/docker-watchdog
+if [[ -f /usr/libexec/docker-watchdog/.docker-watchdog-broker && ! -L /usr/libexec/docker-watchdog/.docker-watchdog-broker && "$(< /usr/libexec/docker-watchdog/.docker-watchdog-broker)" == "docker-watchdog:broker:v1" ]]; then
+  rm -rf -- /usr/libexec/docker-watchdog
+else
+  warn "Kept /usr/libexec/docker-watchdog because its ownership marker is missing or invalid."
+fi
 if id docker-watchdog >/dev/null 2>&1; then userdel docker-watchdog >/dev/null 2>&1 || warn "Could not remove dedicated docker-watchdog system account."; fi
 if getent group docker-watchdog >/dev/null 2>&1; then groupdel docker-watchdog >/dev/null 2>&1 || warn "Could not remove dedicated docker-watchdog group."; fi
 success "Removed systemd timer, broker service and dedicated broker files."
