@@ -31,6 +31,9 @@ WATCHDOG_LOG_ENABLED=true WATCHDOG_LOG_LEVEL=DEBUG WATCHDOG_TIMEZONE=UTC WATCHDO
 if watchdog_log_info "must-not-follow-symlink" >/dev/null 2>&1; then echo "FAIL: logger followed symlink" >&2; exit 1; fi
 [[ "$(<"$TMP/protected")" == protected-content ]]
 # The privileged broker must remain a narrowly scoped Unix-socket service.
+grep -Fq 'SupplementaryGroups=docker' "$ROOT/scripts/install-broker.sh" || {
+  echo "FAIL: broker Docker socket group access is missing" >&2; exit 1;
+}
 grep -Fq 'CapabilityBoundingSet=CAP_CHOWN' "$ROOT/scripts/install-broker.sh" || {
   echo "FAIL: broker capability bounding set is missing" >&2; exit 1;
 }
