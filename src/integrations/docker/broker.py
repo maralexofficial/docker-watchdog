@@ -169,13 +169,13 @@ class ActionBroker:
                             total += len(chunk)
                             if total > MAX_REQUEST:
                                 raise BrokerError("Invalid request size")
-                            if b"\\n" in chunk:
+                            if b"\n" in chunk:
                                 joined = b"".join(chunks)
-                                if joined.count(b"\\n") != 1 or not joined.endswith(b"\\n"):
+                                if joined.count(b"\n") != 1 or not joined.endswith(b"\n"):
                                     raise BrokerError("Invalid request framing")
                                 break
                         raw = b"".join(chunks)
-                        if not raw.endswith(b"\\n"):
+                        if not raw.endswith(b"\n"):
                             raise BrokerError("Incomplete request")
                         request = json.loads(raw[:-1].decode("utf-8"))
                         result = self.dispatch(request)
@@ -185,7 +185,7 @@ class ActionBroker:
                     encoded = json.dumps(payload, separators=(",", ":")).encode("utf-8")
                     if len(encoded) > MAX_RESPONSE:
                         encoded = b'{"ok":false,"error":"Response too large"}'
-                    conn.sendall(encoded + b"\\n")
+                    conn.sendall(encoded + b"\n")
         finally:
             server.close()
             try:

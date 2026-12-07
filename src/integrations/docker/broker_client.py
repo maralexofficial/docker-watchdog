@@ -16,7 +16,7 @@ def call(path, request):
     sock.settimeout(5)
     try:
         sock.connect(path)
-        sock.sendall(payload + b"\\n")
+        sock.sendall(payload + b"\n")
         chunks = []
         total = 0
         while True:
@@ -27,9 +27,9 @@ def call(path, request):
             total += len(chunk)
             if total > MAX_RESPONSE:
                 raise RuntimeError("Broker response exceeded the size limit")
-            if b"\\n" in chunk:
+            if b"\n" in chunk:
                 joined = b"".join(chunks)
-                if joined.count(b"\\n") != 1 or not joined.endswith(b"\\n"):
+                if joined.count(b"\n") != 1 or not joined.endswith(b"\n"):
                     raise RuntimeError("Invalid broker response framing")
                 break
         raw = b"".join(chunks)[:-1]
