@@ -48,6 +48,7 @@ jobs:
             "docker/entrypoint.sh"
             "docker/container.env.example"
             "tests/container-image.sh"
+            "tests/container-broker-smoke.py"
             "docs/CONTAINER.md"
             "install.sh"
             "scripts/install-broker.sh"
@@ -130,7 +131,7 @@ jobs:
           bash -n uninstall.sh
 
       - name: Validate Python broker syntax
-        run: python3 -m py_compile src/integrations/docker/broker.py src/integrations/docker/broker_client.py tests/broker.py
+        run: python3 -m py_compile src/integrations/docker/broker.py src/integrations/docker/broker_client.py tests/broker.py tests/container-broker-smoke.py
 
       - name: Prepare CI diagnostic logs
         run: mkdir -p "$RUNNER_TEMP/docker-watchdog-ci-logs"
