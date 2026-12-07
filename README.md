@@ -37,7 +37,7 @@ It is designed for Linux hosts and complements Docker and Watchtower; it does no
 - curl when ntfy or SMTP delivery is enabled.
 - Node.js 22 or newer for the npm distribution.
 
-Docker Watchdog does not install Docker, configure Docker permissions or create a scheduler for npm installations.
+All installation methods use the same canonical project root: `/opt/docker-watchdog`. The global npm package is an alternative CLI/runtime distribution, not a separate per-user data layout. It delegates to an existing system installation when the system installer owns that root.
 
 ## Installation
 
@@ -64,6 +64,26 @@ sudo docker-watchdog check
 ```
 
 For reproducible deployments, pin the installer to a full commit SHA rather than mutable main. See [reproducible installer source selection](docs/RELEASING.md#reproducible-installer-source-selection).
+
+### Alternative: global npm package
+
+The npm package uses the same canonical project root and broker as the system installer. Install the package globally, then initialize the shared project root from the repository installer (the installer detects and preserves an existing npm package):
+
+```bash
+sudo npm install --global @maralexofficial/docker-watchdog@1.0.0
+curl -fsSL https://raw.githubusercontent.com/maralexofficial/docker-watchdog/main/install.sh | sudo bash
+```
+
+Both methods use:
+- Project, configuration, state and logs: `/opt/docker-watchdog`
+- CLI: `/usr/local/bin/docker-watchdog`
+- Broker program: `/usr/libexec/docker-watchdog/broker.py`
+- Broker socket: `/run/docker-watchdog/broker.sock`
+- systemd units: `/etc/systemd/system/docker-watchdog*.service` and `docker-watchdog.timer`
+
+The npm launcher defaults to `/opt/docker-watchdog`. When the system installer owns that directory, the npm command delegates to its installed runtime instead of creating a second project tree. Do not set `DOCKER_WATCHDOG_HOME` or `XDG_DATA_HOME` to a different location for a production installation.
+
+The system installer remains responsible for creating the restricted broker, the dedicated runtime account and the selected scheduler. Installing or updating the npm package does not independently create another broker or timer. Use the same system uninstaller for either distribution.
 
 ### Container image (P3)
 
@@ -253,81 +273,21 @@ sudo docker-watchdog status
 sudo docker-watchdog check
 ```
 
-For npm, run as the installing user without sudo.
+For either distribution, use the same system account and commands shown above. The broker authorizes the dedicated `docker-watchdog` runtime account; do not run monitoring checks as an unrelated npm user.
 
 ## Scheduling
 The system installer configures either systemd or cron. Do not enable both for one installation.
 
-For npm, configure an external scheduler if recurring checks are required. The following systemd example assumes the package was installed globally by root.
-
-Create /etc/systemd/system/docker-watchdog.service:
-
-```ini
-[Unit]
-Description=Docker Watchdog (npm installation)
-Requires=docker.service
-After=docker.service
-
-[Service]
-Type=oneshot
-User=root
-Environment=HOME=/root
-ExecStart=/usr/local/bin/docker-watchdog check
-```
-
-Use the actual absolute path returned by command -v docker-watchdog. If XDG_DATA_HOME or DOCKER_WATCHDOG_HOME is set, pass the same value to the service.
-
-Create /etc/systemd/system/docker-watchdog.timer:
-
-```ini
-[Unit]
-Description=Run Docker Watchdog every minute
-
-[Timer]
-OnBootSec=1min
-OnUnitActiveSec=1min
-Persistent=true
-Unit=docker-watchdog.service
-
-[Install]
-WantedBy=timers.target
-```
-
-Enable it:
-
-```bash
-sudo systemctl daemon-reload
-sudo systemctl enable --now docker-watchdog.timer
-sudo systemctl status docker-watchdog.timer
-sudo journalctl -u docker-watchdog.service -f
-```
-
-Alternatively, create /etc/cron.d/docker-watchdog (do not use cron alongside the systemd timer):
-
-```cron
-SHELL=/bin/bash
-PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
-HOME=/root
-
-* * * * * root /usr/local/bin/docker-watchdog check
-```
-
-The scheduler must run as the npm installation user and use the same project-root environment as the interactive installation.
+The systemd timer or cron scheduler is configured by the common system installer for both distributions. Do not create a second scheduler manually. The selected scheduler always invokes `/usr/local/bin/docker-watchdog` with the shared `/opt/docker-watchdog` project root.
 
 ## Uninstallation
-Stop any external npm scheduler first; the npm uninstaller does not manage systemd units or cron files.
+Use the common system uninstaller regardless of whether the runtime was initially installed from the source installer or the npm distribution:
 
-System installation:
 ```bash
 sudo docker-watchdog-uninstall
 ```
 
-npm installation:
-```bash
-docker-watchdog-uninstall
-```
-
-Both uninstallers show affected paths and require the exact confirmation REMOVE. Uninstallation permanently deletes local configuration and runtime data. Back up anything needed before confirming. Neither uninstaller removes or modifies Docker containers, images, volumes or Docker daemon configuration.
+It removes the shared project root, scheduler, CLI links and broker resources only after explicit `REMOVE` confirmation. This includes `.env` credentials, logs and runtime state. Docker containers, images, volumes and Docker daemon configuration are not modified.
 
 ## Development and releases
 Run the test suite:
