@@ -54,9 +54,9 @@ The migration runs automatically before the Bash runtime starts. You do not need
 | Variable | Default | Description |
 |---|---|---|
 | `WATCHDOG_DATA_DIR` | Project root | Base directory for relative runtime paths. Set internally by the npm launcher; normally leave this at its default. |\n| `WATCHDOG_BROKER_SOCKET` | `/run/docker-watchdog/broker.sock` | Unix socket for the restricted Docker action broker. Must be directly inside `/run/docker-watchdog`; the Watchdog process does not access the Docker socket. |
+| `WATCHDOG_BROKER_SOCKET` | `/run/docker-watchdog/broker.sock` | Unix socket for the restricted Docker action broker. Must be directly inside `/run/docker-watchdog`; the Watchdog process does not access the Docker socket. |
 | `WATCHDOG_LABEL` | `watchdog.enable` | Docker label used to select containers for monitoring. Only containers with this label set to the literal value `true` are monitored. |
 | `WATCHDOG_RESTART_LABEL` | `watchdog.restart` | Per-container opt-in label for automatic recovery. A value of `true` allows restart attempts; missing or any other value disables automatic restarts. |
-| `WATCHDOG_DOCKER_BIN` | `docker` | Docker-compatible CLI executable. Change this only when deliberately using a compatible wrapper or test executable. |
 | `WATCHDOG_STATE_DIR` | `./var/states` | Directory for persistent container states, recovery counters, active outage/maintenance timestamps and daily event journals. Daily journals are retained for 90 days. Relative paths are resolved from the project root. |
 | `WATCHDOG_LOG_ENABLED` | `true` | Enables the technical application logger. Set to `false` to disable its console and file output. |
 | `WATCHDOG_LOG_FILE` | `./log/watchdog.log` | Technical application log. The default resolves to the project root's `log/` directory for every installation type. |
