@@ -199,7 +199,12 @@ jobs:
           for (const forbidden of [".env", "install.sh", "tests/run.sh", ".github/workflows/ci.yml"]) {
             if (files.has(forbidden)) throw new Error("npm package unexpectedly contains " + forbidden);
           }
-          process.stdout.write("npm package file manifest validated (" + files.size + " files).\n");
+          for (const path of files) {
+            if (path.includes("/__pycache__/") || path.endsWith(".pyc") || path.endsWith(".pyo")) {
+              throw new Error("npm package unexpectedly contains generated Python bytecode: " + path);
+            }
+          }
+          process.stdout.write("npm package file manifest validated (" + files.size + " files).\\n");
           NODE
 
       - name: Test installation from packed npm archive
