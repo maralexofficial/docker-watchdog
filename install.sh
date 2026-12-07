@@ -69,6 +69,7 @@ fi
 [[ -f "$SOURCE_ROOT/.env.example" ]] || fail "The configuration template .env.example is missing."
 [[ -f "$SOURCE_ROOT/VERSION" ]] || fail "The VERSION file is missing."
 [[ -f "$SOURCE_ROOT/uninstall.sh" ]] || fail "The uninstaller is missing."
+[[ -f "$SOURCE_ROOT/scripts/install-broker.sh" ]] || fail "The restricted Docker broker installer is missing."
 
 if [[ "${DOCKER_WATCHDOG_TEST_INSTALL:-false}" != "true" ]]; then
   [[ "$INSTALL_DIR" == "/opt/docker-watchdog" ]] || fail "Refusing a non-standard installation directory outside test mode: $INSTALL_DIR"
@@ -111,6 +112,12 @@ if [[ ! -e "$INSTALL_DIR/.env" ]]; then
 else
   chmod 0600 "$INSTALL_DIR/.env"
   success "Existing configuration preserved: $INSTALL_DIR/.env"
+fi
+
+if [[ "${DOCKER_WATCHDOG_TEST_INSTALL:-false}" != "true" ]]; then
+  command -v systemctl >/dev/null 2>&1 || fail "systemd is required to install the restricted Docker broker service."
+  chmod 0755 "$INSTALL_DIR/scripts/install-broker.sh"
+  DOCKER_WATCHDOG_INSTALL_DIR="$INSTALL_DIR" "$INSTALL_DIR/scripts/install-broker.sh"
 fi
 
 install -d -m 0755 "$BIN_DIR"
@@ -175,7 +182,8 @@ After=docker.service
 
 [Service]
 Type=oneshot
-User=root
+User=docker-watchdog
+Group=docker-watchdog
 WorkingDirectory=$INSTALL_DIR
 ExecStart=$TARGET check
 UNIT
@@ -202,7 +210,7 @@ UNIT
     rm -f -- "$SYSTEMD_DIR/docker-watchdog.timer" "$SYSTEMD_DIR/docker-watchdog.service"
     if [[ "$systemctl_available" == true ]]; then "$SYSTEMCTL_BIN" daemon-reload >/dev/null 2>&1 || true; fi
     install -d -m 0755 "$(dirname "$CRON_FILE")"
-    printf 'SHELL=/bin/bash\nPATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin\n* * * * * root %s check\n' "$TARGET" > "$CRON_FILE"
+    printf 'SHELL=/bin/bash\nPATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin\n* * * * * docker-watchdog %s check\n' "$TARGET" > "$CRON_FILE"
     chmod 0644 "$CRON_FILE"
     success "Cron schedule installed (one check per minute)."
     ;;
@@ -220,7 +228,7 @@ esac
 success "Installed Docker Watchdog $(<"$INSTALL_DIR/VERSION")."
 success "Command: $TARGET"
 success "Uninstaller: $UNINSTALL_TARGET"
-if command -v docker >/dev/null 2>&1; then success "Docker CLI detected."; else warn "Docker CLI was not found. Install Docker before running monitoring checks."; fi
+success "Docker action broker configured; Watchdog runs without Docker socket access."
 printf '\nNext steps:\n'
 printf '  1. Review configuration: sudo nano %s/.env\n' "$INSTALL_DIR"
 printf '  2. Check installation:   sudo docker-watchdog status\n'
