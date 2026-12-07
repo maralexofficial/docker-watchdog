@@ -1,0 +1,52 @@
+services:
+  docker-watchdog:
+    image: ${WATCHDOG_IMAGE:-ghcr.io/maralexofficial/docker-watchdog:0.14.0}
+    build:
+      context: .
+      args:
+        WATCHDOG_UID: ${WATCHDOG_CONTAINER_UID:-10001}
+        WATCHDOG_GID: ${WATCHDOG_CONTAINER_GID:-10001}
+    container_name: docker-watchdog
+    restart: unless-stopped
+    user: "${WATCHDOG_CONTAINER_UID:-10001}:${WATCHDOG_CONTAINER_GID:-10001}"
+    group_add:
+      - "${WATCHDOG_BROKER_GID:?Set WATCHDOG_BROKER_GID to the host docker-watchdog socket group GID}"
+    userns_mode: host
+    read_only: true
+    init: true
+    stop_grace_period: 30s
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    pids_limit: 64
+    mem_limit: 128m
+    cpus: 0.50
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,nodev,size=16m,mode=1777
+    environment:
+      WATCHDOG_CHECK_INTERVAL: ${WATCHDOG_CHECK_INTERVAL:-60}
+      WATCHDOG_TIMEZONE: ${WATCHDOG_TIMEZONE:-Europe/Berlin}
+    volumes:
+      - type: bind
+        source: ${WATCHDOG_CONFIG_FILE:-./.env}
+        target: /opt/docker-watchdog/.env
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ${WATCHDOG_STATE_PATH:-./var}
+        target: /opt/docker-watchdog/var
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ${WATCHDOG_LOG_PATH:-./log}
+        target: /opt/docker-watchdog/log
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ${WATCHDOG_BROKER_SOCKET_HOST:-/run/docker-watchdog/broker.sock}
+        target: /run/docker-watchdog/broker.sock
+        read_only: true
+        bind:
+          create_host_path: false
