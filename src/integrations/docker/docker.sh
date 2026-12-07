@@ -44,11 +44,11 @@ watchdog_docker_container_name() {
 watchdog_docker_container_state() {
   local container_id="$1" status health
   status="$(watchdog_docker_call inspect "$container_id" --field status)" || {
-    printf 'unknown\\n'
+    printf 'unknown\n'
     return 0
   }
   health="$(watchdog_docker_call inspect "$container_id" --field health)" || {
-    printf 'unknown\\n'
+    printf 'unknown\n'
     return 0
   }
   if [[ "$status" != "running" || "$health" == "unhealthy" ]]; then
