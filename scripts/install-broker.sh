@@ -14,6 +14,7 @@ GROUP_CREATED=false
 USER_CREATED=false
 GROUP_ADDED=false
 SYSTEM_ACCOUNT=true
+[[ "$CLIENT_USER" =~ ^[a-z_][a-z0-9_-]*[$]?$ ]] || fail "Invalid broker client account name."
 if [[ "$CLIENT_USER" != "docker-watchdog" ]]; then SYSTEM_ACCOUNT=false; fi
 
 fail() { printf '[FAIL] %s\n' "$*" >&2; exit 1; }
@@ -69,7 +70,7 @@ SOCKET_GID="$(getent group "$GROUP" | cut -d: -f3)"
 
 install -d -o root -g root -m 0755 "$MARKER_DIR"
 install -o root -g root -m 0755 "$BROKER" /usr/libexec/docker-watchdog/broker.py
-printf 'docker-watchdog:broker:v1\nuser_created=%s\ngroup_created=%s\ngroup_added=%s\n' "$USER_CREATED" "$GROUP_CREATED" "$GROUP_ADDED" > "$MARKER"
+printf 'docker-watchdog:broker:v1\nuser_created=%s\ngroup_created=%s\ngroup_added=%s\nclient_user=%s\n' "$USER_CREATED" "$GROUP_CREATED" "$GROUP_ADDED" "$CLIENT_USER" > "$MARKER"
 chown root:root "$MARKER"
 chmod 0600 "$MARKER"
 install -d -o root -g root -m 0755 "$UNIT_DIR"
@@ -116,6 +117,6 @@ systemctl daemon-reload
 systemctl enable --now docker-watchdog-broker.service
 printf '[ OK ] Restricted Docker broker installed and started.\n'
 printf '[INFO] Watchdog client UID: %s; broker socket group: %s.\n' "$CLIENT_UID" "$SOCKET_GID"
-printf 'docker-watchdog:broker:v1\nuser_created=%s\ngroup_created=%s\ngroup_added=%s\n' "$USER_CREATED" "$GROUP_CREATED" "$GROUP_ADDED" > "$MARKER"
+printf 'docker-watchdog:broker:v1\nuser_created=%s\ngroup_created=%s\ngroup_added=%s\nclient_user=%s\n' "$USER_CREATED" "$GROUP_CREATED" "$GROUP_ADDED" "$CLIENT_USER" > "$MARKER"
 chown root:root "$MARKER"
 chmod 0600 "$MARKER"
