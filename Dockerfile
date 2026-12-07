@@ -40,8 +40,8 @@ RUN chmod 0555 /usr/local/bin/docker-watchdog-entrypoint \
     && install -d -o "${WATCHDOG_UID}" -g "${WATCHDOG_GID}" -m 0750 \
        /opt/docker-watchdog/var/states /opt/docker-watchdog/var/maintenance \
        /opt/docker-watchdog/log /run/docker-watchdog /tmp \
-    && touch /opt/docker-watchdog/.env \
-    && chmod 000 /opt/docker-watchdog/.env
+    && touch /opt/docker-watchdog/.env /run/docker-watchdog/broker.sock \
+    && chmod 000 /opt/docker-watchdog/.env /run/docker-watchdog/broker.sock
 
 USER ${WATCHDOG_UID}:${WATCHDOG_GID}
 STOPSIGNAL SIGTERM
