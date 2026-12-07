@@ -137,8 +137,8 @@ while (($#)); do
 done
 [[ "${MOCK_INSPECT_FAIL:-false}" != true ]] || exit 1
 case "$field" in
-  status) printf '%s\\n' "${MOCK_STATUS:-running}" ;;
-  health) printf '%s\\n' "${MOCK_HEALTH:-none}" ;;
+  status) printf '%s\n' "${MOCK_STATUS:-running}" ;;
+  health) printf '%s\n' "${MOCK_HEALTH:-none}" ;;
   *) exit 64 ;;
 esac
 BROKER
