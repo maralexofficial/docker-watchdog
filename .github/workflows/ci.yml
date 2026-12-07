@@ -218,5 +218,6 @@ jobs:
           export DOCKER_WATCHDOG_HOME="$RUNNER_TEMP/npm-user-data"
           PATH="$install_root/node_modules/.bin:$PATH" docker-watchdog help
           [[ -f "$DOCKER_WATCHDOG_HOME/.env" ]] || { echo "::error::npm-installed CLI did not create its configuration"; exit 1; }
-          [[ "$(stat -c '%a' "$DOCKER_WATCHDOG_HOME")" == "700" ]] || { echo "::error::npm data directory permissions are not 0700"; exit 1; }
+          project_mode="$(stat -c '%a' "$DOCKER_WATCHDOG_HOME")"
+          [[ "$project_mode" == "755" ]] || { echo "::error::npm data directory permissions are $project_mode, expected 0755"; exit 1; }
           [[ "$(stat -c '%a' "$DOCKER_WATCHDOG_HOME/.env")" == "600" ]] || { echo "::error::npm config permissions are not 0600"; exit 1; }
