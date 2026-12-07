@@ -12,7 +12,7 @@ import sys
 import urllib.parse
 
 MAX_REQUEST = 4096
-MAX_RESPONSE = 65536
+MAX_RESPONSE = 1048576
 CONTAINER_ID = re.compile(r"^[0-9a-f]{12,64}$")
 LABEL_PATTERN = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.-]{0,127}$")
 
@@ -204,7 +204,7 @@ def main():
     parser.add_argument("--enable-label", default="watchdog.enable")
     parser.add_argument("--restart-label", default="watchdog.restart")
     args = parser.parse_args()
-    if not LABEL_PATTERN.fullmatch(args.enable_label) or not LABEL_PATTERN.fullmatch(args.restart_label) or args.enable_label == args.restart_label:
+    if not re.fullmatch(r"/run/docker-watchdog/[A-Za-z0-9_.-]+\\.sock", args.broker_socket):\n        parser.error("Broker socket must be directly inside /run/docker-watchdog")\n    if not LABEL_PATTERN.fullmatch(args.enable_label) or not LABEL_PATTERN.fullmatch(args.restart_label) or args.enable_label == args.restart_label:
         parser.error("Docker label names must be distinct valid label keys")
     if os.geteuid() != 0:
         print("Broker must run as root", file=sys.stderr)
