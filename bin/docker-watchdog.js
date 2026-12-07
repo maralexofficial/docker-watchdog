@@ -3,7 +3,7 @@
 
 const fs = require('node:fs');
 const path = require('node:path');
-const { spawn } = require('node:child_process');
+const { spawn, spawnSync } = require('node:child_process');
 
 const packageRoot = path.resolve(__dirname, '..');
 const packagedEntrypoint = path.join(packageRoot, 'docker-watchdog');
@@ -125,17 +125,11 @@ try {
       throw new Error('System installation entrypoint is missing or unsafe: ' + projectEntrypoint);
     }
     const env = { ...process.env, WATCHDOG_DATA_DIR: projectRoot };
-    const child = spawn('bash', [projectEntrypoint, ...process.argv.slice(2)], {
+    const result = spawnSync('bash', [projectEntrypoint, ...process.argv.slice(2)], {
       cwd: process.cwd(), env, stdio: 'inherit'
     });
-    for (const signal of ['SIGINT', 'SIGTERM']) {
-      process.on(signal, () => { if (!child.killed) child.kill(signal); });
-    }
-    child.on('error', error => fatal('could not start system installation runtime', error));
-    child.on('exit', (code, signal) => {
-      process.exitCode = code === null ? (signal === 'SIGINT' ? 130 : 143) : code;
-    });
-    return;
+    if (result.error) fatal('could not start system installation runtime', result.error);
+    process.exit(result.status === null ? 1 : result.status);
   }
 } catch (error) {
   fatal('cannot use system installation at "' + projectRoot + '"', error);
