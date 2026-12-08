@@ -14,7 +14,10 @@ A release is normally started by pushing a version tag. An existing immutable ta
    - Environment: npm-production
    - Allowed action: npm stage publish only; direct npm publish and npm dist-tag are not enabled.
 4. Configure the GitHub environment npm-production with required protection/reviewer rules before enabling production publishing.
-5. Protect version tags (v*) with a repository ruleset: restrict creation to authorized maintainers and prohibit tag updates/deletion.
+5. Configure these GitHub Actions repository secrets for Docker Hub publishing:
+   - `DOCKERHUB_USERNAME`: Docker Hub account with write access to `maralexofficial/docker-watchdog` (currently `pixel`).
+   - `DOCKERHUB_TOKEN`: a Docker Hub Personal Access Token with Read & Write permissions. Never store this token in the repository or workflow source.
+6. Protect version tags (v*) with a repository ruleset: restrict creation to authorized maintainers and prohibit tag updates/deletion.
 
 No long-lived npm token is stored in GitHub Secrets. The release job requests a short-lived OIDC identity and stages the npm package. Staged publishing requires npm CLI 11.15.0 or newer and Node.js 22.14.0 or newer. The npm trusted-publisher configuration must match the workflow filename and environment exactly.
 
@@ -32,6 +35,7 @@ Before staging, the workflow:
 - Requires the tag to point to the checked-out commit.
 - Checks required runtime, installer, license and changelog files.
 - Runs the complete Bash, Docker/Watchtower mock, SMTP, installer, npm migration and CLI regression suite.
+- Builds and validates the container image, then publishes `maralexofficial/docker-watchdog:VERSION` and `maralexofficial/docker-watchdog:latest` to Docker Hub for `linux/amd64`. The Docker Hub push occurs only after the container and full regression suites pass.
 - Builds the npm package and a source archive from the tagged commit.
 - Generates SHA256SUMS for both artifacts.
 - Runs npm stage publish using the GitHub Actions OIDC identity when the exact package version is not already publicly available. If that version is already published, staging is skipped on a retry.
@@ -79,6 +83,7 @@ The installer downloads the matching GitHub archive for that same ref. The defau
 - Do not publish from a developer workstation using a long-lived npm token.
 - Do not overwrite or move an existing version tag.
 - Verify SHA256SUMS before distributing downloaded release artifacts.
+- Missing Docker Hub credentials or a failed image push stops the workflow before npm staging and GitHub Release creation.
 - A failed staging operation stops the workflow before GitHub Release creation.
 - A successful staging operation still requires explicit npm approval with 2FA before the package version becomes public.
 - Resume a failed release from the same immutable tag using workflow_dispatch; never create or move a second tag for the same version.
