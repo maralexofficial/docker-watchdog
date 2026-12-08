@@ -117,9 +117,12 @@ if [[ "${DOCKER_WATCHDOG_TEST_INSTALL:-false}" != "true" ]]; then
   command -v systemctl >/dev/null 2>&1 || fail "systemd is required to install the restricted Docker broker service."
   [[ -f "$INSTALL_DIR/src/integrations/docker/broker.py" && ! -L "$INSTALL_DIR/src/integrations/docker/broker.py" ]] || fail "Restricted Docker broker program is missing."
   [[ ! -L /usr/libexec/docker-watchdog ]] || fail "Refusing a symlinked broker installation directory."
-  if ! getent group docker-watchdog >/dev/null; then groupadd --system docker-watchdog; fi
+  broker_group_created=false
+  broker_user_created=false
+  if ! getent group docker-watchdog >/dev/null; then groupadd --system docker-watchdog; broker_group_created=true; fi
   if ! id docker-watchdog >/dev/null 2>&1; then
     useradd --system --gid docker-watchdog --home-dir /nonexistent --shell /usr/sbin/nologin docker-watchdog
+    broker_user_created=true
   fi
   if ! id -nG docker-watchdog | tr ' ' '\\n' | grep -Fxq docker-watchdog; then
     usermod -a -G docker-watchdog docker-watchdog
@@ -129,7 +132,7 @@ if [[ "${DOCKER_WATCHDOG_TEST_INSTALL:-false}" != "true" ]]; then
   [[ "$broker_uid" =~ ^[0-9]+$ && "$broker_gid" =~ ^[0-9]+$ ]] || fail "Could not resolve broker account IDs."
   install -d -o root -g root -m 0755 /usr/libexec/docker-watchdog
   install -o root -g root -m 0755 "$INSTALL_DIR/src/integrations/docker/broker.py" /usr/libexec/docker-watchdog/broker.py
-  printf 'docker-watchdog:broker:v1\\nuser_created=false\\ngroup_created=false\\ngroup_added=false\\nclient_user=docker-watchdog\\n' > /usr/libexec/docker-watchdog/.docker-watchdog-broker
+  printf 'docker-watchdog:broker:v1\\nuser_created=%s\\ngroup_created=%s\\ngroup_added=false\\nclient_user=docker-watchdog\\n' "$broker_user_created" "$broker_group_created" > /usr/libexec/docker-watchdog/.docker-watchdog-broker
   chown root:root /usr/libexec/docker-watchdog/.docker-watchdog-broker
   chmod 0600 /usr/libexec/docker-watchdog/.docker-watchdog-broker
   cat > "$SYSTEMD_DIR/docker-watchdog-broker.service" <<UNIT
