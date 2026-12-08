@@ -105,11 +105,11 @@ broker_install_output="$(node "$ROOT/bin/docker-watchdog.js" broker-install 2>&1
 broker_install_status=$?
 set -e
 trap npm_cli_test_error ERR
-if [[ "$broker_install_status" -eq 0 || "$broker_install_output" != *"requires root"* ]]; then
-  printf 'FAIL: npm broker-install must require an explicit privileged invocation\n' >&2
+if [[ "$broker_install_status" -eq 0 || "$broker_install_output" != *"Unknown command: broker-install"* ]]; then
+  printf 'FAIL: removed broker-install command must be rejected by the CLI\n' >&2
   exit 1
 fi
-printf 'PASS: npm broker-install refuses implicit unprivileged setup\n'
+printf 'PASS: standalone broker-install command is not exposed by the CLI\n'
 
 UNINSTALL_HOME="$TEMP_DIR/npm-uninstall-data"
 mkdir -p "$UNINSTALL_HOME/var"
