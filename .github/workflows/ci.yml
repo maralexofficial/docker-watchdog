@@ -57,7 +57,6 @@ jobs:
             "install.sh"
             "docker-setup.sh"
             "docker-uninstall.sh"
-            "scripts/install-broker.sh"
             "uninstall.sh"
             "tests/uninstall.sh"
             "package.json"
@@ -155,7 +154,7 @@ jobs:
         run: |
           set -Eeuo pipefail
           mapfile -d '' shell_files < <(find bootstrap src tests -type f -name '*.sh' -print0)
-          shell_files+=(docker-watchdog install.sh docker-setup.sh uninstall.sh scripts/install-broker.sh docker/entrypoint.sh tests/container-image.sh)
+          shell_files+=(docker-watchdog install.sh docker-setup.sh uninstall.sh docker/entrypoint.sh tests/container-image.sh)
           shellcheck --severity=warning "${shell_files[@]}" 2>&1 | tee "$RUNNER_TEMP/docker-watchdog-ci-logs/shellcheck.log"
 
       - name: Run smoke and integration tests
