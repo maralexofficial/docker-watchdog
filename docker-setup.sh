@@ -58,6 +58,15 @@ fi
 info "Preparing isolated Docker installation at $INSTALL_ROOT"
 CLIENT_GROUP_CREATED=false
 CLIENT_USER_CREATED=false
+existing_marker="$INSTALL_ROOT/.docker-watchdog-docker-install"
+if [[ -f "$existing_marker" && ! -L "$existing_marker" && "$(head -n 1 "$existing_marker")" == "docker-watchdog:docker:v1" ]]; then
+  while IFS='=' read -r key value; do
+    case "$key:$value" in
+      client_group_created:true) CLIENT_GROUP_CREATED=true ;;
+      client_user_created:true) CLIENT_USER_CREATED=true ;;
+    esac
+  done < "$existing_marker"
+fi
 install -d -o root -g root -m 0755 "$INSTALL_ROOT"
 SOURCE_REAL="$(cd -- "$SOURCE_ROOT" && pwd -P)"
 INSTALL_REAL="$(cd -- "$INSTALL_ROOT" && pwd -P)"
