@@ -11,6 +11,7 @@ REF="${DOCKER_WATCHDOG_REF:-main}"
 TARGET="$BIN_DIR/docker-watchdog"
 UNINSTALL_TARGET="$BIN_DIR/docker-watchdog-uninstall"
 TEMP_DIR=""
+INSTALL_SOURCE="${DOCKER_WATCHDOG_INSTALL_SOURCE:-system}"
 
 info() { printf '[INFO] %s\n' "$*"; }
 success() { printf '[ OK ] %s\n' "$*"; }
@@ -194,7 +195,7 @@ for command_target in "$TARGET" "$UNINSTALL_TARGET"; do
     existing="$(readlink -f -- "$command_target" 2>/dev/null || true)"
     if [[ "$existing" == "$source_name" ]]; then
       :
-    elif [[ "$DOCKER_WATCHDOG_INSTALL_SOURCE" == "npm" && ( "$existing" == "$SOURCE_ROOT/bin/docker-watchdog.js" || "$existing" == "$SOURCE_ROOT/bin/docker-watchdog-uninstall.js" ) ]]; then
+    elif [[ "$INSTALL_SOURCE" == "npm" && ( "$existing" == "$SOURCE_ROOT/bin/docker-watchdog.js" || "$existing" == "$SOURCE_ROOT/bin/docker-watchdog-uninstall.js" ) ]]; then
       rm -f -- "$command_target"
       ln -s -- "$source_name" "$command_target"
     else
