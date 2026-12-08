@@ -88,7 +88,7 @@ args=()
 while (($#)); do
   case "$1" in -o|-g) shift 2 ;; *) args+=("$1"); shift ;; esac
 done
-exec /usr/bin/install "\${args[@]}"
+exec /usr/bin/install "${args[@]}"
 INSTALL
 cat > "$MOCK_BIN/chown" <<'CHOWN'
 #!/usr/bin/env bash
