@@ -255,8 +255,6 @@ Enable `WATCHTOWER_LIFECYCLE_HOOKS=true`. Each target container needs the lifecy
 | `docker-watchdog check` | Run one monitoring and recovery check. |
 | `docker-watchdog notify-test [log\|ntfy\|smtp\|all]` | Test event-message delivery. |
 | `docker-watchdog report-test [log\|ntfy\|smtp\|all]` | Test placeholder daily-report delivery. |
-| `docker-watchdog broker-install` | Explicitly install/update the privileged Docker action broker (requires root). |
-| `docker-watchdog broker-uninstall` | Explicitly remove the broker and only installer-created account resources (requires root). |
 
 For a system installation, use the dedicated `docker-watchdog` runtime account for scheduled monitoring. Administrative CLI operations may require root. The broker authorizes its configured client UID; do not run monitoring checks as an unrelated npm user.
 
