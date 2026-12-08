@@ -68,10 +68,10 @@ fi
 
 install -d -o "$CLIENT_USER" -g "$CLIENT_GROUP" -m 0750 "$INSTALL_ROOT/var" "$INSTALL_ROOT/var/states" "$INSTALL_ROOT/var/maintenance" "$INSTALL_ROOT/log"
 if [[ ! -e "$INSTALL_ROOT/.env" ]]; then
-  install -o "$CLIENT_USER" -g "$BROKER_GROUP" -m 0640 "$INSTALL_ROOT/.env.example" "$INSTALL_ROOT/.env"
+  install -o "$CLIENT_USER" -g "$CLIENT_GROUP" -m 0640 "$INSTALL_ROOT/.env.example" "$INSTALL_ROOT/.env"
 else
   [[ -f "$INSTALL_ROOT/.env" && ! -L "$INSTALL_ROOT/.env" ]] || fail "Existing .env is not a regular file."
-  chown "$CLIENT_USER:$BROKER_GROUP" "$INSTALL_ROOT/.env"
+  chown "$CLIENT_USER:$CLIENT_GROUP" "$INSTALL_ROOT/.env"
   chmod 0640 "$INSTALL_ROOT/.env"
 fi
 
