@@ -4,7 +4,7 @@ set -Eeuo pipefail
 ROOT="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd -P)"
 TEMP_DIR="$(mktemp -d)"
 trap 'rm -rf "$TEMP_DIR"' EXIT
-fail() { printf 'FAIL: %s\\n' "$1" >&2; exit 1; }
+fail() { printf 'FAIL: %s\n' "$1" >&2; exit 1; }
 
 # The setup assistant must never create a deployment when invoked without root.
 if [[ "$(id -u)" -ne 0 ]]; then
@@ -13,7 +13,7 @@ if [[ "$(id -u)" -ne 0 ]]; then
   fi
   [[ "$output" == *"Run this setup as root"* ]] || fail "non-root setup returned an unexpected error: $output"
   [[ ! -e /opt/docker-watchdog-container ]] || fail "non-root setup created the production install root"
-  printf 'PASS: Docker setup rejects unprivileged execution without side effects\\n'
+  printf 'PASS: Docker setup rejects unprivileged execution without side effects\n'
   exit 0
 fi
 
@@ -34,4 +34,4 @@ if output="$(WATCHDOG_CONTAINER_UID=999 bash "$ROOT/docker-setup.sh" 2>&1)"; the
 fi
 [[ "$output" == *"UID must be between 1000 and 2147483647"* ]] || fail "reserved UID returned an unexpected error: $output"
 
-printf 'PASS: Docker setup rejects invalid identity and unsafe paths before host changes\\n'
+printf 'PASS: Docker setup rejects invalid identity and unsafe paths before host changes\n'
