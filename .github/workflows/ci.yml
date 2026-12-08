@@ -111,7 +111,7 @@ jobs:
           done
           printf "Validated %s required project files.\n" "${#required_files[@]}"
 
-          if [[ ! -x docker-watchdog || ! -x install.sh || ! -x tests/run.sh || ! -x tests/reports.sh || ! -x tests/watchtower.sh || ! -x tests/smtp.sh || ! -x tests/docker-lifecycle.sh || ! -x tests/security-regression.sh || ! -x scripts/release-verify.sh || ! -x tests/release.sh ]]; then
+          if [[ ! -x docker-watchdog || ! -x install.sh || ! -x docker-setup.sh || ! -x tests/run.sh || ! -x tests/reports.sh || ! -x tests/watchtower.sh || ! -x tests/smtp.sh || ! -x tests/docker-lifecycle.sh || ! -x tests/security-regression.sh || ! -x scripts/release-verify.sh || ! -x tests/release.sh ]]; then
             echo "::error::CLI, installer and test runners must be executable"
             exit 1
           fi
@@ -150,7 +150,7 @@ jobs:
         run: |
           set -Eeuo pipefail
           mapfile -d '' shell_files < <(find bootstrap src tests -type f -name '*.sh' -print0)
-          shell_files+=(docker-watchdog install.sh uninstall.sh scripts/install-broker.sh docker/entrypoint.sh tests/container-image.sh)
+          shell_files+=(docker-watchdog install.sh docker-setup.sh uninstall.sh scripts/install-broker.sh docker/entrypoint.sh tests/container-image.sh)
           shellcheck --severity=warning "${shell_files[@]}" 2>&1 | tee "$RUNNER_TEMP/docker-watchdog-ci-logs/shellcheck.log"
 
       - name: Run smoke and integration tests
