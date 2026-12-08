@@ -13,7 +13,7 @@ printf 'docker-watchdog:docker:v1\nsource=compose\nclient_user=docker-watchdog-c
 chmod 0600 "$INSTALL_ROOT/.docker-watchdog-docker-install"
 printf 'services: {}\n' > "$INSTALL_ROOT/compose.container.yml"
 printf 'WATCHDOG_CONTAINER_UID=10001\n' > "$INSTALL_ROOT/.container.env"
-printf '#!/usr/bin/env bash\nprintf "%s\\n" "$*" >> "$DOCKER_TEST_DOCKER_LOG"\n' > "$BIN_DIR/docker"
+printf '#!/usr/bin/env bash\nprintf "%%s\\n" "$*" >> "$DOCKER_TEST_DOCKER_LOG"\n' > "$BIN_DIR/docker"
 chmod 0755 "$BIN_DIR/docker"
 ln -s "$INSTALL_ROOT/docker-uninstall.sh" "$BIN_DIR/docker-watchdog-container-uninstall"
 touch "$INSTALL_ROOT/docker-uninstall.sh"
