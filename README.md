@@ -76,7 +76,7 @@ The prebuilt image is intended to be pulled from the public Docker Hub repositor
 docker pull maralexofficial/docker-watchdog:1.1.0
 ```
 
-**Availability note:** the Docker Hub repository is public, but automated publication of the prebuilt image is not yet enabled. Until the image is published, build it locally from the repository using the instructions in [Container deployment](docs/CONTAINER.md). Once published, the same Compose configuration can use the prebuilt image without a local build.
+Release workflows publish the versioned image and the `latest` tag to Docker Hub after the release validation suite succeeds. For an already existing release tag, a maintainer must manually dispatch the Release workflow with that exact tag; ordinary pushes to `main` do not publish images.
 
 The container deployment requires host broker installation, matching UID/GID configuration, persistent configuration/state/log mounts and the broker socket. Follow the complete [Container deployment guide](docs/CONTAINER.md); do not start the container using only the `docker pull` command.
 
