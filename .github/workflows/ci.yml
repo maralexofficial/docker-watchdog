@@ -214,7 +214,7 @@ jobs:
         run: |
           set -Eeuo pipefail
           find bootstrap src scripts -type d -name __pycache__ -prune -exec rm -rf {} +
-          find bootstrap src scripts -type f \\( -name '*.pyc' -o -name '*.pyo' \\) -delete
+          find bootstrap src scripts -type f \( -name '*.pyc' -o -name '*.pyo' \) -delete
           npm pack --ignore-scripts --pack-destination "$RUNNER_TEMP"
           archive="$(find "$RUNNER_TEMP" -maxdepth 1 -type f -name '*.tgz' -print -quit)"
           [[ -n "$archive" ]] || { echo "::error::npm archive was not created"; exit 1; }
@@ -242,21 +242,21 @@ jobs:
           cat > "$test_system/bin/systemctl" <<'SYSTEMCTL'
           #!/usr/bin/env bash
           set -Eeuo pipefail
-          printf '%s\\n' "$*" >> "$RUNNER_TEMP/npm-systemctl.log"
+          printf '%s\n' "$*" >> "$RUNNER_TEMP/npm-systemctl.log"
           SYSTEMCTL
           chmod 0755 "$test_system/bin/systemctl"
 
-          sudo env \\
-            PATH="$PATH" \\
-            RUNNER_TEMP="$RUNNER_TEMP" \\
-            DOCKER_WATCHDOG_TEST_INSTALL=true \\
-            DOCKER_WATCHDOG_INSTALL_DIR="$test_system/docker-watchdog" \\
-            DOCKER_WATCHDOG_BIN_DIR="$test_system/bin" \\
-            DOCKER_WATCHDOG_SYSTEMD_DIR="$test_system/systemd" \\
-            DOCKER_WATCHDOG_CRON_FILE="$test_system/cron/docker-watchdog" \\
-            DOCKER_WATCHDOG_SYSTEMCTL_BIN="$test_system/bin/systemctl" \\
-            DOCKER_WATCHDOG_TEST_SYSTEMD=true \\
-            DOCKER_WATCHDOG_SCHEDULER=systemd \\
+          sudo env \
+            PATH="$PATH" \
+            RUNNER_TEMP="$RUNNER_TEMP" \
+            DOCKER_WATCHDOG_TEST_INSTALL=true \
+            DOCKER_WATCHDOG_INSTALL_DIR="$test_system/docker-watchdog" \
+            DOCKER_WATCHDOG_BIN_DIR="$test_system/bin" \
+            DOCKER_WATCHDOG_SYSTEMD_DIR="$test_system/systemd" \
+            DOCKER_WATCHDOG_CRON_FILE="$test_system/cron/docker-watchdog" \
+            DOCKER_WATCHDOG_SYSTEMCTL_BIN="$test_system/bin/systemctl" \
+            DOCKER_WATCHDOG_TEST_SYSTEMD=true \
+            DOCKER_WATCHDOG_SCHEDULER=systemd \
             npm install --prefix "$install_root" --no-audit --no-fund "$archive"
 
           [[ -f "$test_system/docker-watchdog/.docker-watchdog-install" ]] || {
