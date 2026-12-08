@@ -60,10 +60,11 @@ if [[ "$UNINSTALL_MODE" == "docker" ]]; then
   INSTALL_REAL="$(cd -- "$INSTALL_DIR" && pwd -P)"
   [[ "$INSTALL_REAL" == "$INSTALL_DIR" ]] || fail "Docker installation path is not canonical."
   docker_marker="$INSTALL_REAL/.docker-watchdog-docker-install"
-  [[ -f "$docker_marker" && ! -L "$docker_marker" && "$(head -n 1 "$docker_marker")" == "docker-watchdog:docker:v1" ]] || fail "Docker installation ownership marker missing or invalid."
+  [[ -f "$docker_marker" && ! -L "$docker_marker" && "$(stat -c '%u:%a' "$docker_marker")" == "0:600" && "$(head -n 1 "$docker_marker")" == "docker-watchdog:docker:v1" ]] || fail "Docker installation ownership marker missing, unsafe or invalid."
   [[ -f "$INSTALL_REAL/compose.container.yml" && ! -L "$INSTALL_REAL/compose.container.yml" ]] || fail "Docker Compose definition missing or unsafe."
   [[ -f "$INSTALL_REAL/.container.env" && ! -L "$INSTALL_REAL/.container.env" ]] || fail "Docker Compose environment file missing or unsafe."
   [[ "$(id -u)" -eq 0 || "${DOCKER_WATCHDOG_TEST_INSTALL:-false}" == "true" ]] || fail "Run the Docker uninstaller as root: sudo docker-watchdog-container-uninstall"
+  [[ ! -L "$SYSTEMD_DIR" && ! -L "$BIN_DIR" ]] || fail "Refusing to clean through a symlinked system directory."
 
   docker_link="${DOCKER_WATCHDOG_DOCKER_UNINSTALL_LINK:-/usr/local/bin/docker-watchdog-container-uninstall}"
   docker_user_created=false
