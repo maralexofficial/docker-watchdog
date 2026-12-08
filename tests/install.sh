@@ -94,11 +94,11 @@ mkdir -p "$NPM_MOCK_DIR"
 NPM_BIN="$NPM_MOCK_DIR/npm"
 cat > "$NPM_BIN" <<'NPM'
 #!/usr/bin/env bash
-printf '%s\\n' "$*" >> "$NPM_UNINSTALL_LOG"
+printf '%s\n' "$*" >> "$NPM_UNINSTALL_LOG"
 NPM
 chmod 0755 "$NPM_BIN"
 export NPM_UNINSTALL_LOG="$TEMP_DIR/npm-uninstall.log"
-printf 'REMOVE\\n' | PATH="$NPM_MOCK_DIR:$PATH" DOCKER_WATCHDOG_TEST_INSTALL=true DOCKER_WATCHDOG_INSTALL_DIR="$NPM_INSTALL_DIR" DOCKER_WATCHDOG_BIN_DIR="$TEMP_DIR/npm-bin" DOCKER_WATCHDOG_SYSTEMD_DIR="$TEMP_DIR/npm-systemd" DOCKER_WATCHDOG_CRON_FILE="$TEMP_DIR/npm-cron/docker-watchdog" DOCKER_WATCHDOG_SYSTEMCTL_BIN="$SYSTEMCTL_BIN" bash "$ROOT/uninstall.sh" >"$TEMP_DIR/npm-uninstall-output.log"
+printf 'REMOVE\n' | PATH="$NPM_MOCK_DIR:$PATH" DOCKER_WATCHDOG_TEST_INSTALL=true DOCKER_WATCHDOG_INSTALL_DIR="$NPM_INSTALL_DIR" DOCKER_WATCHDOG_BIN_DIR="$TEMP_DIR/npm-bin" DOCKER_WATCHDOG_SYSTEMD_DIR="$TEMP_DIR/npm-systemd" DOCKER_WATCHDOG_CRON_FILE="$TEMP_DIR/npm-cron/docker-watchdog" DOCKER_WATCHDOG_SYSTEMCTL_BIN="$SYSTEMCTL_BIN" bash "$ROOT/uninstall.sh" >"$TEMP_DIR/npm-uninstall-output.log"
 [[ ! -e "$NPM_INSTALL_DIR" ]] || { echo "FAIL: npm-origin runtime was not removed" >&2; exit 1; }
 grep -Fq 'uninstall --global @maralexofficial/docker-watchdog' "$NPM_UNINSTALL_LOG" || { echo "FAIL: npm-origin uninstall did not remove the global npm package" >&2; exit 1; }
 
