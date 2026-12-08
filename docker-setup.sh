@@ -9,6 +9,8 @@ CLIENT_GROUP="docker-watchdog-container"
 CONTAINER_UID="${WATCHDOG_CONTAINER_UID:-10001}"
 CONTAINER_GID="${WATCHDOG_CONTAINER_GID:-10001}"
 BROKER_GROUP="docker-watchdog"
+RUNTIME_DIR="${DOCKER_WATCHDOG_RUNTIME_DIR:-/run/docker-watchdog}"
+BROKER_SOCKET="$RUNTIME_DIR/broker.sock"
 
 info() { printf '[INFO] %s\n' "$*"; }
 success() { printf '[ OK ] %s\n' "$*"; }
@@ -109,10 +111,10 @@ fi
 # shellcheck source=bootstrap/broker.sh
 source "$INSTALL_ROOT/bootstrap/broker.sh"
 info "Installing the restricted host broker for UID $CONTAINER_UID..."
-DOCKER_WATCHDOG_INSTALL_DIR="$INSTALL_ROOT" DOCKER_WATCHDOG_CLIENT_USER="$CLIENT_USER" watchdog_install_broker
+DOCKER_WATCHDOG_INSTALL_DIR="$INSTALL_ROOT" DOCKER_WATCHDOG_CLIENT_USER="$CLIENT_USER" DOCKER_WATCHDOG_RUNTIME_DIR="$RUNTIME_DIR" watchdog_install_broker
 systemctl is-active --quiet docker-watchdog-broker.service || fail "Restricted broker service did not become active."
-[[ -S /run/docker-watchdog/broker.sock ]] || fail "Restricted broker socket was not created."
-socket_metadata="$(stat -c '%u:%g:%a' /run/docker-watchdog/broker.sock)"
+[[ -S "$BROKER_SOCKET" ]] || fail "Restricted broker socket was not created."
+socket_metadata="$(stat -c '%u:%g:%a' "$BROKER_SOCKET")"
 expected_socket_gid="$(getent group "$BROKER_GROUP" | cut -d: -f3)"
 [[ "$socket_metadata" == "0:$expected_socket_gid:660" ]] || fail "Broker socket ownership or permissions are unsafe: $socket_metadata"
 
@@ -128,7 +130,7 @@ WATCHDOG_BROKER_GID=$(getent group "$BROKER_GROUP" | cut -d: -f3)
 WATCHDOG_CONFIG_FILE=$INSTALL_ROOT/.env
 WATCHDOG_STATE_PATH=$INSTALL_ROOT/var
 WATCHDOG_LOG_PATH=$INSTALL_ROOT/log
-WATCHDOG_BROKER_SOCKET_HOST=/run/docker-watchdog/broker.sock
+WATCHDOG_BROKER_SOCKET_HOST=$BROKER_SOCKET
 WATCHDOG_CHECK_INTERVAL=60
 WATCHDOG_TIMEZONE=Europe/Berlin
 WATCHDOG_IMAGE=maralexofficial/docker-watchdog:1.2.0
