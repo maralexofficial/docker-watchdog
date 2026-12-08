@@ -65,18 +65,62 @@ if [[ "$UNINSTALL_MODE" == "docker" ]]; then
   [[ -f "$INSTALL_REAL/.container.env" && ! -L "$INSTALL_REAL/.container.env" ]] || fail "Docker Compose environment file missing or unsafe."
   [[ "$(id -u)" -eq 0 || "${DOCKER_WATCHDOG_TEST_INSTALL:-false}" == "true" ]] || fail "Run the Docker uninstaller as root: sudo docker-watchdog-container-uninstall"
 
-  printf 'This removes the owned Docker Watchdog application deployment:\\n'
-  printf '  Installation and local configuration/data: %s\\n' "$INSTALL_DIR"
-  printf '  Compose application container: docker-watchdog\\n'
-  printf '\\nThe Compose project is stopped with `down --remove-orphans`. Named volumes, unrelated containers, images, the shared broker service, broker account and broker socket are retained.\\n'
-  printf 'The installation includes .env credentials, logs and runtime state.\\n\\n'
+  docker_link="${DOCKER_WATCHDOG_DOCKER_UNINSTALL_LINK:-/usr/local/bin/docker-watchdog-container-uninstall}"
+  docker_user_created=false
+  docker_group_created=false
+  while IFS='=' read -r key value; do
+    case "$key:$value" in
+      client_user_created:true) docker_user_created=true ;;
+      client_group_created:true) docker_group_created=true ;;
+    esac
+  done < "$docker_marker"
+
+  # Only remove the broker if its verified marker assigns it to this Docker
+  # installation's dedicated client account. Never touch another install's broker.
+  docker_broker_owned=false
+  if [[ "$BROKER_MARKER_VALID" == true && "$BROKER_CLIENT_USER" == "docker-watchdog-container" ]]; then
+    docker_broker_owned=true
+  fi
+
+  printf 'This removes the owned Docker Watchdog application deployment:\n'
+  printf '  Installation and local configuration/data: %s\n' "$INSTALL_DIR"
+  printf '  Compose application container: docker-watchdog\n'
+  printf '  Dedicated client account/group: docker-watchdog-container (only if installer-created)\n'
+  if [[ "$docker_broker_owned" == true ]]; then
+    printf '  Restricted broker service and its owned resources\n'
+  else
+    printf '  Restricted broker resources: retained (not owned by this installation)\n'
+  fi
+  printf '\nCompose is stopped with down --remove-orphans. Named volumes, images and unrelated containers are retained.\n'
+  printf 'The installation includes .env credentials, logs and runtime state.\n\n'
   printf 'Type REMOVE to confirm permanent deletion: '
   confirmation=""
   if ! IFS= read -r confirmation; then fail "No confirmation received; nothing was removed."; fi
   [[ "$confirmation" == "REMOVE" ]] || { info "Confirmation did not match. Nothing was removed."; exit 0; }
 
   docker compose --env-file "$INSTALL_REAL/.container.env" -f "$INSTALL_REAL/compose.container.yml" down --remove-orphans
-  docker_link="${DOCKER_WATCHDOG_DOCKER_UNINSTALL_LINK:-/usr/local/bin/docker-watchdog-container-uninstall}"
+
+  if [[ "$docker_broker_owned" == true ]]; then
+    "$SYSTEMCTL_BIN" disable --now docker-watchdog-broker.service >/dev/null 2>&1 || true
+    rm -f -- "$SYSTEMD_DIR/docker-watchdog-broker.service"
+    rm -rf -- /usr/libexec/docker-watchdog
+    if [[ "$BROKER_GROUP_ADDED" == true ]] && id "$BROKER_CLIENT_USER" >/dev/null 2>&1; then
+      gpasswd -d "$BROKER_CLIENT_USER" docker-watchdog >/dev/null 2>&1 || warn "Could not remove broker group membership."
+    fi
+    if [[ "$BROKER_GROUP_CREATED" == true ]] && getent group docker-watchdog >/dev/null 2>&1; then
+      groupdel docker-watchdog >/dev/null 2>&1 || warn "Could not remove installer-created broker group."
+    fi
+    "$SYSTEMCTL_BIN" daemon-reload >/dev/null 2>&1 || true
+    "$SYSTEMCTL_BIN" reset-failed docker-watchdog-broker.service >/dev/null 2>&1 || true
+  fi
+
+  if [[ "$docker_user_created" == true ]] && id docker-watchdog-container >/dev/null 2>&1; then
+    userdel docker-watchdog-container >/dev/null 2>&1 || warn "Could not remove installer-created Docker client account."
+  fi
+  if [[ "$docker_group_created" == true ]] && getent group docker-watchdog-container >/dev/null 2>&1; then
+    groupdel docker-watchdog-container >/dev/null 2>&1 || warn "Could not remove installer-created Docker client group."
+  fi
+
   if [[ -L "$docker_link" ]]; then
     resolved="$(readlink -f -- "$docker_link" 2>/dev/null || true)"
     [[ "$resolved" == "$INSTALL_REAL/docker-uninstall.sh" ]] && rm -f -- "$docker_link"
@@ -85,7 +129,11 @@ if [[ "$UNINSTALL_MODE" == "docker" ]]; then
   fi
   rm -rf -- "$INSTALL_REAL"
   success "Docker Watchdog Compose deployment and its owned installation data were removed."
-  info "Shared restricted broker resources were retained to avoid disrupting other installation paths."
+  if [[ "$docker_broker_owned" == true ]]; then
+    success "Removed the broker resources assigned to the Docker installation."
+  else
+    info "Retained broker resources because ownership could not be established."
+  fi
   exit 0
 fi
 
