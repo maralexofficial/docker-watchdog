@@ -21,7 +21,7 @@ concurrency:
 
 jobs:
   publish:
-    name: Verify, stage npm package and attach release artifacts
+    name: Validate release, publish Docker image, stage npm package and attach artifacts
     runs-on: ubuntu-latest
     timeout-minutes: 35
     environment: npm-production
