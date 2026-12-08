@@ -10,6 +10,7 @@ SYSTEMCTL_BIN="${DOCKER_WATCHDOG_SYSTEMCTL_BIN:-systemctl}"
 REF="${DOCKER_WATCHDOG_REF:-main}"
 TARGET="$BIN_DIR/docker-watchdog"
 UNINSTALL_TARGET="$BIN_DIR/docker-watchdog-uninstall"
+INSTALL_SOURCE="${DOCKER_WATCHDOG_INSTALL_SOURCE:-system}"
 TEMP_DIR=""
 INSTALL_SOURCE="${DOCKER_WATCHDOG_INSTALL_SOURCE:-system}"
 
@@ -102,7 +103,8 @@ marker="$INSTALL_DIR/.docker-watchdog-install"
 if [[ -e "$marker" || -L "$marker" ]]; then
   [[ -f "$marker" && ! -L "$marker" && "$(head -n 1 "$marker")" == "docker-watchdog:system:v1" ]] || fail "Installation ownership marker is invalid: $marker"
 else
-  printf 'docker-watchdog:system:v1\n' > "$marker"
+  [[ "$INSTALL_SOURCE" == "system" || "$INSTALL_SOURCE" == "npm" ]] || fail "Invalid installation source."
+  printf 'docker-watchdog:system:v1\nsource=%s\n' "$INSTALL_SOURCE" > "$marker"
   chmod 0600 "$marker"
 fi
 
