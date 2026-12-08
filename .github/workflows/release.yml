@@ -106,6 +106,24 @@ jobs:
           bash tests/run.sh
           bash tests/npm-cli.sh
 
+      - name: Test installation from packed npm archive
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          # Python syntax checks create bytecode caches; keep generated files out of the npm archive.
+          find bootstrap src scripts -type d -name __pycache__ -prune -exec rm -rf {} +
+          find bootstrap src scripts -type f \( -name '*.pyc' -o -name '*.pyo' \) -delete
+          npm pack --ignore-scripts --pack-destination "$RUNNER_TEMP"
+          archive="$(find "$RUNNER_TEMP" -maxdepth 1 -type f -name '*.tgz' -print -quit)"
+          [[ -n "$archive" ]] || { echo "::error::npm archive was not created"; exit 1; }
+          install_root="$RUNNER_TEMP/npm-install"
+          npm install --prefix "$install_root" --no-audit --no-fund "$archive"
+          export DOCKER_WATCHDOG_HOME="$RUNNER_TEMP/npm-user-data"
+          PATH="$install_root/node_modules/.bin:$PATH" docker-watchdog help
+          [[ -f "$DOCKER_WATCHDOG_HOME/.env" ]] || { echo "::error::npm-installed CLI did not create its configuration"; exit 1; }
+          [[ "$(stat -c '%a' "$DOCKER_WATCHDOG_HOME")" == "700" ]] || { echo "::error::npm data directory permissions are not 0700"; exit 1; }
+          [[ "$(stat -c '%a' "$DOCKER_WATCHDOG_HOME/.env")" == "600" ]] || { echo "::error::npm config permissions are not 0600"; exit 1; }
+
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
 
@@ -127,6 +145,8 @@ jobs:
           }
 
           version="$(<VERSION)"
+          revision="$(git rev-parse HEAD)"
+          trap 'docker logout >/dev/null 2>&1 || true' EXIT
           image="maralexofficial/docker-watchdog"
 
           printf '%s' "$DOCKERHUB_TOKEN" | docker login \
@@ -141,30 +161,12 @@ jobs:
             --build-arg WATCHDOG_GID=10001 \
             --label "org.opencontainers.image.source=https://github.com/maralexofficial/docker-watchdog" \
             --label "org.opencontainers.image.version=$version" \
-            --label "org.opencontainers.image.revision=$GITHUB_SHA" \
+            --label "org.opencontainers.image.revision=$revision" \
             --tag "$image:$version" \
             --tag "$image:latest" \
             .
 
           docker logout
-
-      - name: Test installation from packed npm archive
-        shell: bash
-        run: |
-          set -Eeuo pipefail
-          # Python syntax checks create bytecode caches; keep generated files out of the npm archive.
-          find bootstrap src scripts -type d -name __pycache__ -prune -exec rm -rf {} +
-          find bootstrap src scripts -type f \( -name '*.pyc' -o -name '*.pyo' \) -delete
-          npm pack --ignore-scripts --pack-destination "$RUNNER_TEMP"
-          archive="$(find "$RUNNER_TEMP" -maxdepth 1 -type f -name '*.tgz' -print -quit)"
-          [[ -n "$archive" ]] || { echo "::error::npm archive was not created"; exit 1; }
-          install_root="$RUNNER_TEMP/npm-install"
-          npm install --prefix "$install_root" --no-audit --no-fund "$archive"
-          export DOCKER_WATCHDOG_HOME="$RUNNER_TEMP/npm-user-data"
-          PATH="$install_root/node_modules/.bin:$PATH" docker-watchdog help
-          [[ -f "$DOCKER_WATCHDOG_HOME/.env" ]] || { echo "::error::npm-installed CLI did not create its configuration"; exit 1; }
-          [[ "$(stat -c '%a' "$DOCKER_WATCHDOG_HOME")" == "700" ]] || { echo "::error::npm data directory permissions are not 0700"; exit 1; }
-          [[ "$(stat -c '%a' "$DOCKER_WATCHDOG_HOME/.env")" == "600" ]] || { echo "::error::npm config permissions are not 0600"; exit 1; }
 
       - name: Build source and npm release artifacts
         id: artifacts
