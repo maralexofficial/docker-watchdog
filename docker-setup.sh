@@ -22,7 +22,7 @@ fail() { printf '[FAIL] %s\n' "$*" >&2; exit 1; }
 (( CONTAINER_UID >= 1000 && CONTAINER_UID <= 2147483647 )) || fail "Container UID must be between 1000 and 2147483647."
 (( CONTAINER_GID >= 1000 && CONTAINER_GID <= 2147483647 )) || fail "Container GID must be between 1000 and 2147483647."
 
-for cmd in docker getent groupadd useradd install tar readlink stat systemctl grep awk; do
+for cmd in docker getent groupadd useradd install tar readlink ln stat systemctl grep awk; do
   command -v "$cmd" >/dev/null 2>&1 || fail "Required command not found: $cmd"
 done
 docker compose version >/dev/null 2>&1 || fail "Docker Compose v2 plugin is required (docker compose)."
