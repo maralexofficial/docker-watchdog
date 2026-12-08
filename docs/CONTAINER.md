@@ -71,9 +71,9 @@ docker compose --env-file .container.env -f compose.container.yml pull
 docker compose --env-file .container.env -f compose.container.yml up -d
 ```
 
-### Build locally (available before registry publication)
+### Build locally (optional)
 
-Until the prebuilt image is published, build and start from the checked-out source:
+For development, customization or when testing an unpublished source revision, build and start from the checked-out source:
 
 ```bash
 docker compose --env-file .container.env -f compose.container.yml up --build -d
