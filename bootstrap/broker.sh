@@ -8,8 +8,9 @@ UNIT_DIR="${DOCKER_WATCHDOG_SYSTEMD_DIR:-/etc/systemd/system}"
 GROUP="docker-watchdog"
 CLIENT_USER="${DOCKER_WATCHDOG_CLIENT_USER:-docker-watchdog}"
 SOCKET_PATH="${WATCHDOG_BROKER_SOCKET:-/run/docker-watchdog/broker.sock}"
-MARKER_DIR="/usr/libexec/docker-watchdog"
-MARKER="$MARKER_DIR/.docker-watchdog-broker"
+MARKER_DIR="${DOCKER_WATCHDOG_BROKER_LIBEXEC_DIR:-/usr/libexec/docker-watchdog}"
+MARKER="${DOCKER_WATCHDOG_BROKER_MARKER:-$MARKER_DIR/.docker-watchdog-broker}"
+BROKER_DEST="${DOCKER_WATCHDOG_BROKER_PROGRAM:-$MARKER_DIR/broker.py}"
 GROUP_CREATED=false
 USER_CREATED=false
 GROUP_ADDED=false
@@ -80,7 +81,7 @@ SOCKET_GID="$(getent group "$GROUP" | cut -d: -f3)"
 [[ "$CLIENT_UID" =~ ^[0-9]+$ && "$SOCKET_GID" =~ ^[0-9]+$ ]] || fail "Could not resolve broker account IDs."
 
 install -d -o root -g root -m 0755 "$MARKER_DIR"
-install -o root -g root -m 0755 "$BROKER" /usr/libexec/docker-watchdog/broker.py
+install -o root -g root -m 0755 "$BROKER" "$BROKER_DEST"
 printf 'docker-watchdog:broker:v1\nuser_created=%s\ngroup_created=%s\ngroup_added=%s\nclient_user=%s\n' "$USER_CREATED" "$GROUP_CREATED" "$GROUP_ADDED" "$CLIENT_USER" > "$MARKER"
 chown root:root "$MARKER"
 chmod 0600 "$MARKER"
@@ -101,7 +102,7 @@ CapabilityBoundingSet=CAP_CHOWN
 AmbientCapabilities=
 RuntimeDirectory=docker-watchdog
 RuntimeDirectoryMode=0755
-ExecStart=/usr/bin/python3 /usr/libexec/docker-watchdog/broker.py --client-uid $CLIENT_UID --socket-group $SOCKET_GID --broker-socket $SOCKET_PATH --enable-label $ENABLE_LABEL --restart-label $RESTART_LABEL
+ExecStart=/usr/bin/python3 $BROKER_DEST --client-uid $CLIENT_UID --socket-group $SOCKET_GID --broker-socket $SOCKET_PATH --enable-label $ENABLE_LABEL --restart-label $RESTART_LABEL
 Restart=on-failure
 RestartSec=2
 NoNewPrivileges=true
