@@ -30,7 +30,7 @@ docker info >/dev/null 2>&1 || fail "Docker Engine is unavailable. Start Docker 
 
 # The current broker service has one authorized client UID. Do not silently
 # repoint an existing system/npm broker to the container identity (or vice versa).
-BROKER_MARKER="/usr/libexec/docker-watchdog/.docker-watchdog-broker"
+BROKER_MARKER="${DOCKER_WATCHDOG_BROKER_MARKER:-/usr/libexec/docker-watchdog/.docker-watchdog-broker}"
 if [[ -e "$BROKER_MARKER" || -L "$BROKER_MARKER" ]]; then
   [[ -f "$BROKER_MARKER" && ! -L "$BROKER_MARKER" && "$(stat -c '%u:%a' "$BROKER_MARKER")" == "0:600" ]] || fail "An existing broker ownership marker is unsafe; refusing to change broker identity."
   [[ "$(head -n 1 "$BROKER_MARKER")" == "docker-watchdog:broker:v1" ]] || fail "An existing broker ownership marker is invalid."
