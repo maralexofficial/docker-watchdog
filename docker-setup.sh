@@ -131,7 +131,7 @@ WATCHDOG_LOG_PATH=$INSTALL_ROOT/log
 WATCHDOG_BROKER_SOCKET_HOST=/run/docker-watchdog/broker.sock
 WATCHDOG_CHECK_INTERVAL=60
 WATCHDOG_TIMEZONE=Europe/Berlin
-WATCHDOG_IMAGE=maralexofficial/docker-watchdog:1.1.0
+WATCHDOG_IMAGE=maralexofficial/docker-watchdog:1.2.0
 ENV
   chmod 0600 "$INSTALL_ROOT/.container.env"
 else
