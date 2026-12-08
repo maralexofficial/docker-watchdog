@@ -192,7 +192,14 @@ for command_target in "$TARGET" "$UNINSTALL_TARGET"; do
   source_name="$INSTALL_DIR/$([[ "$command_name" == "docker-watchdog" ]] && printf 'docker-watchdog' || printf 'uninstall.sh')"
   if [[ -L "$command_target" ]]; then
     existing="$(readlink -f -- "$command_target" 2>/dev/null || true)"
-    [[ "$existing" == "$source_name" ]] || fail "A different command symlink already exists at $command_target."
+    if [[ "$existing" == "$source_name" ]]; then
+      :
+    elif [[ "$DOCKER_WATCHDOG_INSTALL_SOURCE" == "npm" && ( "$existing" == "$SOURCE_ROOT/bin/docker-watchdog.js" || "$existing" == "$SOURCE_ROOT/bin/docker-watchdog-uninstall.js" ) ]]; then
+      rm -f -- "$command_target"
+      ln -s -- "$source_name" "$command_target"
+    else
+      fail "A different command symlink already exists at $command_target."
+    fi
   elif [[ -e "$command_target" ]]; then
     fail "Refusing to overwrite an existing file: $command_target"
   else
