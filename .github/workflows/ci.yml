@@ -263,7 +263,7 @@ jobs:
             echo "::error::npm postinstall did not create the canonical system installation"
             exit 1
           }
-          grep -Fxq "source=npm" "$test_system/docker-watchdog/.docker-watchdog-install" || {
+          sudo grep -Fxq "source=npm" "$test_system/docker-watchdog/.docker-watchdog-install" || {
             echo "::error::npm installation ownership source was not recorded"
             exit 1
           }
