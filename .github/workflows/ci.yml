@@ -214,15 +214,74 @@ jobs:
         run: |
           set -Eeuo pipefail
           find bootstrap src scripts -type d -name __pycache__ -prune -exec rm -rf {} +
-          find bootstrap src scripts -type f \( -name '*.pyc' -o -name '*.pyo' \) -delete
+          find bootstrap src scripts -type f \\( -name '*.pyc' -o -name '*.pyo' \\) -delete
           npm pack --ignore-scripts --pack-destination "$RUNNER_TEMP"
           archive="$(find "$RUNNER_TEMP" -maxdepth 1 -type f -name '*.tgz' -print -quit)"
           [[ -n "$archive" ]] || { echo "::error::npm archive was not created"; exit 1; }
+
+          # The npm installation must reject unprivileged setup instead of silently
+          # creating a second, per-user runtime without the restricted Docker broker.
+          unprivileged_root="$RUNNER_TEMP/npm-unprivileged"
+          if npm install --prefix "$unprivileged_root" --no-audit --no-fund "$archive" >"$RUNNER_TEMP/npm-unprivileged.log" 2>&1; then
+            echo "::error::npm postinstall unexpectedly succeeded without root privileges"
+            exit 1
+          fi
+          grep -Fq "npm installation requires root" "$RUNNER_TEMP/npm-unprivileged.log" || {
+            cat "$RUNNER_TEMP/npm-unprivileged.log"
+            echo "::error::npm installation failed for an unexpected reason"
+            exit 1
+          }
+          echo "PASS: npm postinstall rejects unprivileged system installation"
+
+          # Exercise the actual postinstall hook as root, while redirecting every
+          # system path into RUNNER_TEMP. Broker setup is intentionally skipped by
+          # the installer's explicit test mode; broker behavior has its own tests.
           install_root="$RUNNER_TEMP/npm-install"
-          npm install --prefix "$install_root" --no-audit --no-fund "$archive"
-          export DOCKER_WATCHDOG_HOME="$RUNNER_TEMP/npm-user-data"
-          PATH="$install_root/node_modules/.bin:$PATH" docker-watchdog help
-          [[ -f "$DOCKER_WATCHDOG_HOME/.env" ]] || { echo "::error::npm-installed CLI did not create its configuration"; exit 1; }
-          project_mode="$(stat -c '%a' "$DOCKER_WATCHDOG_HOME")"
-          [[ "$project_mode" == "700" ]] || { echo "::error::npm data directory permissions are $project_mode, expected 0700"; exit 1; }
-          [[ "$(stat -c '%a' "$DOCKER_WATCHDOG_HOME/.env")" == "600" ]] || { echo "::error::npm config permissions are not 0600"; exit 1; }
+          test_system="$RUNNER_TEMP/npm-system"
+          mkdir -p "$test_system/bin"
+          cat > "$test_system/bin/systemctl" <<'SYSTEMCTL'
+          #!/usr/bin/env bash
+          set -Eeuo pipefail
+          printf '%s\\n' "$*" >> "$RUNNER_TEMP/npm-systemctl.log"
+          SYSTEMCTL
+          chmod 0755 "$test_system/bin/systemctl"
+
+          sudo env \\
+            PATH="$PATH" \\
+            RUNNER_TEMP="$RUNNER_TEMP" \\
+            DOCKER_WATCHDOG_TEST_INSTALL=true \\
+            DOCKER_WATCHDOG_INSTALL_DIR="$test_system/docker-watchdog" \\
+            DOCKER_WATCHDOG_BIN_DIR="$test_system/bin" \\
+            DOCKER_WATCHDOG_SYSTEMD_DIR="$test_system/systemd" \\
+            DOCKER_WATCHDOG_CRON_FILE="$test_system/cron/docker-watchdog" \\
+            DOCKER_WATCHDOG_SYSTEMCTL_BIN="$test_system/bin/systemctl" \\
+            DOCKER_WATCHDOG_TEST_SYSTEMD=true \\
+            DOCKER_WATCHDOG_SCHEDULER=systemd \\
+            npm install --prefix "$install_root" --no-audit --no-fund "$archive"
+
+          [[ -f "$test_system/docker-watchdog/.docker-watchdog-install" ]] || {
+            echo "::error::npm postinstall did not create the canonical system installation"
+            exit 1
+          }
+          grep -Fxq "source=npm" "$test_system/docker-watchdog/.docker-watchdog-install" || {
+            echo "::error::npm installation ownership source was not recorded"
+            exit 1
+          }
+          [[ -L "$test_system/bin/docker-watchdog" && -L "$test_system/bin/docker-watchdog-uninstall" ]] || {
+            echo "::error::npm postinstall did not install canonical CLI entrypoints"
+            exit 1
+          }
+          [[ -f "$test_system/docker-watchdog/.env" ]] || {
+            echo "::error::npm postinstall did not create the system configuration"
+            exit 1
+          }
+          [[ "$(stat -c '%a' "$test_system/docker-watchdog/.env")" == "600" ]] || {
+            echo "::error::npm system configuration permissions are not 0600"
+            exit 1
+          }
+          sudo "$test_system/bin/docker-watchdog" help
+          grep -Fq "enable --now docker-watchdog.timer" "$RUNNER_TEMP/npm-systemctl.log" || {
+            echo "::error::npm postinstall did not enable the isolated systemd timer"
+            exit 1
+          }
+          echo "PASS: packed npm archive runs the full isolated system installer"
