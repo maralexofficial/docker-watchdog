@@ -56,6 +56,8 @@ if getent group "$CONTAINER_GID" >/dev/null 2>&1; then
 fi
 
 info "Preparing isolated Docker installation at $INSTALL_ROOT"
+CLIENT_GROUP_CREATED=false
+CLIENT_USER_CREATED=false
 install -d -o root -g root -m 0755 "$INSTALL_ROOT"
 SOURCE_REAL="$(cd -- "$SOURCE_ROOT" && pwd -P)"
 INSTALL_REAL="$(cd -- "$INSTALL_ROOT" && pwd -P)"
@@ -69,9 +71,11 @@ chmod 0600 "$INSTALL_ROOT/.docker-watchdog-docker-install"
 
 if ! getent group "$CLIENT_GROUP" >/dev/null 2>&1; then
   groupadd --system --gid "$CONTAINER_GID" "$CLIENT_GROUP"
+  CLIENT_GROUP_CREATED=true
 fi
 if ! id "$CLIENT_USER" >/dev/null 2>&1; then
   useradd --system --uid "$CONTAINER_UID" --gid "$CLIENT_GROUP" --no-create-home --home-dir /nonexistent --shell /usr/sbin/nologin "$CLIENT_USER"
+  CLIENT_USER_CREATED=true
 fi
 [[ "$(id -u "$CLIENT_USER")" == "$CONTAINER_UID" && "$(id -g "$CLIENT_USER")" == "$CONTAINER_GID" ]] || fail "Existing Docker client account UID/GID does not match the requested container identity."
 
