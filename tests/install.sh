@@ -52,6 +52,14 @@ run_installer >"$TEMP_DIR/second-install.log"
 grep -q '^NTFY_TOKEN=preserve-this-value$' "$INSTALL_DIR/.env" || { echo "FAIL: existing configuration was overwritten" >&2; exit 1; }
 grep -q 'Existing configuration preserved' "$TEMP_DIR/second-install.log" || { echo "FAIL: installer did not report configuration preservation" >&2; exit 1; }
 
+# Invalid scheduler values must fail without damaging the existing installation.
+if DOCKER_WATCHDOG_TEST_INSTALL=true DOCKER_WATCHDOG_INSTALL_DIR="$INSTALL_DIR" DOCKER_WATCHDOG_BIN_DIR="$BIN_DIR" DOCKER_WATCHDOG_SYSTEMD_DIR="$SYSTEMD_DIR" DOCKER_WATCHDOG_CRON_FILE="$CRON_FILE" DOCKER_WATCHDOG_SYSTEMCTL_BIN="$SYSTEMCTL_BIN" DOCKER_WATCHDOG_SCHEDULER=invalid bash "$ROOT/install.sh" >"$TEMP_DIR/invalid-scheduler.log" 2>&1; then
+  echo "FAIL: installer accepted an unsupported scheduler" >&2
+  exit 1
+fi
+grep -q "Unsupported scheduler" "$TEMP_DIR/invalid-scheduler.log" || { echo "FAIL: invalid scheduler returned an unexpected error" >&2; exit 1; }
+[[ -f "$INSTALL_DIR/.env" && -L "$BIN_DIR/docker-watchdog" ]] || { echo "FAIL: invalid scheduler damaged the existing installation" >&2; exit 1; }
+
 run_installer cron >"$TEMP_DIR/cron-install.log"
 [[ -f "$CRON_FILE" ]] || { echo "FAIL: cron schedule was not installed" >&2; exit 1; }
 grep -q '\* \* \* \* \* docker-watchdog .*/docker-watchdog check' "$CRON_FILE" || { echo "FAIL: cron schedule entry is incorrect" >&2; exit 1; }
@@ -65,6 +73,11 @@ if DOCKER_WATCHDOG_TEST_INSTALL=true DOCKER_WATCHDOG_INSTALL_DIR="$SYMLINK_INSTA
 fi
 [[ -f "$INSTALL_DIR/.env" ]] || { echo "FAIL: symlink rejection affected the real installation" >&2; exit 1; }
 
+# npm-origin installations must retain their source marker for uninstall cleanup.
+NPM_INSTALL_DIR="$TEMP_DIR/opt/docker-watchdog-npm"
+DOCKER_WATCHDOG_INSTALL_DIR="$NPM_INSTALL_DIR" DOCKER_WATCHDOG_BIN_DIR="$TEMP_DIR/npm-bin" DOCKER_WATCHDOG_SYSTEMD_DIR="$TEMP_DIR/npm-systemd" DOCKER_WATCHDOG_CRON_FILE="$TEMP_DIR/npm-cron/docker-watchdog" DOCKER_WATCHDOG_SYSTEMCTL_BIN="$SYSTEMCTL_BIN" DOCKER_WATCHDOG_TEST_INSTALL=true DOCKER_WATCHDOG_TEST_SYSTEMD=true DOCKER_WATCHDOG_SCHEDULER=systemd DOCKER_WATCHDOG_INSTALL_SOURCE=npm bash "$ROOT/install.sh" >"$TEMP_DIR/npm-install.log"
+grep -Fxq 'source=npm' "$NPM_INSTALL_DIR/.docker-watchdog-install" || { echo "FAIL: npm installation source was not recorded" >&2; exit 1; }
+
 printf 'NO\n' | DOCKER_WATCHDOG_TEST_INSTALL=true DOCKER_WATCHDOG_INSTALL_DIR="$INSTALL_DIR" DOCKER_WATCHDOG_BIN_DIR="$BIN_DIR" DOCKER_WATCHDOG_SYSTEMD_DIR="$SYSTEMD_DIR" DOCKER_WATCHDOG_CRON_FILE="$CRON_FILE" DOCKER_WATCHDOG_SYSTEMCTL_BIN="$SYSTEMCTL_BIN" bash "$ROOT/uninstall.sh" >"$TEMP_DIR/uninstall-cancel.log"
 [[ -d "$INSTALL_DIR" && -f "$INSTALL_DIR/.env" ]] || { echo "FAIL: uninstaller removed data without confirmation" >&2; exit 1; }
 
@@ -75,4 +88,16 @@ printf 'REMOVE\n' | DOCKER_WATCHDOG_TEST_INSTALL=true DOCKER_WATCHDOG_INSTALL_DI
 [[ ! -e "$CRON_FILE" ]] || { echo "FAIL: uninstaller left cron schedule behind" >&2; exit 1; }
 grep -q 'disable --now docker-watchdog.timer' "$SYSTEMCTL_LOG" || { echo "FAIL: uninstaller did not disable the systemd timer" >&2; exit 1; }
 
-echo "PASS: installer systemd setup, reinstallation, explicit uninstall confirmation and complete cleanup"
+# npm-origin uninstall must remove the canonical runtime and invoke global npm cleanup.
+NPM_BIN="$TEMP_DIR/npm-bin-path"
+cat > "$NPM_BIN" <<'NPM'
+#!/usr/bin/env bash
+printf '%s\\n' "$*" >> "$NPM_UNINSTALL_LOG"
+NPM
+chmod 0755 "$NPM_BIN"
+export NPM_UNINSTALL_LOG="$TEMP_DIR/npm-uninstall.log"
+printf 'REMOVE\\n' | PATH="$TEMP_DIR:$PATH" DOCKER_WATCHDOG_TEST_INSTALL=true DOCKER_WATCHDOG_INSTALL_DIR="$NPM_INSTALL_DIR" DOCKER_WATCHDOG_BIN_DIR="$TEMP_DIR/npm-bin" DOCKER_WATCHDOG_SYSTEMD_DIR="$TEMP_DIR/npm-systemd" DOCKER_WATCHDOG_CRON_FILE="$TEMP_DIR/npm-cron/docker-watchdog" DOCKER_WATCHDOG_SYSTEMCTL_BIN="$SYSTEMCTL_BIN" bash "$ROOT/uninstall.sh" >"$TEMP_DIR/npm-uninstall-output.log"
+[[ ! -e "$NPM_INSTALL_DIR" ]] || { echo "FAIL: npm-origin runtime was not removed" >&2; exit 1; }
+grep -Fq 'uninstall --global @maralexofficial/docker-watchdog' "$NPM_UNINSTALL_LOG" || { echo "FAIL: npm-origin uninstall did not remove the global npm package" >&2; exit 1; }
+
+echo "PASS: system installer failure/reinstall/scheduler switching and system/npm uninstall lifecycle"
