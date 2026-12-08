@@ -28,7 +28,10 @@
     "README.md",
     "LICENSE",
     "VERSION",
-    "CHANGELOG.md"
+    "CHANGELOG.md",
+    "install.sh",
+    "uninstall.sh",
+    "postinstall.js"
   ],
   "os": [
     "linux"
@@ -40,6 +43,7 @@
     "access": "public"
   },
   "scripts": {
-    "prepack": "bash tests/run.sh >/dev/null && bash tests/npm-cli.sh >/dev/null && find bootstrap src scripts -type d -name __pycache__ -prune -exec rm -rf {} +"
+    "prepack": "bash tests/run.sh >/dev/null && bash tests/npm-cli.sh >/dev/null && find bootstrap src scripts -type d -name __pycache__ -prune -exec rm -rf {} +",
+    "postinstall": "node postinstall.js"
   }
 }
