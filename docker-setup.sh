@@ -79,6 +79,13 @@ if ! id "$CLIENT_USER" >/dev/null 2>&1; then
 fi
 [[ "$(id -u "$CLIENT_USER")" == "$CONTAINER_UID" && "$(id -g "$CLIENT_USER")" == "$CONTAINER_GID" ]] || fail "Existing Docker client account UID/GID does not match the requested container identity."
 
+# Persist ownership immediately so a later setup failure can still be cleaned
+# up without guessing whether these accounts pre-dated Docker Watchdog.
+printf 'docker-watchdog:docker:v1\nsource=compose\nclient_user=%s\nclient_group=%s\nclient_user_created=%s\nclient_group_created=%s\n' \
+  "$CLIENT_USER" "$CLIENT_GROUP" "$CLIENT_USER_CREATED" "$CLIENT_GROUP_CREATED" > "$INSTALL_ROOT/.docker-watchdog-docker-install"
+chown root:root "$INSTALL_ROOT/.docker-watchdog-docker-install"
+chmod 0600 "$INSTALL_ROOT/.docker-watchdog-docker-install"
+
 install -d -o "$CLIENT_USER" -g "$CLIENT_GROUP" -m 0750 "$INSTALL_ROOT/var" "$INSTALL_ROOT/var/states" "$INSTALL_ROOT/var/maintenance" "$INSTALL_ROOT/log"
 if [[ ! -e "$INSTALL_ROOT/.env" ]]; then
   install -o "$CLIENT_USER" -g "$CLIENT_GROUP" -m 0640 "$INSTALL_ROOT/.env.example" "$INSTALL_ROOT/.env"
