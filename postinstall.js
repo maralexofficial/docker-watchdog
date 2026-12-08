@@ -17,7 +17,7 @@ if (process.getuid && process.getuid() !== 0) {
 }
 
 const installer = path.join(__dirname, 'install.sh');
-const result = spawnSync('bash', [installer], { stdio: 'inherit', env: process.env });
+const result = spawnSync('bash', [installer], { stdio: 'inherit', env: { ...process.env, DOCKER_WATCHDOG_INSTALL_SOURCE: 'npm' } });
 if (result.error) {
   process.stderr.write('Docker Watchdog system setup failed: ' + result.error.message + '\n');
   process.exit(1);
