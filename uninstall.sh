@@ -135,3 +135,11 @@ else
 fi
 
 success "Docker Watchdog system installation completely removed."
+if [[ "$INSTALL_SOURCE" == "npm" ]]; then
+  npm_bin="$(command -v npm 2>/dev/null || true)"
+  if [[ -n "$npm_bin" ]]; then
+    "$npm_bin" uninstall --global @maralexofficial/docker-watchdog || warn "System runtime was removed, but the global npm package could not be removed."
+  else
+    warn "System runtime was removed, but npm is unavailable; remove @maralexofficial/docker-watchdog with npm manually."
+  fi
+fi
