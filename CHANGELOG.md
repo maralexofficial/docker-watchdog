@@ -2,6 +2,28 @@
 
 All notable changes to Docker Watchdog are documented here.
 
+## [1.2.0] - 2026-12-08
+
+### Added
+- Add a Docker setup assistant that prepares the dedicated host identity, restricted broker, configuration, Compose deployment and application container.
+- Add a unified Docker deployment uninstaller with ownership-marker checks and explicit confirmation.
+- Define three complete installation methods: system installer, npm global installation and Docker container setup.
+
+### Changed
+- Centralize restricted broker installation in `bootstrap/broker.sh` and remove the standalone broker installer/uninstaller scripts.
+- Make the npm global installation run the canonical system installer through its privileged postinstall hook.
+- Align README, container deployment and canonical path documentation with the three supported installation methods.
+- Set Docker Compose and setup defaults to image version `1.2.0`.
+- Synchronize package metadata and VERSION at `1.2.0`.
+
+### Security
+- Keep Docker Engine socket access exclusively in the restricted host broker; the application container receives only the broker socket.
+- Remove obsolete standalone broker installer references from CI, release checks and security regression tests.
+- Remove only Docker resources that are demonstrably owned by the Docker Watchdog installation.
+
+### Release status
+- This version bump updates repository release metadata only. It does not publish the npm package, push a Docker Hub image, create a Git tag or create a GitHub release.
+
 ## [1.1.0] - 2026-12-07
 
 ### Changed
