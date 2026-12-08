@@ -195,10 +195,10 @@ jobs:
           const fs = require("node:fs");
           const pack = JSON.parse(fs.readFileSync(process.argv[2], "utf8"))[0];
           const files = new Set(pack.files.map(file => file.path));
-          for (const required of ["package.json", "bin/docker-watchdog.js", "bin/docker-watchdog-uninstall.js", "docker-watchdog", "VERSION", ".env.example", "CHANGELOG.md", "bootstrap/config.sh", "src/cli/main.sh"]) {
+          for (const required of ["package.json", "bin/docker-watchdog.js", "bin/docker-watchdog-uninstall.js", "docker-watchdog", "VERSION", ".env.example", "CHANGELOG.md", "install.sh", "uninstall.sh", "postinstall.js", "bootstrap/config.sh", "src/cli/main.sh"]) {
             if (!files.has(required)) throw new Error("npm package is missing " + required);
           }
-          for (const forbidden of [".env", "install.sh", "tests/run.sh", ".github/workflows/ci.yml"]) {
+          for (const forbidden of [".env", "tests/run.sh", ".github/workflows/ci.yml"]) {
             if (files.has(forbidden)) throw new Error("npm package unexpectedly contains " + forbidden);
           }
           for (const path of files) {
