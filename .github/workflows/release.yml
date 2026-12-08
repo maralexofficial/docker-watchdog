@@ -125,21 +125,21 @@ jobs:
           cat > "$test_system/bin/systemctl" <<'SYSTEMCTL'
           #!/usr/bin/env bash
           set -Eeuo pipefail
-          printf '%s\\n' "$*" >> "$RUNNER_TEMP/npm-systemctl.log"
+          printf '%s\n' "$*" >> "$RUNNER_TEMP/npm-systemctl.log"
           SYSTEMCTL
           chmod 0755 "$test_system/bin/systemctl"
 
-          sudo env \\
-            PATH="$PATH" \\
-            RUNNER_TEMP="$RUNNER_TEMP" \\
-            DOCKER_WATCHDOG_TEST_INSTALL=true \\
-            DOCKER_WATCHDOG_INSTALL_DIR="$test_system/docker-watchdog" \\
-            DOCKER_WATCHDOG_BIN_DIR="$test_system/bin" \\
-            DOCKER_WATCHDOG_SYSTEMD_DIR="$test_system/systemd" \\
-            DOCKER_WATCHDOG_CRON_FILE="$test_system/cron/docker-watchdog" \\
-            DOCKER_WATCHDOG_SYSTEMCTL_BIN="$test_system/bin/systemctl" \\
-            DOCKER_WATCHDOG_TEST_SYSTEMD=true \\
-            DOCKER_WATCHDOG_SCHEDULER=systemd \\
+          sudo env \
+            PATH="$PATH" \
+            RUNNER_TEMP="$RUNNER_TEMP" \
+            DOCKER_WATCHDOG_TEST_INSTALL=true \
+            DOCKER_WATCHDOG_INSTALL_DIR="$test_system/docker-watchdog" \
+            DOCKER_WATCHDOG_BIN_DIR="$test_system/bin" \
+            DOCKER_WATCHDOG_SYSTEMD_DIR="$test_system/systemd" \
+            DOCKER_WATCHDOG_CRON_FILE="$test_system/cron/docker-watchdog" \
+            DOCKER_WATCHDOG_SYSTEMCTL_BIN="$test_system/bin/systemctl" \
+            DOCKER_WATCHDOG_TEST_SYSTEMD=true \
+            DOCKER_WATCHDOG_SCHEDULER=systemd \
             npm install --prefix "$install_root" --no-audit --no-fund "$archive"
 
           [[ -f "$test_system/docker-watchdog/.docker-watchdog-install" ]] || {
@@ -241,7 +241,7 @@ jobs:
               throw new Error("Release npm archive contains generated Python bytecode: " + path);
             }
           }
-          process.stdout.write("Release npm archive manifest validated (" + files.size + " files).\\n");
+          process.stdout.write("Release npm archive manifest validated (" + files.size + " files).\n");
           NODE
           [[ -f "$npm_archive" ]] || { echo "::error::npm pack did not create its archive"; exit 1; }
           checksums="SHA256SUMS"
