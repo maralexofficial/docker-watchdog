@@ -1,7 +1,12 @@
 #!/usr/bin/env bash
 set -Eeuo pipefail
 
-INSTALL_DIR="${DOCKER_WATCHDOG_INSTALL_DIR:-/opt/docker-watchdog}"
+UNINSTALL_MODE="${DOCKER_WATCHDOG_UNINSTALL_MODE:-system}"
+if [[ "$UNINSTALL_MODE" == "docker" ]]; then
+  INSTALL_DIR="${DOCKER_WATCHDOG_DOCKER_INSTALL_DIR:-/opt/docker-watchdog-container}"
+else
+  INSTALL_DIR="${DOCKER_WATCHDOG_INSTALL_DIR:-/opt/docker-watchdog}"
+fi
 BIN_DIR="${DOCKER_WATCHDOG_BIN_DIR:-/usr/local/bin}"
 SYSTEMD_DIR="${DOCKER_WATCHDOG_SYSTEMD_DIR:-/etc/systemd/system}"
 CRON_FILE="${DOCKER_WATCHDOG_CRON_FILE:-/etc/cron.d/docker-watchdog}"
@@ -46,6 +51,43 @@ trap 'uninstaller_signal_trap INT 130' INT
 trap 'uninstaller_signal_trap TERM 143' TERM
 
 if [[ "$(uname -s)" != "Linux" ]]; then fail "Docker Watchdog currently supports Linux only."; fi
+
+# Docker deployment uses the same uninstaller entrypoint but has a distinct,
+# ownership-marked root. Only its Compose application is stopped and removed.
+if [[ "$UNINSTALL_MODE" == "docker" ]]; then
+  [[ "$INSTALL_DIR" == "/opt/docker-watchdog-container" || "${DOCKER_WATCHDOG_TEST_INSTALL:-false}" == "true" ]] || fail "Refusing unexpected Docker installation path."
+  [[ ! -L "$INSTALL_DIR" && -d "$INSTALL_DIR" ]] || fail "Refusing a missing, non-directory or symlinked Docker installation path."
+  INSTALL_REAL="$(cd -- "$INSTALL_DIR" && pwd -P)"
+  [[ "$INSTALL_REAL" == "$INSTALL_DIR" ]] || fail "Docker installation path is not canonical."
+  docker_marker="$INSTALL_REAL/.docker-watchdog-docker-install"
+  [[ -f "$docker_marker" && ! -L "$docker_marker" && "$(head -n 1 "$docker_marker")" == "docker-watchdog:docker:v1" ]] || fail "Docker installation ownership marker missing or invalid."
+  [[ -f "$INSTALL_REAL/compose.container.yml" && ! -L "$INSTALL_REAL/compose.container.yml" ]] || fail "Docker Compose definition missing or unsafe."
+  [[ -f "$INSTALL_REAL/.container.env" && ! -L "$INSTALL_REAL/.container.env" ]] || fail "Docker Compose environment file missing or unsafe."
+  [[ "$(id -u)" -eq 0 || "${DOCKER_WATCHDOG_TEST_INSTALL:-false}" == "true" ]] || fail "Run the Docker uninstaller as root: sudo docker-watchdog-container-uninstall"
+
+  printf 'This removes the owned Docker Watchdog application deployment:\\n'
+  printf '  Installation and local configuration/data: %s\\n' "$INSTALL_DIR"
+  printf '  Compose application container: docker-watchdog\\n'
+  printf '\\nThe Compose project is stopped with `down --remove-orphans`. Named volumes, unrelated containers, images, the shared broker service, broker account and broker socket are retained.\\n'
+  printf 'The installation includes .env credentials, logs and runtime state.\\n\\n'
+  printf 'Type REMOVE to confirm permanent deletion: '
+  confirmation=""
+  if ! IFS= read -r confirmation; then fail "No confirmation received; nothing was removed."; fi
+  [[ "$confirmation" == "REMOVE" ]] || { info "Confirmation did not match. Nothing was removed."; exit 0; }
+
+  docker compose --env-file "$INSTALL_REAL/.container.env" -f "$INSTALL_REAL/compose.container.yml" down --remove-orphans
+  docker_link="${DOCKER_WATCHDOG_DOCKER_UNINSTALL_LINK:-/usr/local/bin/docker-watchdog-container-uninstall}"
+  if [[ -L "$docker_link" ]]; then
+    resolved="$(readlink -f -- "$docker_link" 2>/dev/null || true)"
+    [[ "$resolved" == "$INSTALL_REAL/docker-uninstall.sh" ]] && rm -f -- "$docker_link"
+  elif [[ -e "$docker_link" ]]; then
+    warn "Kept unrelated command path: $docker_link"
+  fi
+  rm -rf -- "$INSTALL_REAL"
+  success "Docker Watchdog Compose deployment and its owned installation data were removed."
+  info "Shared restricted broker resources were retained to avoid disrupting other installation paths."
+  exit 0
+fi
 
 # Validate ownership and destructive targets before asking for confirmation.
 [[ ! -L "$INSTALL_DIR" && -d "$INSTALL_DIR" ]] || fail "Refusing to remove a missing, non-directory or symlinked installation path: $INSTALL_DIR"
