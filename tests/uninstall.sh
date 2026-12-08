@@ -13,7 +13,7 @@ printf 'docker-watchdog:docker:v1\nsource=compose\nclient_user=docker-watchdog-c
 chmod 0600 "$INSTALL_ROOT/.docker-watchdog-docker-install"
 printf 'services: {}\n' > "$INSTALL_ROOT/compose.container.yml"
 printf 'WATCHDOG_CONTAINER_UID=10001\n' > "$INSTALL_ROOT/.container.env"
-printf '#!/usr/bin/env bash\nprintf "%%s\\n" "$*" >> "$DOCKER_TEST_DOCKER_LOG"\n' > "$BIN_DIR/docker"
+printf '#!/usr/bin/env bash\nprintf "%%s\n" "$*" >> "$DOCKER_TEST_DOCKER_LOG"\n' > "$BIN_DIR/docker"
 chmod 0755 "$BIN_DIR/docker"
 ln -s "$INSTALL_ROOT/docker-uninstall.sh" "$BIN_DIR/docker-watchdog-container-uninstall"
 touch "$INSTALL_ROOT/docker-uninstall.sh"
@@ -37,15 +37,15 @@ printf 'PASS: Docker uninstall cancellation is non-destructive\n'
 
 # Invalid ownership metadata must be rejected before Docker is called.
 cp "$INSTALL_ROOT/.docker-watchdog-docker-install" "$TEMP_DIR/marker.valid"
-printf 'untrusted-marker\\n' > "$INSTALL_ROOT/.docker-watchdog-docker-install"
-if printf 'REMOVE\\n' | bash "$ROOT/uninstall.sh" >"$TEMP_DIR/invalid-marker.log" 2>&1; then
+printf 'untrusted-marker\n' > "$INSTALL_ROOT/.docker-watchdog-docker-install"
+if printf 'REMOVE\n' | bash "$ROOT/uninstall.sh" >"$TEMP_DIR/invalid-marker.log" 2>&1; then
   echo "FAIL: Docker uninstaller accepted an invalid ownership marker" >&2
   exit 1
 fi
 grep -Fq 'ownership marker missing, unsafe or invalid' "$TEMP_DIR/invalid-marker.log" || { echo "FAIL: invalid Docker marker produced an unexpected error" >&2; exit 1; }
 [[ -d "$INSTALL_ROOT" && ! -s "$DOCKER_TEST_DOCKER_LOG" ]] || { echo "FAIL: invalid marker triggered destructive Docker cleanup" >&2; exit 1; }
 mv "$TEMP_DIR/marker.valid" "$INSTALL_ROOT/.docker-watchdog-docker-install"
-printf 'PASS: Docker uninstall rejects invalid ownership markers without side effects\\n'
+printf 'PASS: Docker uninstall rejects invalid ownership markers without side effects\n'
 
 # Confirmed removal stops only the Compose project and removes its owned files/link.
 printf 'REMOVE\n' | bash "$ROOT/uninstall.sh" > "$TEMP_DIR/remove.log"
@@ -56,10 +56,10 @@ printf 'PASS: Docker uninstall removes owned deployment and retains external res
 
 # A second uninstall must fail closed and must not invoke Docker again.
 docker_calls_before="$(wc -l < "$DOCKER_TEST_DOCKER_LOG")"
-if printf 'REMOVE\\n' | bash "$ROOT/uninstall.sh" >"$TEMP_DIR/repeat.log" 2>&1; then
+if printf 'REMOVE\n' | bash "$ROOT/uninstall.sh" >"$TEMP_DIR/repeat.log" 2>&1; then
   echo "FAIL: repeated Docker uninstall unexpectedly succeeded" >&2
   exit 1
 fi
 docker_calls_after="$(wc -l < "$DOCKER_TEST_DOCKER_LOG")"
 [[ "$docker_calls_before" == "$docker_calls_after" ]] || { echo "FAIL: repeated Docker uninstall invoked Docker after removal" >&2; exit 1; }
-printf 'PASS: Docker uninstall repeat invocation fails closed\\n'
+printf 'PASS: Docker uninstall repeat invocation fails closed\n'
