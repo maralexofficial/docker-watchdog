@@ -60,7 +60,20 @@ Set WATCHDOG_BROKER_GID to the numeric GID returned by getent group docker-watch
 
 The Compose file mounts the project-root .env read-only, state and logs read/write, and only the single broker socket endpoint. The broker must be running before the Compose service is created.
 
-Build and start:
+### Use the prebuilt Docker Hub image
+
+The public repository is [maralexofficial/docker-watchdog](https://hub.docker.com/r/maralexofficial/docker-watchdog). The intended immutable release reference is `maralexofficial/docker-watchdog:1.1.0`. Automated publication is pending; do not expect this tag to be pullable until the Docker Hub publishing phase has completed.
+
+After the image has been published, pull and start it without building locally:
+
+```bash
+docker compose --env-file .container.env -f compose.container.yml pull
+docker compose --env-file .container.env -f compose.container.yml up -d
+```
+
+### Build locally (available before registry publication)
+
+Until the prebuilt image is published, build and start from the checked-out source:
 
 ```bash
 docker compose --env-file .container.env -f compose.container.yml up --build -d
@@ -99,7 +112,14 @@ The var/maintenance path is shared writable state with Watchtower. Mount it only
 
 ## 4. Backup and restore\n\nUse the host-side [persistence utility](../scripts/persistence.py) to create and verify a checksum-protected archive, then restore it into a new empty directory. The archive includes `.env`, `var/` and `log/`, but deliberately excludes the active process lock. It is not encrypted and contains secrets; protect it as confidential data. See [P4 persistence](PERSISTENCE.md) for exact commands, ownership mapping and safety rules.\n\n## 5. Upgrade and removal
 
-Build the new image before replacing the running container:
+For a published Docker Hub release, update `WATCHDOG_IMAGE` in `.container.env` to the desired immutable version tag, then pull and recreate:
+
+```bash
+docker compose --env-file .container.env -f compose.container.yml pull
+docker compose --env-file .container.env -f compose.container.yml up -d
+```
+
+For a source checkout, build the new image locally before replacing the running container:
 
 ```bash
 docker compose --env-file .container.env -f compose.container.yml build
