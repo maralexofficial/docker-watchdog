@@ -116,13 +116,58 @@ jobs:
           npm pack --ignore-scripts --pack-destination "$RUNNER_TEMP"
           archive="$(find "$RUNNER_TEMP" -maxdepth 1 -type f -name '*.tgz' -print -quit)"
           [[ -n "$archive" ]] || { echo "::error::npm archive was not created"; exit 1; }
+
+          # The npm package performs a privileged host setup. Exercise the real postinstall
+          # as root, but redirect every system path into RUNNER_TEMP and mock systemd.
           install_root="$RUNNER_TEMP/npm-install"
-          npm install --prefix "$install_root" --no-audit --no-fund "$archive"
-          export DOCKER_WATCHDOG_HOME="$RUNNER_TEMP/npm-user-data"
-          PATH="$install_root/node_modules/.bin:$PATH" docker-watchdog help
-          [[ -f "$DOCKER_WATCHDOG_HOME/.env" ]] || { echo "::error::npm-installed CLI did not create its configuration"; exit 1; }
-          [[ "$(stat -c '%a' "$DOCKER_WATCHDOG_HOME")" == "700" ]] || { echo "::error::npm data directory permissions are not 0700"; exit 1; }
-          [[ "$(stat -c '%a' "$DOCKER_WATCHDOG_HOME/.env")" == "600" ]] || { echo "::error::npm config permissions are not 0600"; exit 1; }
+          test_system="$RUNNER_TEMP/npm-system"
+          mkdir -p "$test_system/bin"
+          cat > "$test_system/bin/systemctl" <<'SYSTEMCTL'
+          #!/usr/bin/env bash
+          set -Eeuo pipefail
+          printf '%s\\n' "$*" >> "$RUNNER_TEMP/npm-systemctl.log"
+          SYSTEMCTL
+          chmod 0755 "$test_system/bin/systemctl"
+
+          sudo env \\
+            PATH="$PATH" \\
+            RUNNER_TEMP="$RUNNER_TEMP" \\
+            DOCKER_WATCHDOG_TEST_INSTALL=true \\
+            DOCKER_WATCHDOG_INSTALL_DIR="$test_system/docker-watchdog" \\
+            DOCKER_WATCHDOG_BIN_DIR="$test_system/bin" \\
+            DOCKER_WATCHDOG_SYSTEMD_DIR="$test_system/systemd" \\
+            DOCKER_WATCHDOG_CRON_FILE="$test_system/cron/docker-watchdog" \\
+            DOCKER_WATCHDOG_SYSTEMCTL_BIN="$test_system/bin/systemctl" \\
+            DOCKER_WATCHDOG_TEST_SYSTEMD=true \\
+            DOCKER_WATCHDOG_SCHEDULER=systemd \\
+            npm install --prefix "$install_root" --no-audit --no-fund "$archive"
+
+          [[ -f "$test_system/docker-watchdog/.docker-watchdog-install" ]] || {
+            echo "::error::npm postinstall did not create the canonical system installation"
+            exit 1
+          }
+          sudo grep -Fxq "source=npm" "$test_system/docker-watchdog/.docker-watchdog-install" || {
+            echo "::error::npm installation ownership source was not recorded"
+            exit 1
+          }
+          [[ -L "$test_system/bin/docker-watchdog" && -L "$test_system/bin/docker-watchdog-uninstall" ]] || {
+            echo "::error::npm postinstall did not install canonical CLI entrypoints"
+            exit 1
+          }
+          [[ -f "$test_system/docker-watchdog/.env" ]] || {
+            echo "::error::npm postinstall did not create the system configuration"
+            exit 1
+          }
+          [[ "$(stat -c '%a' "$test_system/docker-watchdog/.env")" == "600" ]] || {
+            echo "::error::npm system configuration permissions are not 0600"
+            exit 1
+          }
+          sudo "$test_system/bin/docker-watchdog" help
+          grep -Fq "enable --now docker-watchdog.timer" "$RUNNER_TEMP/npm-systemctl.log" || {
+            echo "::error::npm postinstall did not enable the isolated systemd timer"
+            exit 1
+          }
+          echo "PASS: packed npm archive runs the full isolated system installer"
 
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
