@@ -29,6 +29,16 @@ done
 docker compose version >/dev/null 2>&1 || fail "Docker Compose v2 plugin is required (docker compose)."
 docker info >/dev/null 2>&1 || fail "Docker Engine is unavailable. Start Docker and retry."
 
+# The current broker service has one authorized client UID. Do not silently
+# repoint an existing system/npm broker to the container identity (or vice versa).
+BROKER_MARKER="/usr/libexec/docker-watchdog/.docker-watchdog-broker"
+if [[ -e "$BROKER_MARKER" || -L "$BROKER_MARKER" ]]; then
+  [[ -f "$BROKER_MARKER" && ! -L "$BROKER_MARKER" && "$(stat -c '%u:%a' "$BROKER_MARKER")" == "0:600" ]] || fail "An existing broker ownership marker is unsafe; refusing to change broker identity."
+  [[ "$(head -n 1 "$BROKER_MARKER")" == "docker-watchdog:broker:v1" ]] || fail "An existing broker ownership marker is invalid."
+  existing_client="$(awk -F= '$1 == "client_user" { print substr($0, index($0, "=") + 1) }' "$BROKER_MARKER")"
+  [[ "$existing_client" == "$CLIENT_USER" ]] || fail "The restricted broker is already assigned to '$existing_client'. The current broker supports one client identity; remove that installation cleanly before using the Docker installation path."
+fi
+
 [[ -f "$SOURCE_ROOT/Dockerfile" && -f "$SOURCE_ROOT/compose.container.yml" && -f "$SOURCE_ROOT/docker/entrypoint.sh" ]] || fail "Run this script from a complete Docker Watchdog source checkout."
 [[ -f "$SOURCE_ROOT/.env.example" && -f "$SOURCE_ROOT/bootstrap/broker.sh" ]] || fail "Required runtime or broker setup files are missing."
 [[ ! -L "$INSTALL_ROOT" ]] || fail "Refusing a symlinked installation directory: $INSTALL_ROOT"
