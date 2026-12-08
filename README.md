@@ -31,13 +31,14 @@ It is designed for Linux hosts and complements Docker and Watchtower; it does no
 - Shared message templates; container-specific event messages include the Docker container name.
 - Historical daily reports with event journals, per-container summaries and downtime accounting.
 - Separate technical and monitoring logs with independent size limits and rotation.
-- Guided system installer and optional global npm package.
+- Three complete installation methods: system installer, npm global installation and Docker setup assistant.
 - Restricted Docker action broker; the Watchdog runtime never receives the Docker socket.
 
 ## Requirements
 - Linux, Bash, Python 3 and access to the Docker Engine through the restricted broker.
 - curl when ntfy or SMTP delivery is enabled.
-- Node.js 22 or newer for the optional npm CLI distribution.
+- Node.js 22 or newer for npm global installation.
+- Docker Engine and Docker Compose v2 for the container installation.
 
 ## Installation
 
@@ -143,7 +144,7 @@ The broker socket is runtime state under `/run`; it is not persistent applicatio
 
 ### Important path distinctions
 
-- **Host system/npm:** use the canonical host layout above. The npm package is only a CLI distribution; it does not establish an independent per-user installation.
+- **Host system/npm:** use the canonical host layout above. Both methods create the same complete system runtime and must not be installed independently on the same host.
 - **Development checkout:** the executable resolves its project root from the checkout location. Keep development configuration in that checkout's `.env`; do not confuse this with the production host layout.
 - **Container deployment:** `/opt/docker-watchdog` is the container-internal project/data mount point. It is a separate filesystem namespace, not another host installation root. The broker socket is bind-mounted from the host at the same socket path.
 - **Overrides:** `DOCKER_WATCHDOG_INSTALL_DIR`, `DOCKER_WATCHDOG_BIN_DIR` and related installer overrides are intended for isolated tests. Production installation and removal enforce the canonical paths.
@@ -152,7 +153,7 @@ See [the authoritative path and migration contract](docs/PATHS.md) before changi
 
 ## Configuration
 
-The system installer creates `/opt/docker-watchdog/.env` from `.env.example`. Keep it private; it may contain notification credentials.
+The system and npm installers create `/opt/docker-watchdog/.env` from `.env.example`. The Docker setup assistant creates `/opt/docker-watchdog-container/.env`. Keep each configuration file private; it may contain notification credentials.
 
 ```bash
 sudo nano /opt/docker-watchdog/.env
@@ -291,19 +292,25 @@ The system installer configures either systemd, cron or no automatic schedule. D
 
 ## Container deployment
 
-A non-root container image and hardened Compose example are available. Release workflows publish versioned images to [Docker Hub](https://hub.docker.com/r/maralexofficial/docker-watchdog) after validation. The image does not contain Docker CLI/daemon or the host Docker socket. Its internal project/data root is `/opt/docker-watchdog`; persistent host directories and the broker socket are mounted explicitly.
+The Docker setup assistant builds and starts a hardened, non-root application container from the checked-out source. Release workflows separately publish versioned images to [Docker Hub](https://hub.docker.com/r/maralexofficial/docker-watchdog) after validation. The image does not contain Docker CLI/daemon or the host Docker socket. Its internal project/data root is `/opt/docker-watchdog`; persistent host directories and the broker socket are mounted explicitly.
 
-See [Container deployment](docs/CONTAINER.md) for both prebuilt-image and local-build instructions, host broker identity, UID/GID mapping, read-only socket bind mount, persistent data paths, upgrade procedure and security limitations.
+See [Container deployment](docs/CONTAINER.md) for the setup assistant, host broker identity, UID/GID mapping, restricted socket bind mount, persistent data paths, upgrade procedure and security limitations.
 
 ## Uninstallation
 
-Use the common system uninstaller:
+System and npm installations share the same uninstaller:
 
 ```bash
 sudo docker-watchdog-uninstall
 ```
 
-It removes the shared project root, scheduler, CLI links and broker resources only after explicit `REMOVE` confirmation. This includes `.env` credentials, logs and runtime state. Docker containers, images, volumes and Docker daemon configuration are not modified.
+The Docker installation has its own uninstaller:
+
+```bash
+sudo docker-watchdog-container-uninstall
+```
+
+Both require the exact confirmation `REMOVE`. The system/npm uninstaller removes the shared host project, scheduler, CLI links and owned broker resources, including `.env` credentials, logs and runtime state. The Docker uninstaller stops and removes its Compose deployment and only resources proven to belong to that installation. Neither path removes unrelated Docker images or volumes.
 
 ## Development and releases
 
