@@ -55,7 +55,12 @@ if [[ "${DOCKER_WATCHDOG_TEST_INSTALL:-false}" != "true" ]]; then
   [[ "$BIN_DIR" == "/usr/local/bin" && "$SYSTEMD_DIR" == "/etc/systemd/system" && "$CRON_FILE" == "/etc/cron.d/docker-watchdog" ]] || fail "Refusing overridden system cleanup paths outside test mode."
 fi
 marker="$INSTALL_REAL/.docker-watchdog-install"
-[[ -f "$marker" && ! -L "$marker" && "$(<"$marker")" == "docker-watchdog:system:v1" ]] || fail "Installation ownership marker missing or invalid; no files were removed."
+[[ -f "$marker" && ! -L "$marker" && "$(head -n 1 "$marker")" == "docker-watchdog:system:v1" ]] || fail "Installation ownership marker missing or invalid; no files were removed."
+INSTALL_SOURCE="system"
+while IFS='=' read -r key value; do
+  [[ "$key" == "source" ]] && INSTALL_SOURCE="$value"
+done < "$marker"
+[[ "$INSTALL_SOURCE" == "system" || "$INSTALL_SOURCE" == "npm" ]] || fail "Unknown installation source marker; no files were removed."
 for cleanup_dir in "$BIN_DIR" "$SYSTEMD_DIR"; do
   [[ ! -L "$cleanup_dir" ]] || fail "Refusing to clean through a symlinked system directory: $cleanup_dir"
 done
