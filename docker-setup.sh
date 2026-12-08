@@ -23,7 +23,7 @@ fail() { printf '[FAIL] %s\n' "$*" >&2; exit 1; }
 (( CONTAINER_UID >= 1000 && CONTAINER_UID <= 2147483647 )) || fail "Container UID must be between 1000 and 2147483647."
 (( CONTAINER_GID >= 1000 && CONTAINER_GID <= 2147483647 )) || fail "Container GID must be between 1000 and 2147483647."
 
-for cmd in docker getent groupadd useradd install tar readlink stat; do
+for cmd in docker getent groupadd useradd install tar readlink stat systemctl grep awk; do
   command -v "$cmd" >/dev/null 2>&1 || fail "Required command not found: $cmd"
 done
 docker compose version >/dev/null 2>&1 || fail "Docker Compose v2 plugin is required (docker compose)."
@@ -91,6 +91,11 @@ fi
 source "$INSTALL_ROOT/bootstrap/broker.sh"
 info "Installing the restricted host broker for UID $CONTAINER_UID..."
 DOCKER_WATCHDOG_INSTALL_DIR="$INSTALL_ROOT" DOCKER_WATCHDOG_CLIENT_USER="$CLIENT_USER" watchdog_install_broker
+systemctl is-active --quiet docker-watchdog-broker.service || fail "Restricted broker service did not become active."
+[[ -S /run/docker-watchdog/broker.sock ]] || fail "Restricted broker socket was not created."
+socket_metadata="$(stat -c '%u:%g:%a' /run/docker-watchdog/broker.sock)"
+expected_socket_gid="$(getent group "$BROKER_GROUP" | cut -d: -f3)"
+[[ "$socket_metadata" == "0:$expected_socket_gid:660" ]] || fail "Broker socket ownership or permissions are unsafe: $socket_metadata"
 
 # broker.sh owns runtime paths with the broker group; retain the container's primary GID.
 chown -R "$CLIENT_USER:$BROKER_GROUP" "$INSTALL_ROOT/var" "$INSTALL_ROOT/log"
@@ -126,6 +131,7 @@ info "Building the Watchdog application image..."
 docker compose --env-file "$INSTALL_ROOT/.container.env" -f "$INSTALL_ROOT/compose.container.yml" build
 info "Starting the Watchdog application container..."
 docker compose --env-file "$INSTALL_ROOT/.container.env" -f "$INSTALL_ROOT/compose.container.yml" up -d --no-build
+docker compose --env-file "$INSTALL_ROOT/.container.env" -f "$INSTALL_ROOT/compose.container.yml" ps --status running -q | grep -q . || fail "Docker Watchdog container did not remain running. Inspect its Compose logs."
 
 success "Docker Watchdog container setup completed."
 printf '\nNext steps:\n'
