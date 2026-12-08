@@ -111,7 +111,7 @@ jobs:
           done
           printf "Validated %s required project files.\n" "${#required_files[@]}"
 
-          if [[ ! -x docker-watchdog || ! -x install.sh || ! -x docker-setup.sh || ! -x tests/run.sh || ! -x tests/reports.sh || ! -x tests/watchtower.sh || ! -x tests/smtp.sh || ! -x tests/docker-lifecycle.sh || ! -x tests/security-regression.sh || ! -x scripts/release-verify.sh || ! -x tests/release.sh ]]; then
+          if [[ ! -x docker-watchdog || ! -x install.sh || ! -x tests/run.sh || ! -x tests/reports.sh || ! -x tests/watchtower.sh || ! -x tests/smtp.sh || ! -x tests/docker-lifecycle.sh || ! -x tests/security-regression.sh || ! -x scripts/release-verify.sh || ! -x tests/release.sh ]]; then
             echo "::error::CLI, installer and test runners must be executable"
             exit 1
           fi
