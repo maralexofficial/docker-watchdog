@@ -59,6 +59,7 @@ jobs:
             "docker-uninstall.sh"
             "uninstall.sh"
             "tests/uninstall.sh"
+            "tests/docker-setup.sh"
             "package.json"
             "bin/docker-watchdog.js"
             "tests/npm-cli.sh"
