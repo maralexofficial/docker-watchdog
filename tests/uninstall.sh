@@ -35,9 +35,31 @@ printf 'NO\n' | bash "$ROOT/uninstall.sh" > "$TEMP_DIR/cancel.log"
 [[ ! -s "$DOCKER_TEST_DOCKER_LOG" ]] || { echo "FAIL: declined uninstall invoked Docker" >&2; exit 1; }
 printf 'PASS: Docker uninstall cancellation is non-destructive\n'
 
+# Invalid ownership metadata must be rejected before Docker is called.
+cp "$INSTALL_ROOT/.docker-watchdog-docker-install" "$TEMP_DIR/marker.valid"
+printf 'untrusted-marker\\n' > "$INSTALL_ROOT/.docker-watchdog-docker-install"
+if printf 'REMOVE\\n' | bash "$ROOT/uninstall.sh" >"$TEMP_DIR/invalid-marker.log" 2>&1; then
+  echo "FAIL: Docker uninstaller accepted an invalid ownership marker" >&2
+  exit 1
+fi
+grep -Fq 'ownership marker missing, unsafe or invalid' "$TEMP_DIR/invalid-marker.log" || { echo "FAIL: invalid Docker marker produced an unexpected error" >&2; exit 1; }
+[[ -d "$INSTALL_ROOT" && ! -s "$DOCKER_TEST_DOCKER_LOG" ]] || { echo "FAIL: invalid marker triggered destructive Docker cleanup" >&2; exit 1; }
+mv "$TEMP_DIR/marker.valid" "$INSTALL_ROOT/.docker-watchdog-docker-install"
+printf 'PASS: Docker uninstall rejects invalid ownership markers without side effects\\n'
+
 # Confirmed removal stops only the Compose project and removes its owned files/link.
 printf 'REMOVE\n' | bash "$ROOT/uninstall.sh" > "$TEMP_DIR/remove.log"
 [[ ! -e "$INSTALL_ROOT" ]] || { echo "FAIL: Docker installation directory remains" >&2; exit 1; }
 [[ ! -e "$BIN_DIR/docker-watchdog-container-uninstall" ]] || { echo "FAIL: Docker uninstaller link remains" >&2; exit 1; }
 grep -Fq 'down --remove-orphans' "$DOCKER_TEST_DOCKER_LOG" || { echo "FAIL: Compose project was not stopped" >&2; exit 1; }
 printf 'PASS: Docker uninstall removes owned deployment and retains external resources\n'
+
+# A second uninstall must fail closed and must not invoke Docker again.
+docker_calls_before="$(wc -l < "$DOCKER_TEST_DOCKER_LOG")"
+if printf 'REMOVE\\n' | bash "$ROOT/uninstall.sh" >"$TEMP_DIR/repeat.log" 2>&1; then
+  echo "FAIL: repeated Docker uninstall unexpectedly succeeded" >&2
+  exit 1
+fi
+docker_calls_after="$(wc -l < "$DOCKER_TEST_DOCKER_LOG")"
+[[ "$docker_calls_before" == "$docker_calls_after" ]] || { echo "FAIL: repeated Docker uninstall invoked Docker after removal" >&2; exit 1; }
+printf 'PASS: Docker uninstall repeat invocation fails closed\\n'
