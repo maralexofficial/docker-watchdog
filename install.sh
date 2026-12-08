@@ -116,11 +116,13 @@ else
 fi
 
 if [[ "${DOCKER_WATCHDOG_TEST_INSTALL:-false}" != "true" ]]; then
-  [[ -f "$INSTALL_DIR/scripts/install-broker.sh" && ! -L "$INSTALL_DIR/scripts/install-broker.sh" ]] || fail "Restricted Docker broker installer is missing."
-  info "Installing the restricted Docker broker through the shared broker setup implementation..."
+  [[ -f "$INSTALL_DIR/bootstrap/broker.sh" && ! -L "$INSTALL_DIR/bootstrap/broker.sh" ]] || fail "Shared restricted broker implementation is missing."
+  # shellcheck source=bootstrap/broker.sh
+  source "$INSTALL_DIR/bootstrap/broker.sh"
+  info "Installing the restricted Docker broker through the shared installer..."
   DOCKER_WATCHDOG_INSTALL_DIR="$INSTALL_DIR" \
     DOCKER_WATCHDOG_CLIENT_USER="docker-watchdog" \
-    bash "$INSTALL_DIR/scripts/install-broker.sh"
+    watchdog_install_broker
 fi
 
 install -d -m 0755 "$BIN_DIR"
