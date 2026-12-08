@@ -74,7 +74,7 @@ fi
 [[ -f "$INSTALL_DIR/.env" ]] || { echo "FAIL: symlink rejection affected the real installation" >&2; exit 1; }
 
 # npm-origin installations must retain their source marker for uninstall cleanup.
-NPM_INSTALL_DIR="$TEMP_DIR/opt/docker-watchdog-npm"
+NPM_INSTALL_DIR="$TEMP_DIR/npm-root/docker-watchdog"
 DOCKER_WATCHDOG_INSTALL_DIR="$NPM_INSTALL_DIR" DOCKER_WATCHDOG_BIN_DIR="$TEMP_DIR/npm-bin" DOCKER_WATCHDOG_SYSTEMD_DIR="$TEMP_DIR/npm-systemd" DOCKER_WATCHDOG_CRON_FILE="$TEMP_DIR/npm-cron/docker-watchdog" DOCKER_WATCHDOG_SYSTEMCTL_BIN="$SYSTEMCTL_BIN" DOCKER_WATCHDOG_TEST_INSTALL=true DOCKER_WATCHDOG_TEST_SYSTEMD=true DOCKER_WATCHDOG_SCHEDULER=systemd DOCKER_WATCHDOG_INSTALL_SOURCE=npm bash "$ROOT/install.sh" >"$TEMP_DIR/npm-install.log"
 grep -Fxq 'source=npm' "$NPM_INSTALL_DIR/.docker-watchdog-install" || { echo "FAIL: npm installation source was not recorded" >&2; exit 1; }
 
