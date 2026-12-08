@@ -266,7 +266,7 @@ The system installer configures either systemd, cron or no automatic schedule. D
 
 ## Container deployment
 
-A non-root container image and hardened Compose example are available. The prebuilt image is intended to be distributed through [Docker Hub](https://hub.docker.com/r/maralexofficial/docker-watchdog); automated publication is pending. Until the first published image is available, build it locally from this repository. The image does not contain Docker CLI/daemon or the host Docker socket. Its internal project/data root is `/opt/docker-watchdog`; persistent host directories and the broker socket are mounted explicitly.
+A non-root container image and hardened Compose example are available. Release workflows publish versioned images to [Docker Hub](https://hub.docker.com/r/maralexofficial/docker-watchdog) after validation. The image does not contain Docker CLI/daemon or the host Docker socket. Its internal project/data root is `/opt/docker-watchdog`; persistent host directories and the broker socket are mounted explicitly.
 
 See [Container deployment](docs/CONTAINER.md) for both prebuilt-image and local-build instructions, host broker identity, UID/GID mapping, read-only socket bind mount, persistent data paths, upgrade procedure and security limitations.
 
