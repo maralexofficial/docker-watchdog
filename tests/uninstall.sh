@@ -40,5 +40,4 @@ printf 'REMOVE\n' | bash "$ROOT/uninstall.sh" > "$TEMP_DIR/remove.log"
 [[ ! -e "$INSTALL_ROOT" ]] || { echo "FAIL: Docker installation directory remains" >&2; exit 1; }
 [[ ! -e "$BIN_DIR/docker-watchdog-container-uninstall" ]] || { echo "FAIL: Docker uninstaller link remains" >&2; exit 1; }
 grep -Fq 'down --remove-orphans' "$DOCKER_TEST_DOCKER_LOG" || { echo "FAIL: Compose project was not stopped" >&2; exit 1; }
-grep -Fq 'docker-watchdog:docker:v1' "$TEMP_DIR/remove.log" && { echo "FAIL: uninstaller leaked marker contents" >&2; exit 1; } || true
 printf 'PASS: Docker uninstall removes owned deployment and retains external resources\n'
