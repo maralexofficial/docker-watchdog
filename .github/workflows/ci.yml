@@ -55,8 +55,11 @@ jobs:
             "tests/container-broker-smoke.py"
             "docs/CONTAINER.md"
             "install.sh"
+            "docker-setup.sh"
+            "docker-uninstall.sh"
             "scripts/install-broker.sh"
             "uninstall.sh"
+            "tests/uninstall.sh"
             "package.json"
             "bin/docker-watchdog.js"
             "tests/npm-cli.sh"
@@ -132,6 +135,8 @@ jobs:
           bash -n docker/entrypoint.sh
           bash -n tests/container-image.sh
           bash -n install.sh
+          bash -n docker-setup.sh
+          bash -n docker-uninstall.sh
           bash -n uninstall.sh
 
       - name: Validate Python broker syntax
