@@ -1,15 +1,15 @@
 # Canonical paths and migration contract
 
 **Status:** Authoritative operational path reference for Docker Watchdog 1.x  
-**Applies to:** Host system installation, global npm CLI, development checkout and container deployment.
+**Applies to:** System installation, npm global installation, Docker container installation and development checkout.
 
 This document is the source of truth for path semantics. If an older paragraph elsewhere in the repository describes a separate per-user npm data directory or a different production host root, that paragraph is obsolete and must be corrected before the next release.
 
 ## 1. Host installation: one canonical root
 
-Every production host installation uses one shared project root:
+The system and npm installation methods share one production project root:
 
-`/opt/docker-watchdog`
+`/opt/docker-watchdog`. The Docker container installation uses a separate host root at `/opt/docker-watchdog-container`. Choose exactly one deployment method per host; the restricted broker currently authorizes one client UID.
 
 The global npm package is only an alternative CLI distribution. It must not create a second production project tree under a user's home directory. The npm launcher defaults to `/opt/docker-watchdog`; when the system installation ownership marker exists, it delegates to that system-owned runtime.
 
@@ -35,23 +35,37 @@ The global npm package is only an alternative CLI distribution. It must not crea
 
 The broker alone accesses the Docker Engine socket at `/var/run/docker.sock`. The Watchdog runtime communicates with the broker over the Unix socket at `/run/docker-watchdog/broker.sock`; it must never fall back to direct Docker socket access.
 
-## 2. npm distribution
+## 2. System and npm installation
 
-The npm package installs a launcher/CLI, not an independent daemon installation. For production:
-- Install the package globally.
-- Run the system installer to create and own `/opt/docker-watchdog`, broker, runtime account and scheduler.
-- Use the common system CLI and uninstaller.
-- Do not use `~/.local/share/docker-watchdog`, `$XDG_DATA_HOME/docker-watchdog` or a custom `DOCKER_WATCHDOG_HOME` as a parallel production data root.
+The system installer and npm global installation are two supported installation methods for the same host runtime. The npm package's privileged `postinstall` invokes the canonical `install.sh`; it creates the same `/opt/docker-watchdog` root, broker, runtime account, CLI and scheduler.
 
-A custom `DOCKER_WATCHDOG_HOME` is only appropriate for isolated development or tests. It does not change the canonical system installer's ownership paths.
+Install either:
 
-## 3. Development checkout
+```bash
+curl -fsSL https://raw.githubusercontent.com/maralexofficial/docker-watchdog/main/install.sh | sudo bash
+```
+
+or:
+
+```bash
+sudo npm install --global @maralexofficial/docker-watchdog
+```
+
+Do not install both methods independently on one host. Both share the same common uninstaller: `sudo docker-watchdog-uninstall`.
+
+The npm package must not create a second production project tree under a user's home directory. Do not use `~/.local/share/docker-watchdog`, `$XDG_DATA_HOME/docker-watchdog` or a custom `DOCKER_WATCHDOG_HOME` as a parallel production data root.
+
+## 3. Docker container installation
+
+The Docker setup assistant installs the dedicated container host account, shared restricted broker, Compose deployment and application container. Its default host root is `/opt/docker-watchdog-container`; the container-internal project root remains `/opt/docker-watchdog` inside the container mount namespace. The host broker socket is `/run/docker-watchdog/broker.sock`. Remove this deployment with `sudo docker-watchdog-container-uninstall`. See [CONTAINER.md](CONTAINER.md) for the complete workflow.
+
+## 4. Development checkout
 
 When running directly from a source checkout, the launcher resolves the project root from its own checkout location (or the explicit test/development override supported by the launcher). The development `.env`, logs and state are local to that checkout unless explicitly redirected.
 
 Do not run a development checkout against production state while a system service is active. Use isolated temporary directories in tests.
 
-## 4. Container deployment namespace
+## 5. Container deployment namespace
 
 The container image uses `/opt/docker-watchdog` as its **container-internal** project/data root. This is not a second host root: it is a path inside the container mount namespace.
 
@@ -62,7 +76,7 @@ The Compose deployment mounts persistent host data into:
 
 The host broker socket is bind-mounted at `/run/docker-watchdog/broker.sock`. The container runtime remains non-root and is authorized by the host broker using peer credentials. See [CONTAINER.md](CONTAINER.md).
 
-## 5. Runtime path resolution
+## 6. Runtime path resolution
 
 - `WATCHDOG_ROOT` identifies the application/configuration root.
 - `WATCHDOG_DATA_DIR` is the base for relative state, lock, maintenance and log paths. In the canonical host install it resolves to `/opt/docker-watchdog`.
@@ -75,11 +89,11 @@ The host broker socket is bind-mounted at `/run/docker-watchdog/broker.sock`. Th
 
 Relative configurable paths are resolved against `WATCHDOG_DATA_DIR`, never the current working directory. Explicit custom file paths remain configuration overrides, not a change to the installer's canonical project root.
 
-## 6. Installer overrides
+## 7. Installer overrides
 
 The installer exposes path variables for isolated tests (for example `DOCKER_WATCHDOG_INSTALL_DIR`, `DOCKER_WATCHDOG_BIN_DIR`, `DOCKER_WATCHDOG_SYSTEMD_DIR` and `DOCKER_WATCHDOG_CRON_FILE`). Production mode validates and enforces the canonical system locations. Do not use test overrides for a production deployment.
 
-## 7. Existing installations and migration
+## 8. Existing installations and migration
 
 Changing documentation or package defaults does not migrate files on a host. An existing installation under `/root/.local/share/docker-watchdog` or another legacy location must be treated as a separate migration task.
 
@@ -95,7 +109,7 @@ Before migration:
 
 Never copy or display secret contents in diagnostic output. Never remove the old data root as part of an automatic upgrade. Production migration requires explicit operator approval and a separately reviewed procedure.
 
-## 8. Quick path verification
+## 9. Quick path verification
 
 Read-only host checks:
 
@@ -115,7 +129,7 @@ systemctl cat docker-watchdog.service docker-watchdog.timer docker-watchdog-brok
 
 This checks metadata and unit definitions only; it does not alter services or disclose `.env` values.
 
-## 9. Related references
+## 10. Related references
 
 - [README installation overview](../README.md#canonical-installation-paths)
 - [Configuration reference](CONFIGURATION.md)
