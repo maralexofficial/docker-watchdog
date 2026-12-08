@@ -7,7 +7,8 @@ BROKER="$ROOT/src/integrations/docker/broker.py"
 UNIT_DIR="${DOCKER_WATCHDOG_SYSTEMD_DIR:-/etc/systemd/system}"
 GROUP="docker-watchdog"
 CLIENT_USER="${DOCKER_WATCHDOG_CLIENT_USER:-docker-watchdog}"
-SOCKET_PATH="${WATCHDOG_BROKER_SOCKET:-/run/docker-watchdog/broker.sock}"
+RUNTIME_DIR="${DOCKER_WATCHDOG_RUNTIME_DIR:-/run/docker-watchdog}"
+SOCKET_PATH="${WATCHDOG_BROKER_SOCKET:-$RUNTIME_DIR/broker.sock}"
 MARKER_DIR="${DOCKER_WATCHDOG_BROKER_LIBEXEC_DIR:-/usr/libexec/docker-watchdog}"
 MARKER="${DOCKER_WATCHDOG_BROKER_MARKER:-$MARKER_DIR/.docker-watchdog-broker}"
 BROKER_DEST="${DOCKER_WATCHDOG_BROKER_PROGRAM:-$MARKER_DIR/broker.py}"
@@ -45,14 +46,14 @@ read_config_value() {
   printf '%s' "$result"
 }
 SOCKET_PATH="$(read_config_value WATCHDOG_BROKER_SOCKET)"
-SOCKET_PATH="${SOCKET_PATH:-/run/docker-watchdog/broker.sock}"
+SOCKET_PATH="${SOCKET_PATH:-$RUNTIME_DIR/broker.sock}"
 ENABLE_LABEL="$(read_config_value WATCHDOG_LABEL)"
 RESTART_LABEL="$(read_config_value WATCHDOG_RESTART_LABEL)"
 ENABLE_LABEL="${ENABLE_LABEL:-watchdog.enable}"
 RESTART_LABEL="${RESTART_LABEL:-watchdog.restart}"
 label_re='^[A-Za-z0-9][A-Za-z0-9_.-]{0,127}$'
 [[ "$ENABLE_LABEL" =~ $label_re && "$RESTART_LABEL" =~ $label_re && "$ENABLE_LABEL" != "$RESTART_LABEL" ]] || fail "Invalid or conflicting Docker label configuration."
-[[ "$SOCKET_PATH" =~ ^/run/docker-watchdog/[A-Za-z0-9_.-]+\.sock$ ]] || fail "WATCHDOG_BROKER_SOCKET must be directly inside /run/docker-watchdog."
+[[ "$SOCKET_PATH" == "$RUNTIME_DIR/"* && "${SOCKET_PATH#"$RUNTIME_DIR/"}" =~ ^[A-Za-z0-9_.-]+\.sock$ ]] || fail "WATCHDOG_BROKER_SOCKET must be directly inside the configured broker runtime directory."
 [[ ! -L "$MARKER_DIR" && ! -L "$MARKER" ]] || fail "Refusing a symlinked broker ownership path."
 if [[ -e "$MARKER" ]]; then
   [[ -f "$MARKER" && ! -L "$MARKER" && "$(head -n 1 "$MARKER")" == "docker-watchdog:broker:v1" ]] || fail "Existing broker ownership marker is invalid."
@@ -100,7 +101,7 @@ Group=root
 SupplementaryGroups=docker
 CapabilityBoundingSet=CAP_CHOWN
 AmbientCapabilities=
-RuntimeDirectory=docker-watchdog
+RuntimeDirectory=$(basename "$RUNTIME_DIR")
 RuntimeDirectoryMode=0755
 ExecStart=/usr/bin/python3 $BROKER_DEST --client-uid $CLIENT_UID --socket-group $SOCKET_GID --broker-socket $SOCKET_PATH --enable-label $ENABLE_LABEL --restart-label $RESTART_LABEL
 Restart=on-failure
@@ -116,7 +117,7 @@ ProcSubset=pid
 RestrictNamespaces=true
 RestrictRealtime=true
 ProtectSystem=strict
-ReadWritePaths=/run/docker-watchdog
+ReadWritePaths=$RUNTIME_DIR
 RestrictAddressFamilies=AF_UNIX
 LockPersonality=true
 MemoryDenyWriteExecute=true
