@@ -62,7 +62,7 @@ The Compose file mounts the project-root .env read-only, state and logs read/wri
 
 ### Use the prebuilt Docker Hub image
 
-The public repository is [maralexofficial/docker-watchdog](https://hub.docker.com/r/maralexofficial/docker-watchdog). The intended immutable release reference is `maralexofficial/docker-watchdog:1.1.0`. Automated publication is pending; do not expect this tag to be pullable until the Docker Hub publishing phase has completed.
+The public repository is [maralexofficial/docker-watchdog](https://hub.docker.com/r/maralexofficial/docker-watchdog). Release workflows publish the immutable version tag (for example `maralexofficial/docker-watchdog:1.1.0`) and update `latest` after the release validation suite succeeds. For an already existing release tag, a maintainer must manually dispatch the Release workflow with that exact tag; ordinary pushes to `main` do not publish images.
 
 After the image has been published, pull and start it without building locally:
 
