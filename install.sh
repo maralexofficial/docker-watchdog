@@ -69,7 +69,6 @@ fi
 [[ -f "$SOURCE_ROOT/.env.example" ]] || fail "The configuration template .env.example is missing."
 [[ -f "$SOURCE_ROOT/VERSION" ]] || fail "The VERSION file is missing."
 [[ -f "$SOURCE_ROOT/uninstall.sh" ]] || fail "The uninstaller is missing."
-[[ -f "$SOURCE_ROOT/scripts/install-broker.sh" ]] || fail "The restricted Docker broker installer is missing."
 
 if [[ "${DOCKER_WATCHDOG_TEST_INSTALL:-false}" != "true" ]]; then
   [[ "$INSTALL_DIR" == "/opt/docker-watchdog" ]] || fail "Refusing a non-standard installation directory outside test mode: $INSTALL_DIR"
@@ -116,8 +115,72 @@ fi
 
 if [[ "${DOCKER_WATCHDOG_TEST_INSTALL:-false}" != "true" ]]; then
   command -v systemctl >/dev/null 2>&1 || fail "systemd is required to install the restricted Docker broker service."
-  chmod 0755 "$INSTALL_DIR/scripts/install-broker.sh"
-  DOCKER_WATCHDOG_INSTALL_DIR="$INSTALL_DIR" "$INSTALL_DIR/scripts/install-broker.sh"
+  [[ -f "$INSTALL_DIR/src/integrations/docker/broker.py" && ! -L "$INSTALL_DIR/src/integrations/docker/broker.py" ]] || fail "Restricted Docker broker program is missing."
+  [[ ! -L /usr/libexec/docker-watchdog ]] || fail "Refusing a symlinked broker installation directory."
+  if ! getent group docker-watchdog >/dev/null; then groupadd --system docker-watchdog; fi
+  if ! id docker-watchdog >/dev/null 2>&1; then
+    useradd --system --gid docker-watchdog --home-dir /nonexistent --shell /usr/sbin/nologin docker-watchdog
+  fi
+  if ! id -nG docker-watchdog | tr ' ' '\\n' | grep -Fxq docker-watchdog; then
+    usermod -a -G docker-watchdog docker-watchdog
+  fi
+  broker_uid="$(id -u docker-watchdog)"
+  broker_gid="$(getent group docker-watchdog | cut -d: -f3)"
+  [[ "$broker_uid" =~ ^[0-9]+$ && "$broker_gid" =~ ^[0-9]+$ ]] || fail "Could not resolve broker account IDs."
+  install -d -o root -g root -m 0755 /usr/libexec/docker-watchdog
+  install -o root -g root -m 0755 "$INSTALL_DIR/src/integrations/docker/broker.py" /usr/libexec/docker-watchdog/broker.py
+  printf 'docker-watchdog:broker:v1\\nuser_created=false\\ngroup_created=false\\ngroup_added=false\\nclient_user=docker-watchdog\\n' > /usr/libexec/docker-watchdog/.docker-watchdog-broker
+  chown root:root /usr/libexec/docker-watchdog/.docker-watchdog-broker
+  chmod 0600 /usr/libexec/docker-watchdog/.docker-watchdog-broker
+  cat > "$SYSTEMD_DIR/docker-watchdog-broker.service" <<UNIT
+[Unit]
+Description=Docker Watchdog restricted Docker action broker
+Requires=docker.service
+After=docker.service
+
+[Service]
+Type=simple
+User=root
+Group=root
+SupplementaryGroups=docker
+CapabilityBoundingSet=CAP_CHOWN
+AmbientCapabilities=
+RuntimeDirectory=docker-watchdog
+RuntimeDirectoryMode=0755
+ExecStart=/usr/bin/python3 /usr/libexec/docker-watchdog/broker.py --client-uid $broker_uid --socket-group $broker_gid --broker-socket /run/docker-watchdog/broker.sock --enable-label watchdog.enable --restart-label watchdog.restart
+Restart=on-failure
+RestartSec=2
+NoNewPrivileges=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectHome=true
+ProtectHostname=true
+ProtectClock=true
+ProtectProc=invisible
+ProcSubset=pid
+RestrictNamespaces=true
+RestrictRealtime=true
+ProtectSystem=strict
+ReadWritePaths=/run/docker-watchdog
+RestrictAddressFamilies=AF_UNIX
+LockPersonality=true
+MemoryDenyWriteExecute=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictSUIDSGID=true
+SystemCallArchitectures=native
+
+[Install]
+WantedBy=multi-user.target
+UNIT
+  chown docker-watchdog:docker-watchdog "$INSTALL_DIR/.env"
+  chmod 0640 "$INSTALL_DIR/.env"
+  install -d -o docker-watchdog -g docker-watchdog -m 0750 "$INSTALL_DIR/var" "$INSTALL_DIR/var/states" "$INSTALL_DIR/var/maintenance" "$INSTALL_DIR/log"
+  chown -R docker-watchdog:docker-watchdog "$INSTALL_DIR/var" "$INSTALL_DIR/log"
+  chmod 0750 "$INSTALL_DIR/var" "$INSTALL_DIR/var/states" "$INSTALL_DIR/var/maintenance" "$INSTALL_DIR/log"
+  "$SYSTEMCTL_BIN" daemon-reload
+  "$SYSTEMCTL_BIN" enable --now docker-watchdog-broker.service
 fi
 
 install -d -m 0755 "$BIN_DIR"
