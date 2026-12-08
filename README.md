@@ -41,15 +41,18 @@ It is designed for Linux hosts and complements Docker and Watchtower; it does no
 
 ## Installation
 
-Docker Watchdog supports three deployment methods. Choose **one runtime deployment**: the system installer or the Docker container. The npm package is an optional CLI distribution and can be used alongside the system installation; it is not a separate monitoring runtime.
+Docker Watchdog supports exactly three installation methods. Each method performs a complete setup, including the restricted Docker broker. Choose one deployment method per host.
 
-### 1. Recommended: system installer
+### 1. System installation (recommended)
+
+Run the one-command installer:
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/maralexofficial/docker-watchdog/main/install.sh | sudo bash
 ```
 
-The installer uses the canonical host paths documented below. During setup, choose one scheduler:
+The installer creates the canonical host installation at `/opt/docker-watchdog`, configures the restricted broker, creates the runtime account and registers the CLI. During setup, choose one scheduler:
+
 - systemd timer (recommended): starts after boot and runs a check every minute.
 - Cron: installs `/etc/cron.d/docker-watchdog`.
 - Manual: installs the command without recurring execution.
@@ -66,38 +69,62 @@ sudo docker-watchdog check
 
 For reproducible deployments, pin the installer to a full commit SHA rather than mutable `main`. See [reproducible installer source selection](docs/RELEASING.md#reproducible-installer-source-selection).
 
-### 2. Docker container image
+### 2. npm global installation
 
-Docker Watchdog can also run as a hardened, non-root Docker container. The application container does not receive the Docker Engine socket; a restricted host-side broker performs the permitted Docker operations.
-
-The prebuilt image is intended to be pulled from the public Docker Hub repository:
+The npm installation is a complete system installation, not merely a CLI launcher. Its privileged `postinstall` runs the same canonical system installer, creating the runtime, broker, configuration, CLI and scheduler.
 
 ```bash
-docker pull maralexofficial/docker-watchdog:1.1.0
+sudo npm install --global @maralexofficial/docker-watchdog@1.2.0
 ```
 
-Release workflows publish the versioned image and the `latest` tag to Docker Hub after the release validation suite succeeds. For an already existing release tag, a maintainer must manually dispatch the Release workflow with that exact tag; ordinary pushes to `main` do not publish images.
+Run it as root (for example with `sudo`); the package intentionally refuses an unprivileged installation because broker and system-service setup require administrative privileges. You do not need to run `install.sh` separately after a successful npm installation.
 
-The container deployment requires host broker installation, matching UID/GID configuration, persistent configuration/state/log mounts and the broker socket. Follow the complete [Container deployment guide](docs/CONTAINER.md); do not start the container using only the `docker pull` command.
-
-### 3. Optional: global npm CLI
-
-The npm package distributes the CLI entry point. It is **not** a separate host installation and does not create a per-user data tree, broker or scheduler.
+The npm and system methods share the same canonical root, `.env`, broker, runtime account and scheduler. Do not install both independently on the same host. Use the common system uninstaller:
 
 ```bash
-sudo npm install --global @maralexofficial/docker-watchdog@1.1.0
-curl -fsSL https://raw.githubusercontent.com/maralexofficial/docker-watchdog/main/install.sh | sudo bash
+sudo docker-watchdog-uninstall
 ```
 
-The system installer owns the shared runtime, configuration, broker and scheduler. The npm launcher uses `/opt/docker-watchdog` by default and delegates to the system-owned runtime when its ownership marker is present. Do not configure `DOCKER_WATCHDOG_HOME` or `XDG_DATA_HOME` to create a parallel production data root. Use the common system uninstaller.
+### 3. Docker container installation
+
+The Docker setup assistant prepares the complete host-side broker, dedicated client identity, configuration, persistent directories, Compose deployment and application container. It requires a Linux host with Docker Engine and the Docker Compose v2 plugin.
+
+Clone the repository and run the assistant:
+
+```bash
+git clone https://github.com/maralexofficial/docker-watchdog.git
+cd docker-watchdog
+sudo bash docker-setup.sh
+```
+
+The assistant builds the application image from the checked-out source and starts the Compose deployment. Review the generated configuration before enabling notification delivery:
+
+```bash
+sudo nano /opt/docker-watchdog-container/.env
+sudo docker compose --env-file /opt/docker-watchdog-container/.container.env \
+  -f /opt/docker-watchdog-container/compose.container.yml ps
+```
+
+The application container runs non-root and receives only the restricted broker socket. It never receives `/var/run/docker.sock`. The Docker deployment uses its own host data root at `/opt/docker-watchdog-container`; it is independent of the system/npm installation root.
+
+Remove this deployment with:
+
+```bash
+sudo docker-watchdog-container-uninstall
+```
+
+The uninstaller requires the exact confirmation `REMOVE`. It removes the Compose deployment and resources owned by this installation; it does not delete unrelated Docker images or volumes.
+
+See the complete [Container deployment guide](docs/CONTAINER.md) for security boundaries, persistence, upgrades, and removal.
 
 ## Canonical installation paths
 
-The following host paths are the single supported system-installation layout:
+The system and npm installation methods share the canonical host layout below. The Docker deployment uses the separate container-installation root described afterward.
 
 | Purpose | Canonical host path |
 |---|---|
 | Project, configuration, state and logs | `/opt/docker-watchdog/` |
+| Docker deployment project, configuration, state and logs | `/opt/docker-watchdog-container/` |
 | Main configuration | `/opt/docker-watchdog/.env` |
 | Technical log | `/opt/docker-watchdog/log/watchdog.log` |
 | Monitoring event log | `/opt/docker-watchdog/log/monitoring.log` |
