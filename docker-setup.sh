@@ -9,7 +9,6 @@ CLIENT_GROUP="docker-watchdog-container"
 CONTAINER_UID="${WATCHDOG_CONTAINER_UID:-10001}"
 CONTAINER_GID="${WATCHDOG_CONTAINER_GID:-10001}"
 BROKER_GROUP="docker-watchdog"
-SYSTEMD_DIR="/etc/systemd/system"
 
 info() { printf '[INFO] %s\n' "$*"; }
 success() { printf '[ OK ] %s\n' "$*"; }
