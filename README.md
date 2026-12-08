@@ -41,7 +41,9 @@ It is designed for Linux hosts and complements Docker and Watchtower; it does no
 
 ## Installation
 
-### Recommended: system installer
+Docker Watchdog supports three deployment methods. Choose **one runtime deployment**: the system installer or the Docker container. The npm package is an optional CLI distribution and can be used alongside the system installation; it is not a separate monitoring runtime.
+
+### 1. Recommended: system installer
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/maralexofficial/docker-watchdog/main/install.sh | sudo bash
@@ -64,12 +66,26 @@ sudo docker-watchdog check
 
 For reproducible deployments, pin the installer to a full commit SHA rather than mutable `main`. See [reproducible installer source selection](docs/RELEASING.md#reproducible-installer-source-selection).
 
-### Alternative: global npm CLI
+### 2. Docker container image
 
-The npm package is an alternative way to install the CLI entry point. It is **not** a second host installation and does not create a per-user data tree, broker or scheduler.
+Docker Watchdog can also run as a hardened, non-root Docker container. The application container does not receive the Docker Engine socket; a restricted host-side broker performs the permitted Docker operations.
+
+The prebuilt image is intended to be pulled from the public Docker Hub repository:
 
 ```bash
-sudo npm install --global @maralexofficial/docker-watchdog@1.0.0
+docker pull maralexofficial/docker-watchdog:1.1.0
+```
+
+**Availability note:** the Docker Hub repository is public, but automated publication of the prebuilt image is not yet enabled. Until the image is published, build it locally from the repository using the instructions in [Container deployment](docs/CONTAINER.md). Once published, the same Compose configuration can use the prebuilt image without a local build.
+
+The container deployment requires host broker installation, matching UID/GID configuration, persistent configuration/state/log mounts and the broker socket. Follow the complete [Container deployment guide](docs/CONTAINER.md); do not start the container using only the `docker pull` command.
+
+### 3. Optional: global npm CLI
+
+The npm package distributes the CLI entry point. It is **not** a separate host installation and does not create a per-user data tree, broker or scheduler.
+
+```bash
+sudo npm install --global @maralexofficial/docker-watchdog@1.1.0
 curl -fsSL https://raw.githubusercontent.com/maralexofficial/docker-watchdog/main/install.sh | sudo bash
 ```
 
@@ -250,9 +266,9 @@ The system installer configures either systemd, cron or no automatic schedule. D
 
 ## Container deployment
 
-A non-root container image and hardened Compose example are available. The image is built locally from this repository; it does not contain Docker CLI/daemon or the host Docker socket. Its internal project/data root is `/opt/docker-watchdog`; persistent host directories and the broker socket are mounted explicitly.
+A non-root container image and hardened Compose example are available. The prebuilt image is intended to be distributed through [Docker Hub](https://hub.docker.com/r/maralexofficial/docker-watchdog); automated publication is pending. Until the first published image is available, build it locally from this repository. The image does not contain Docker CLI/daemon or the host Docker socket. Its internal project/data root is `/opt/docker-watchdog`; persistent host directories and the broker socket are mounted explicitly.
 
-See [Container deployment](docs/CONTAINER.md) for host broker identity, UID/GID mapping, read-only socket bind mount, persistent data paths, upgrade procedure and security limitations.
+See [Container deployment](docs/CONTAINER.md) for both prebuilt-image and local-build instructions, host broker identity, UID/GID mapping, read-only socket bind mount, persistent data paths, upgrade procedure and security limitations.
 
 ## Uninstallation
 
