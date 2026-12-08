@@ -29,7 +29,7 @@ grep -Fq 'shellcheck --severity=warning' "$workflow" || { echo "FAIL: release wo
 grep -Fq 'bash tests/container-image.sh' "$workflow" || { echo "FAIL: release workflow omits container image validation" >&2; exit 1; }
 grep -Fq 'bash tests/run.sh' "$workflow" || { echo "FAIL: release workflow omits the full regression suite" >&2; exit 1; }
 grep -Fq 'npm install --prefix "$install_root"' "$workflow" || { echo "FAIL: release workflow omits packed npm installation validation" >&2; exit 1; }
-grep -Fq 'sudo env \\' "$workflow" || { echo "FAIL: packed npm install test does not run privileged postinstall in isolation" >&2; exit 1; }
+grep -Fq 'sudo env \' "$workflow" || { echo "FAIL: packed npm install test does not run privileged postinstall in isolation" >&2; exit 1; }
 grep -Fq 'DOCKER_WATCHDOG_TEST_INSTALL=true' "$workflow" || { echo "FAIL: packed npm install test does not enable isolated installer mode" >&2; exit 1; }
 grep -Fq 'DOCKER_WATCHDOG_INSTALL_DIR="$test_system/docker-watchdog"' "$workflow" || { echo "FAIL: packed npm install test does not redirect the system install path" >&2; exit 1; }
 grep -Fq 'PASS: packed npm archive runs the full isolated system installer' "$workflow" || { echo "FAIL: packed npm install test lacks its successful completion check" >&2; exit 1; }
