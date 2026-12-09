@@ -24,8 +24,38 @@ watchdog_docker_call() {
   "$WATCHDOG_PYTHON_BIN" "$WATCHDOG_BROKER_CLIENT" --socket "$WATCHDOG_BROKER_SOCKET" "$@"
 }
 
+WATCHDOG_DOCKER_LAST_ERROR=""
+
 watchdog_docker_daemon_available() {
-  watchdog_docker_call list --ids-only >/dev/null 2>&1
+  local output
+  WATCHDOG_DOCKER_LAST_ERROR=""
+  # Capture the broker client's stderr: it carries the concrete reason
+  # (e.g. "Unauthorized broker client"), which would otherwise be lost
+  # behind the generic "Docker daemon is unavailable." message.
+  output="$(watchdog_docker_call list --ids-only 2>&1)" || {
+    WATCHDOG_DOCKER_LAST_ERROR="$output"
+    return 1
+  }
+}
+
+watchdog_docker_daemon_error() {
+  # Report the concrete broker/Docker reason instead of always blaming a
+  # dead Docker daemon: a rejected user looked identical to a dead daemon.
+  local detail="${WATCHDOG_DOCKER_LAST_ERROR#docker-watchdog broker client: }"
+  case "$detail" in
+    *"Unauthorized broker client"*)
+      watchdog_error "Docker action broker rejected this user (UID ${EUID:-unknown}). Only the watchdog user and root may use the broker."
+      ;;
+    *"Docker Engine socket is unavailable"*|*"Docker Engine endpoint"*|*"Docker API request failed"*|*"Docker daemon returned"*)
+      watchdog_error "Docker daemon is unavailable: $detail"
+      ;;
+    ?*)
+      watchdog_error "Docker action broker is unavailable: $detail"
+      ;;
+    *)
+      watchdog_error "Docker daemon is unavailable."
+      ;;
+  esac
 }
 
 watchdog_docker_list_monitored() {

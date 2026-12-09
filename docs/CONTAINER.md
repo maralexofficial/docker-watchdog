@@ -2,7 +2,7 @@
 
 This guide describes the Docker installation path. It uses the repository's `docker-setup.sh` assistant to install the host broker, prepare the dedicated host identity and persistent data, configure Compose, build the application image and start the container.
 
-Choose exactly one deployment method per host: system installation, npm global installation, or Docker container installation. The broker currently authorizes one client UID per installation; do not combine the Docker deployment with an existing system/npm deployment on the same host.
+Choose exactly one deployment method per host: system installation, npm global installation, or Docker container installation. The broker currently authorizes one client UID per installation, plus root for administrative CLI use; do not combine the Docker deployment with an existing system/npm deployment on the same host.
 
 ## 1. Requirements and security model
 

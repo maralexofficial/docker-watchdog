@@ -32,7 +32,7 @@ Default path: `/run/docker-watchdog/broker.sock`.
 
 - Parent directory: root-owned `/run/docker-watchdog`, mode `0755`, not group/world writable.
 - Socket: root-owned, dedicated `docker-watchdog` group, mode `0660`.
-- Client authorization: Linux `SO_PEERCRED`; the broker accepts only the configured client UID.
+- Client authorization: Linux `SO_PEERCRED`; the broker accepts the configured client UID and root (UID 0) for administrative CLI use. Root already has direct access to the Docker Engine socket, so allowing it through the broker grants no new privilege; it only uses the same restricted protocol instead of the raw Docker API. Any other UID is rejected.
 - The socket path may be changed only to a `.sock` file directly inside `/run/docker-watchdog` using `WATCHDOG_BROKER_SOCKET`.
 - The Watchdog client fails closed if the socket is missing or inaccessible.
 

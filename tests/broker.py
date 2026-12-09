@@ -59,11 +59,31 @@ class BrokerProtocolTests(unittest.TestCase):
         try:
             _pid, uid, _gid = BROKER.authorize_peer(right, os.getuid())
             self.assertEqual(uid, os.getuid())
-            with self.assertRaises(BROKER.BrokerError):
+            # A socketpair always reports the calling process's own UID,
+            # so a rejection through authorize_peer is only observable
+            # when the caller is not root: root is authorized for
+            # administrative CLI use (see test_authorize_uid_allows_root).
+            if os.getuid() != 0:
+                with self.assertRaises(BROKER.BrokerError):
+                    BROKER.authorize_peer(right, os.getuid() + 1)
+            else:
+                # Root is authorized even for an unrelated client UID.
                 BROKER.authorize_peer(right, os.getuid() + 1)
         finally:
             left.close()
             right.close()
+
+    def test_authorize_uid_allows_client_and_root(self):
+        self.assertTrue(BROKER.authorize_uid(995, 995))
+        self.assertTrue(BROKER.authorize_uid(10001, 10001))
+        self.assertTrue(BROKER.authorize_uid(0, 995))
+        self.assertTrue(BROKER.authorize_uid(0, 10001))
+
+    def test_authorize_uid_rejects_other_uids(self):
+        self.assertFalse(BROKER.authorize_uid(1000, 995))
+        self.assertFalse(BROKER.authorize_uid(1001, 1000))
+        self.assertFalse(BROKER.authorize_uid(500, 995))
+        self.assertFalse(BROKER.authorize_uid(1000, 0))
 
     def test_duplicate_json_keys_are_rejected(self):
         with self.assertRaises(BROKER.BrokerError):

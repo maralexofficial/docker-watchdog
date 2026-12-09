@@ -284,7 +284,7 @@ Enable `WATCHTOWER_LIFECYCLE_HOOKS=true`. Each target container needs the lifecy
 | `docker-watchdog notify-test [log\|ntfy\|smtp\|all]` | Test event-message delivery. |
 | `docker-watchdog report-test [log\|ntfy\|smtp\|all]` | Test placeholder daily-report delivery. |
 
-For a system installation, use the dedicated `docker-watchdog` runtime account for scheduled monitoring. Administrative CLI operations may require root. The broker authorizes its configured client UID; do not run monitoring checks as an unrelated npm user.
+For a system installation, use the dedicated `docker-watchdog` runtime account for scheduled monitoring. Administrative CLI operations may require root. The broker authorizes its configured client UID and root; do not run monitoring checks as an unrelated npm user.
 
 ## Scheduling
 

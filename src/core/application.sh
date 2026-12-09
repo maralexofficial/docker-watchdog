@@ -47,7 +47,7 @@ watchdog_application_check() {
   fi
 
   if ! watchdog_docker_daemon_available; then
-    watchdog_error "Docker daemon is unavailable."
+    watchdog_docker_daemon_error
     return 1
   fi
 

@@ -27,10 +27,23 @@ def peer_credentials(conn):
     return struct.unpack("3i", raw)
 
 
+def authorize_uid(uid, expected_uid):
+    """Return whether a peer UID may use the broker.
+
+    The configured watchdog client UID is authorized, and so is root
+    (UID 0) for administrative CLI use. Root already has direct access
+    to the Docker Engine socket, so allowing it through the broker grants
+    no new privilege; it only uses the same restricted protocol
+    (list/inspect/label-gated restart) instead of the raw Docker API.
+    Any other UID is rejected.
+    """
+    return uid == expected_uid or uid == 0
+
+
 def authorize_peer(conn, expected_uid):
     """Authorize a Unix-socket client using kernel-provided peer credentials."""
     pid, uid, gid = peer_credentials(conn)
-    if uid != expected_uid:
+    if not authorize_uid(uid, expected_uid):
         raise BrokerError("Unauthorized broker client")
     return pid, uid, gid
 

@@ -9,7 +9,7 @@ This document is the source of truth for path semantics. If an older paragraph e
 
 The system and npm installation methods share one production project root:
 
-`/opt/docker-watchdog`. The Docker container installation uses a separate host root at `/opt/docker-watchdog-container`. Choose exactly one deployment method per host; the restricted broker currently authorizes one client UID.
+`/opt/docker-watchdog`. The Docker container installation uses a separate host root at `/opt/docker-watchdog-container`. Choose exactly one deployment method per host; the restricted broker currently authorizes one client UID, plus root for administrative CLI use.
 
 The global npm package is only an alternative CLI distribution. It must not create a second production project tree under a user's home directory. The npm launcher defaults to `/opt/docker-watchdog`; when the system installation ownership marker exists, it delegates to that system-owned runtime.
 

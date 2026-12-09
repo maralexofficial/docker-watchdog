@@ -7,6 +7,8 @@ All notable changes to Docker Watchdog are documented here.
 ### Fixed
 - Align `WATCHDOG_BROKER_SOCKET` in a freshly copied `.env` with the configured runtime directory in `docker-setup.sh`. A custom `DOCKER_WATCHDOG_RUNTIME_DIR` otherwise broke broker setup. With the default runtime directory this is a no-op; an existing `.env` is never rewritten.
 - Pin the mocked broker directory to `0755` in `tests/docker-setup.sh`, so the Docker setup test is independent of the ambient umask. The exact `root:0755` check in `bootstrap/broker.sh` is unchanged.
+- Authorize root (UID 0) in the Docker action broker in addition to the configured watchdog client UID. Manual CLI checks run as root (`sudo docker-watchdog check`) were rejected with a misleading "Docker daemon is unavailable" even though Docker was running. Root already has direct access to the Docker Engine socket, so this grants no new privilege; it only uses the same restricted broker protocol. Any other UID is still rejected.
+- Report the concrete broker/Docker reason instead of the generic "Docker daemon is unavailable." when a check cannot reach Docker. A rejected broker user now reports that only the watchdog user and root may use the broker, a real Docker socket/API failure still reports the daemon as unavailable with its detail, and other broker failures report the broker as unavailable with its detail.
 
 ## [1.2.0] - 2026-12-08
 
