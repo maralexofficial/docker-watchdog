@@ -138,7 +138,12 @@ chown -R "$CLIENT_USER:$GROUP" "$ROOT/var" "$ROOT/log"
 chmod 0750 "$ROOT/var" "$ROOT/var/states" "$ROOT/var/maintenance" "$ROOT/log"
 
 systemctl daemon-reload
-systemctl enable --now docker-watchdog-broker.service
-printf '[ OK ] Restricted Docker broker installed and started.\n'
+# Restart, not just enable --now: enable --now does not restart a
+# broker that is already running, so a re-install or update would
+# otherwise leave the old broker code in memory and the new broker
+# code would never take effect.
+systemctl enable docker-watchdog-broker.service
+systemctl restart docker-watchdog-broker.service
+printf '[ OK ] Restricted Docker broker installed and restarted.\n'
 printf '[INFO] Watchdog client UID: %s; broker socket group: %s.\n' "$CLIENT_UID" "$SOCKET_GID"
 }

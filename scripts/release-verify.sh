@@ -11,10 +11,10 @@ VERSION="$(<"$ROOT/VERSION")"
 command -v node >/dev/null 2>&1 || fail "Node.js is required to verify package metadata."
 PACKAGE_VERSION="$(node -p "require('$ROOT/package.json').version")"
 [[ "$PACKAGE_VERSION" == "$VERSION" ]] || fail "package.json version $PACKAGE_VERSION does not match VERSION $VERSION."
-for required in package.json VERSION CHANGELOG.md LICENSE docker-watchdog install.sh uninstall.sh .env.example bin/docker-watchdog.js bin/docker-watchdog-uninstall.js bootstrap/bootstrap.sh bootstrap/config.sh src/cli/main.sh; do
+for required in package.json VERSION CHANGELOG.md LICENSE docker-watchdog install.sh update.sh uninstall.sh .env.example bin/docker-watchdog.js bin/docker-watchdog-uninstall.js bootstrap/bootstrap.sh bootstrap/config.sh src/cli/main.sh; do
   [[ -f "$ROOT/$required" ]] || fail "Release source is missing required file: $required"
 done
-[[ -x "$ROOT/docker-watchdog" && -x "$ROOT/install.sh" && -x "$ROOT/uninstall.sh" ]] || fail "Release entrypoints must be executable."
+[[ -x "$ROOT/docker-watchdog" && -x "$ROOT/install.sh" && -x "$ROOT/update.sh" && -x "$ROOT/uninstall.sh" ]] || fail "Release entrypoints must be executable."
 if [[ "$MODE" == metadata ]]; then printf 'PASS: release metadata matches %s\n' "$TAG"; exit 0; fi
 command -v git >/dev/null 2>&1 || fail "Git is required to verify the release tag."
 TAG_COMMIT="$(git -C "$ROOT" rev-parse --verify "${TAG}^{commit}" 2>/dev/null)" || fail "Release tag $TAG is not present in the checkout."

@@ -11,6 +11,14 @@ REF="${DOCKER_WATCHDOG_REF:-main}"
 TARGET="$BIN_DIR/docker-watchdog"
 UNINSTALL_TARGET="$BIN_DIR/docker-watchdog-uninstall"
 INSTALL_SOURCE="${DOCKER_WATCHDOG_INSTALL_SOURCE:-system}"
+# Re-running install.sh over an existing installation is refused by
+# default: install.sh cannot tell a fresh install from an update, would
+# re-ask scheduler questions and would not restart the broker. Use
+# update.sh for updates. An explicit DOCKER_WATCHDOG_ALLOW_REINSTALL=true
+# keeps the old reinstall behaviour for tests and operators who really
+# mean it; npm upgrades are exempt because the package manager is the
+# update mechanism there (postinstall runs this installer).
+ALLOW_REINSTALL="${DOCKER_WATCHDOG_ALLOW_REINSTALL:-false}"
 TEMP_DIR=""
 
 info() { printf '[INFO] %s\n' "$*"; }
@@ -88,6 +96,9 @@ if [[ -d "$INSTALL_DIR" ]]; then
 fi
 
 info "Preparing installation directory: $INSTALL_DIR"
+if [[ -f "$INSTALL_DIR/.docker-watchdog-install" && ! -L "$INSTALL_DIR/.docker-watchdog-install" && "$(head -n 1 "$INSTALL_DIR/.docker-watchdog-install")" == "docker-watchdog:system:v1" && "$ALLOW_REINSTALL" != "true" && "$INSTALL_SOURCE" != "npm" ]]; then
+  fail "Docker Watchdog is already installed at $INSTALL_DIR. Use update.sh to update it (curl -fsSL https://raw.githubusercontent.com/maralexofficial/docker-watchdog/main/update.sh | sudo bash) instead of re-running install.sh. Set DOCKER_WATCHDOG_ALLOW_REINSTALL=true only if you really mean a full reinstall."
+fi
 install -d -m 0755 "$INSTALL_DIR"
 INSTALL_REAL="$(cd -- "$INSTALL_DIR" && pwd -P)"
 [[ "$INSTALL_REAL" == "$INSTALL_DIR" ]] || fail "Installation directory resolves through a symlink: $INSTALL_DIR"

@@ -28,6 +28,7 @@ run_installer() {
   DOCKER_WATCHDOG_TEST_INSTALL=true \
   DOCKER_WATCHDOG_TEST_SYSTEMD=true \
   DOCKER_WATCHDOG_TEST_CRON=true \
+  DOCKER_WATCHDOG_ALLOW_REINSTALL="${DOCKER_WATCHDOG_ALLOW_REINSTALL:-false}" \
   DOCKER_WATCHDOG_SCHEDULER="$selected_scheduler" \
     bash "$ROOT/install.sh"
 }
@@ -48,19 +49,27 @@ grep -q 'enable --now docker-watchdog.timer' "$SYSTEMCTL_LOG" || { echo "FAIL: s
 
 printf 'NTFY_TOKEN=preserve-this-value\n' > "$INSTALL_DIR/.env"
 chmod 0600 "$INSTALL_DIR/.env"
-run_installer >"$TEMP_DIR/second-install.log"
+# Re-running install.sh over an existing installation is refused by
+# default and must point at update.sh; an explicit reinstall still works.
+if run_installer >"$TEMP_DIR/second-install-refused.log" 2>&1; then
+  echo "FAIL: installer reinstalled over an existing installation" >&2
+  exit 1
+fi
+grep -q 'already installed' "$TEMP_DIR/second-install-refused.log" || { echo "FAIL: installer did not report the existing installation" >&2; exit 1; }
+grep -q 'update.sh' "$TEMP_DIR/second-install-refused.log" || { echo "FAIL: installer did not point at update.sh" >&2; exit 1; }
+DOCKER_WATCHDOG_ALLOW_REINSTALL=true run_installer >"$TEMP_DIR/second-install.log"
 grep -q '^NTFY_TOKEN=preserve-this-value$' "$INSTALL_DIR/.env" || { echo "FAIL: existing configuration was overwritten" >&2; exit 1; }
 grep -q 'Existing configuration preserved' "$TEMP_DIR/second-install.log" || { echo "FAIL: installer did not report configuration preservation" >&2; exit 1; }
 
 # Invalid scheduler values must fail without damaging the existing installation.
-if DOCKER_WATCHDOG_TEST_INSTALL=true DOCKER_WATCHDOG_INSTALL_DIR="$INSTALL_DIR" DOCKER_WATCHDOG_BIN_DIR="$BIN_DIR" DOCKER_WATCHDOG_SYSTEMD_DIR="$SYSTEMD_DIR" DOCKER_WATCHDOG_CRON_FILE="$CRON_FILE" DOCKER_WATCHDOG_SYSTEMCTL_BIN="$SYSTEMCTL_BIN" DOCKER_WATCHDOG_SCHEDULER=invalid bash "$ROOT/install.sh" >"$TEMP_DIR/invalid-scheduler.log" 2>&1; then
+if DOCKER_WATCHDOG_TEST_INSTALL=true DOCKER_WATCHDOG_ALLOW_REINSTALL=true DOCKER_WATCHDOG_INSTALL_DIR="$INSTALL_DIR" DOCKER_WATCHDOG_BIN_DIR="$BIN_DIR" DOCKER_WATCHDOG_SYSTEMD_DIR="$SYSTEMD_DIR" DOCKER_WATCHDOG_CRON_FILE="$CRON_FILE" DOCKER_WATCHDOG_SYSTEMCTL_BIN="$SYSTEMCTL_BIN" DOCKER_WATCHDOG_SCHEDULER=invalid bash "$ROOT/install.sh" >"$TEMP_DIR/invalid-scheduler.log" 2>&1; then
   echo "FAIL: installer accepted an unsupported scheduler" >&2
   exit 1
 fi
 grep -q "Unsupported scheduler" "$TEMP_DIR/invalid-scheduler.log" || { echo "FAIL: invalid scheduler returned an unexpected error" >&2; exit 1; }
 [[ -f "$INSTALL_DIR/.env" && -L "$BIN_DIR/docker-watchdog" ]] || { echo "FAIL: invalid scheduler damaged the existing installation" >&2; exit 1; }
 
-run_installer cron >"$TEMP_DIR/cron-install.log"
+DOCKER_WATCHDOG_ALLOW_REINSTALL=true run_installer cron >"$TEMP_DIR/cron-install.log"
 [[ -f "$CRON_FILE" ]] || { echo "FAIL: cron schedule was not installed" >&2; exit 1; }
 grep -q '\* \* \* \* \* docker-watchdog .*/docker-watchdog check' "$CRON_FILE" || { echo "FAIL: cron schedule entry is incorrect" >&2; exit 1; }
 [[ ! -e "$SYSTEMD_DIR/docker-watchdog.timer" && ! -e "$SYSTEMD_DIR/docker-watchdog.service" ]] || { echo "FAIL: switching to cron left systemd units behind" >&2; exit 1; }

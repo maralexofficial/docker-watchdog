@@ -53,6 +53,14 @@ sudo npm install --global @maralexofficial/docker-watchdog
 
 Do not install both methods independently on one host. Both share the same common uninstaller: `sudo docker-watchdog-uninstall`.
 
+Update an existing system/npm installation with `update.sh`, not by re-running `install.sh`:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/maralexofficial/docker-watchdog/main/update.sh | sudo bash
+```
+
+`update.sh` backs up `.env`, `VERSION` and the previous program files under `/opt/docker-watchdog/backup/<timestamp>/`, leaves `.env` and the scheduler untouched, restarts the restricted broker explicitly and verifies the update with a real `docker-watchdog check`. Re-running `install.sh` on an existing installation is refused.
+
 The npm package must not create a second production project tree under a user's home directory. Do not use `~/.local/share/docker-watchdog`, `$XDG_DATA_HOME/docker-watchdog` or a custom `DOCKER_WATCHDOG_HOME` as a parallel production data root.
 
 ## 3. Docker container installation

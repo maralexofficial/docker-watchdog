@@ -60,6 +60,18 @@ The installer creates the canonical host installation at `/opt/docker-watchdog`,
 
 Git is not required. Existing `.env` configuration and runtime data are preserved during reinstallation.
 
+### Updating an existing installation
+
+Use the updater, not the installer, to move an installed host to a new version:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/maralexofficial/docker-watchdog/main/update.sh | sudo bash
+```
+
+`update.sh` shows the installed version and the new version, refuses when the host is already up to date, refuses a downgrade unless `--allow-downgrade` is given, backs up `.env`, `VERSION` and the previous program files under `/opt/docker-watchdog/backup/<timestamp>/`, leaves `.env` and the scheduler untouched, restarts the restricted broker explicitly (a re-run of `install.sh` alone would leave the old broker code running), and verifies the update with a real `docker-watchdog check`. If verification fails, the update reports the backup location for a manual restore.
+
+Re-running `install.sh` on a host that already has an installation is refused and points at `update.sh` instead. Set `DOCKER_WATCHDOG_ALLOW_REINSTALL=true` only for an explicit full reinstall. For reproducible deployments, pin the updater to a full commit SHA rather than mutable `main`, the same way as the installer (see [reproducible installer source selection](docs/RELEASING.md#reproducible-installer-source-selection)).
+
 After installation:
 
 ```bash
