@@ -1,6 +1,6 @@
 services:
   docker-watchdog:
-    image: ${WATCHDOG_IMAGE:-maralexofficial/docker-watchdog:1.2.0}
+    image: ${WATCHDOG_IMAGE:-maralexofficial/docker-watchdog:1.2.1}
     build:
       context: .
       args:

@@ -2,6 +2,12 @@
 
 All notable changes to Docker Watchdog are documented here.
 
+## [1.2.1] - 2026-12-09
+
+### Fixed
+- Align `WATCHDOG_BROKER_SOCKET` in a freshly copied `.env` with the configured runtime directory in `docker-setup.sh`. A custom `DOCKER_WATCHDOG_RUNTIME_DIR` otherwise broke broker setup. With the default runtime directory this is a no-op; an existing `.env` is never rewritten.
+- Pin the mocked broker directory to `0755` in `tests/docker-setup.sh`, so the Docker setup test is independent of the ambient umask. The exact `root:0755` check in `bootstrap/broker.sh` is unchanged.
+
 ## [1.2.0] - 2026-12-08
 
 ### Added
@@ -22,7 +28,7 @@ All notable changes to Docker Watchdog are documented here.
 - Remove only Docker resources that are demonstrably owned by the Docker Watchdog installation.
 
 ### Release status
-- This version bump updates repository release metadata only. It does not publish the npm package, push a Docker Hub image, create a Git tag or create a GitHub release.
+- Released on 2026-12-08 as npm package `1.2.0`, Docker Hub image `1.2.0`/`latest` and GitHub release `v1.2.0`.
 
 ## [1.1.0] - 2026-12-07
 

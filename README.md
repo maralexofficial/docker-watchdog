@@ -75,7 +75,7 @@ For reproducible deployments, pin the installer to a full commit SHA rather than
 The npm installation is a complete system installation, not merely a CLI launcher. Its privileged `postinstall` runs the same canonical system installer, creating the runtime, broker, configuration, CLI and scheduler.
 
 ```bash
-sudo npm install --global @maralexofficial/docker-watchdog@1.2.0
+sudo npm install --global @maralexofficial/docker-watchdog@1.2.1
 ```
 
 Run it as root (for example with `sudo`); the package intentionally refuses an unprivileged installation because broker and system-service setup require administrative privileges. You do not need to run `install.sh` separately after a successful npm installation.
