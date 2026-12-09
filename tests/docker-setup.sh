@@ -44,6 +44,10 @@ RUNTIME_DIR="$MOCK_ROOT/run/docker-watchdog"
 BROKER_DIR="$MOCK_ROOT/usr/libexec/docker-watchdog"
 UNIT_DIR="$MOCK_ROOT/etc/systemd/system"
 mkdir -p "$MOCK_BIN" "$RUNTIME_DIR" "$BROKER_DIR" "$UNIT_DIR" "$MOCK_ROOT/state"
+# broker.sh requires an existing broker directory to be exactly root:0755.
+# mkdir honours the caller's umask (e.g. 0007 creates 0770), so pin the mode
+# explicitly to keep this test independent of the ambient umask.
+chmod 0755 "$BROKER_DIR"
 export MOCK_ROOT INSTALL_ROOT RUNTIME_DIR BROKER_DIR UNIT_DIR
 export MOCK_STATE="$MOCK_ROOT/state" MOCK_DOCKER_LOG="$MOCK_ROOT/docker.log"
 export DOCKER_WATCHDOG_DOCKER_INSTALL_DIR="$INSTALL_ROOT"

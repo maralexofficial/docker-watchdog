@@ -100,6 +100,21 @@ chmod 0600 "$INSTALL_ROOT/.docker-watchdog-docker-install"
 install -d -o "$CLIENT_USER" -g "$CLIENT_GROUP" -m 0750 "$INSTALL_ROOT/var" "$INSTALL_ROOT/var/states" "$INSTALL_ROOT/var/maintenance" "$INSTALL_ROOT/log"
 if [[ ! -e "$INSTALL_ROOT/.env" ]]; then
   install -o "$CLIENT_USER" -g "$CLIENT_GROUP" -m 0640 "$INSTALL_ROOT/.env.example" "$INSTALL_ROOT/.env"
+  # The broker only accepts a socket directly inside the configured runtime
+  # directory, but .env.example ships the production default. Align the
+  # freshly copied .env with the runtime directory this setup actually uses,
+  # so a custom DOCKER_WATCHDOG_RUNTIME_DIR does not break broker setup.
+  # With the default runtime directory this is a no-op. An existing .env is
+  # never rewritten here, so user-chosen socket names and invalid values keep
+  # their existing behaviour (broker.sh validates them).
+  if grep -Eq '^[[:space:]]*WATCHDOG_BROKER_SOCKET[[:space:]]*=' "$INSTALL_ROOT/.env"; then
+    awk -v socket="$BROKER_SOCKET" '
+      /^[[:space:]]*WATCHDOG_BROKER_SOCKET[[:space:]]*=/ { print "WATCHDOG_BROKER_SOCKET=" socket; next }
+      { print }
+    ' "$INSTALL_ROOT/.env" > "$INSTALL_ROOT/.env.tmp" && cp "$INSTALL_ROOT/.env.tmp" "$INSTALL_ROOT/.env" && rm -f "$INSTALL_ROOT/.env.tmp"
+  else
+    printf 'WATCHDOG_BROKER_SOCKET=%s\n' "$BROKER_SOCKET" >> "$INSTALL_ROOT/.env"
+  fi
 else
   [[ -f "$INSTALL_ROOT/.env" && ! -L "$INSTALL_ROOT/.env" ]] || fail "Existing .env is not a regular file."
   chown "$CLIENT_USER:$CLIENT_GROUP" "$INSTALL_ROOT/.env"
